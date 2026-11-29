@@ -6,7 +6,8 @@ const path = require('node:path');
 const http = require('node:http');
 const https = require('node:https');
 const utils = require('@iobroker/adapter-core');
-const { LayoutStore, stateIds, tileWriteIds } = require('./lib/layout');
+const { LayoutStore, stateIds, tileWriteIds, alarmArea } = require('./lib/layout');
+const History = require('./lib/history');
 const { pinHashesFor, pinSig } = require('./lib/pin');
 const { Push, matches, triggers, fill } = require('./lib/push');
 const { PushLog } = require('./lib/pushlog');
@@ -208,6 +209,8 @@ class SmartView extends utils.Adapter {
                 carDevices: () => this.carDevices(),
                 applianceDevices: () => this.applianceDevices(),
                 energyDay: (instance, date) => this.energyDay(instance, date),
+                history: (t, hours, end) => this.history(t, hours, end),
+                historyInstances: () => this.historyInstances(),
                 homekitDevices: () => this.homekitDevices(),
                 pushDevices: n => this.setState('push.devices', n, true),
                 timers: () => ({ timers: this.timers.list(), sun: this.timers.sunToday(), location: Boolean(this.timers.location), twilight: { ...this.timers.twilightNow(), set: Boolean(this.store.layout.twilight && this.store.layout.twilight.state) } }),
@@ -1650,6 +1653,10 @@ class SmartView extends utils.Adapter {
                     await this.fillCar(t);
                     continue;
                 }
+                if (t && t.type === 'chart' && t.record) {
+                    await this.enableRecording(t);
+                    continue;
+                }
                 if (t && t.type === 'firedet') {
                     await this.fillFireDet(t);
                     continue;
@@ -1695,12 +1702,11 @@ class SmartView extends utils.Adapter {
     }
 
     async detectorsOf(area) {
-        const m = /^([a-z][\w-]*\.\d+)\.areas\.(\d+)$/.exec(area);
-        if (!m) {
+        const a = alarmArea(area);
+        if (!a) {
             return [];
         }
-        const [, inst, nr] = m;
-        const spc = inst.startsWith('spc-edp.');
+        const { inst, nr, spc } = a;
         const folder = spc ? 'zones' : 'inputs';
         const states = await this.getForeignStatesAsync(`${inst}.${folder}.*.area`).catch(() => ({}));
         const out = [];
@@ -2560,6 +2566,110 @@ class SmartView extends utils.Adapter {
                 resolve(res && typeof res === 'object' ? res : { error: 'keine Antwort' });
             });
         });
+    }
+
+    // ---------------- charts (lib/history.js) ----------------
+
+    /** instances of history / sql / influxdb and the system's default */
+    async historyInstances() {
+        const list = [];
+        for (const a of History.ADAPTERS) {
+            list.push(...(await this.instancesOf(a)));
+        }
+        const sys = await this.getForeignObjectAsync('system.config').catch(() => null);
+        return { instances: list, default: (sys && sys.common && sys.common.defaultHistory) || '' };
+    }
+
+    _getHistory(instance, id, options) {
+        return new Promise(resolve => {
+            const timer = setTimeout(() => resolve({ error: `${instance} antwortet nicht` }), this.historyTimeout || 15000);
+            this.sendTo(instance, 'getHistory', { id, options }, res => {
+                clearTimeout(timer);
+                resolve(res && typeof res === 'object' ? res : { error: 'keine Antwort' });
+            });
+        });
+    }
+
+    /**
+     * Chart data of a tile (chart / value / multi): {from, to, instance, series: [{label, unit, decimals, bool, states,
+     * recorded, points: [[ts, value]], error}]}; `end` = ms (empty = now).
+     */
+    async history(t, hours, end) {
+        const h = History.RANGES.includes(Number(hours)) ? Number(hours) : 24;
+        const now = Date.now();
+        const to = Math.min(now, Number(end) > 0 ? Number(end) : now);
+        const from = to - h * 3600000;
+        const { instances, default: def } = await this.historyInstances();
+        const instance = History.pickInstance(t.history, def, instances);
+        const series = [];
+        for (const r of History.chartSeries(t)) {
+            const obj = await this.getForeignObjectAsync(r.state).catch(() => null);
+            const c = (obj && obj.common) || {};
+            const bool = c.type === 'boolean';
+            const name = typeof c.name === 'object' && c.name ? c.name.de || c.name.en || '' : String(c.name || '');
+            const s = {
+                label: r.label || name || r.state.split('.').pop(),
+                unit: r.unit || c.unit || '',
+                bool,
+                recorded: Boolean(instance && c.custom && c.custom[instance] && c.custom[instance].enabled),
+                points: [],
+            };
+            if (r.decimals !== undefined) {
+                s.decimals = r.decimals;
+            }
+            if (bool || (c.states && typeof c.states === 'object' && !Array.isArray(c.states))) {
+                s.states = c.states && typeof c.states === 'object' && !Array.isArray(c.states) ? c.states : undefined;
+            }
+            if (!instance) {
+                series.push(s);
+                continue;
+            }
+            const res = await this._getHistory(instance, r.state, bool
+                ? { start: from, end: to, aggregate: 'none', count: 5000, ignoreNull: true }
+                : { start: from, end: to, aggregate: 'average', count: 300, ignoreNull: true });
+            if (res.error) {
+                s.error = String(res.error).slice(0, 200);
+            }
+            s.points = History.points(res.result, bool, from, to);
+            if (bool) {
+                // the value before the start: otherwise a light that is on since yesterday shows nothing
+                const before = await this._getHistory(instance, r.state, { start: from - 30 * 86400000, end: from, aggregate: 'none', count: 1, ignoreNull: true });
+                const last = History.points(before.result, true, 0, from).pop();
+                if (last) {
+                    s.points.unshift([from, last[1]]);
+                }
+            }
+            // current value at the end ("now"), recorded values may be minutes old
+            const live = to === now ? this.liveStates.get(r.state) || (await this.getForeignStateAsync(r.state).catch(() => null)) : null;
+            const lv = live ? History.toNumber(live.val, bool) : null;
+            if (lv !== null && (!s.points.length || s.points[s.points.length - 1][0] < to)) {
+                s.points.push([to, lv]);
+            }
+            series.push(s);
+        }
+        return { from, to, hours: h, instance, series };
+    }
+
+    /** chart tiles with "record": switch the history adapter on for their data points (once, logged) */
+    async enableRecording(t) {
+        const { instances, default: def } = await this.historyInstances();
+        const instance = History.pickInstance(t.history, def, instances);
+        if (!instance) {
+            this.log.warn(`Verlauf "${t.label || t.id}": kein history-, sql- oder influxdb-Adapter installiert - es wird nichts aufgezeichnet`);
+            return;
+        }
+        for (const r of History.chartSeries(t)) {
+            const obj = await this.getForeignObjectAsync(r.state).catch(() => null);
+            if (!obj || obj.type !== 'state') {
+                continue;
+            }
+            const cur = obj.common && obj.common.custom && obj.common.custom[instance];
+            if (cur && cur.enabled) {
+                continue;
+            }
+            await this.extendForeignObjectAsync(r.state, { common: { custom: { [instance]: { ...(cur || {}), enabled: true } } } }).catch(err => this.log.warn(`Aufzeichnung für ${r.state} nicht eingeschaltet: ${err.message}`));
+            this.log.info(`Verlauf: Aufzeichnung in ${instance} für ${r.state} eingeschaltet`);
+        }
     }
 
     // ---------------- homekit-easy (lib/homekit.js) ----------------

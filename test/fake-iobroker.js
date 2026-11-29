@@ -46,7 +46,14 @@ class FakeAdapter extends EventEmitter {
         }
     }
     async extendForeignObjectAsync(id, obj) {
-        this.objects[id] = { ...(this.objects[id] || {}), ...obj };
+        // like ioBroker: common / native are merged, not replaced
+        const cur = this.objects[id] || {};
+        this.objects[id] = { ...cur, ...obj };
+        for (const k of ['common', 'native']) {
+            if (cur[k] && obj[k]) {
+                this.objects[id][k] = { ...cur[k], ...obj[k] };
+            }
+        }
     }
     async delForeignObjectAsync(id) {
         delete this.objects[id];

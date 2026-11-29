@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.78.3",
+    "version": "0.79.0",
     "news": {
+      "0.79.0": {
+        "en": "Chart tile (history / sql / influxdb, recording switched on from SmartView), history in value sheets; alarm areas mirrored by the bruecke adapter",
+        "de": "Kachel Verlauf / Diagramm (history / sql / influxdb, Aufzeichnung aus SmartView einschalten), Verlauf im Bedienfenster von Anzeigen; Alarmbereiche über die Brücke"
+      },
       "0.78.3": {
         "en": "Time switch: two ticks 'only while dark' / 'only while bright', the other one is greyed out",
         "de": "Zeitschaltuhr: zwei Häkchen „nur wenn es dunkel ist“ / „nur wenn es hell ist“, das andere wird ausgegraut"

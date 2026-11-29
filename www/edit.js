@@ -16,6 +16,7 @@ const TYPE_LABELS = {
   link: 'Link / andere Webseite',
   page: 'Seite öffnen (Menü-Knopf)',
   multi: 'Mehrere Werte (z. B. 3 Temperaturen)',
+  chart: 'Verlauf / Diagramm (Werte über die Zeit)',
   html: 'HTML-Anzeige (Text mit HTML aus einem Datenpunkt)',
   windows: 'Fensterübersicht (offen / gekippt / zu)',
   appliances: 'Haushaltsgeräte (Waschmaschine, Trockner … – Aus / Läuft / Fertig)',
@@ -202,6 +203,14 @@ const TYPE_FIELDS = {
   link: [['url', 'Adresse', 'text', 'z. B. http://192.168.1.x:8096/radio – http-Seiten öffnen sich am iPhone (HTTPS) in einem eigenen Fenster']],
   page: [['target', 'Seite, die geöffnet wird', 'page']],
   multi: [['rows', 'Werte', 'rows']],
+  chart: [
+    ['rows', 'Datenpunkte', 'rows', 'Bis zu 8 Werte. Gleiche Einheit = eine gemeinsame Kurve, andere Einheiten bekommen ein eigenes Diagramm darunter, Ein/Aus-Werte einen Balken.'],
+    ['hours', 'Zeitraum auf der Kachel', 'select:24=24 Stunden;6=6 Stunden;12=12 Stunden;48=2 Tage;168=7 Tage;720=30 Tage;2160=3 Monate;8760=1 Jahr', 'Antippen öffnet die große Ansicht mit 6 h / 24 h / 7 Tage / 30 Tage / 1 Jahr und ‹ › zum Blättern.'],
+    ['history', 'Verlaufs-Adapter', 'histinst', 'Die Werte kommen aus dem Adapter history, sql oder influxdb. Leer = der Standard aus den ioBroker-Systemeinstellungen.'],
+    ['record', 'Aufzeichnung einschalten', 'check', 'Beim Übernehmen schaltet SmartView im Verlaufs-Adapter die Aufzeichnung für diese Datenpunkte ein (falls noch aus). Werte gibt es erst ab dann – vorher Aufgezeichnetes bleibt.'],
+    ['yMin', 'Skala mindestens (optional)', 'number', 'z. B. 0 – sonst passt sich die Skala den Werten an'],
+    ['yMax', 'Skala höchstens (optional)', 'number'],
+  ],
   appliances: [
     ['devices', 'Geräte', 'devices'],
     ['notify', 'Mitteilung, wenn ein Gerät fertig ist (Push / Telegram / WhatsApp)', 'check', 'Über die Wege, die in den Einstellungen eingerichtet sind.'],
@@ -593,6 +602,27 @@ const Editor = (() => {
     return s;
   }
 
+  /** history / sql / influxdb instances for chart tiles ('' = system default) */
+  function histSelect(value) {
+    const s = select([['', 'Standard der Systemeinstellungen']].concat(value ? [[value, value]] : []), value || '');
+    api('history/instances')
+      .then(d => {
+        const cur = s.value;
+        s.textContent = '';
+        const opts = [['', d.instances.length ? 'Standard der Systemeinstellungen' + (d.default ? ' (' + d.default + ')' : '') : '(kein history-, sql- oder influxdb-Adapter installiert)']].concat(d.instances.map(i => [i, i]));
+        if (cur && !d.instances.includes(cur)) opts.push([cur, cur + ' (nicht gefunden)']);
+        for (const [v, txt] of opts) {
+          const o = document.createElement('option');
+          o.value = v;
+          o.textContent = txt;
+          s.appendChild(o);
+        }
+        s.value = cur;
+      })
+      .catch(() => {});
+    return s;
+  }
+
   /** areas of the NOX / SPC adapters (found by their state / mode data point), as a selection */
   function areaSelect(value) {
     const s = select([['', '(kein Bereich)']].concat(value ? [[value, value]] : []), value || '');
@@ -600,12 +630,17 @@ const Editor = (() => {
       .then(data => {
         const seen = new Map();
         for (const o of data.states || data.list || []) {
-          const m = /^((?:nox_alarmzentrale|spc-edp)\.\d+\.areas\.\d+)\.(state|mode)$/.exec(o.id);
-          if (m && !seen.has(m[1])) seen.set(m[1], (data.folders || {})[m[1]] || '');
+          // also areas mirrored from another site by ioBroker.bruecke: bruecke.0.<site>.spc-edp.0.areas.1
+          const m = /^((?:bruecke\.\d+\.([^.]+)\.)?(?:nox_alarmzentrale|spc-edp)\.\d+\.areas\.\d+)\.(state|mode)$/.exec(o.id);
+          if (m && !seen.has(m[1])) {
+            const f = data.folders || {};
+            const site = m[2] ? f[m[1].split('.').slice(0, 3).join('.')] || m[2] : '';
+            seen.set(m[1], [site, f[m[1]] || ''].filter(Boolean).join(' · '));
+          }
         }
         const cur = s.value;
         s.textContent = '';
-        const opts = [['', seen.size ? '(kein Bereich)' : '(keine NOX-/SPC-Bereiche gefunden)']].concat(
+        const opts = [['', seen.size ? '(kein Bereich)' : '(keine NOX-/SPC-Bereiche gefunden – auch nicht über die Brücke)']].concat(
           [...seen].sort((a, b) => a[0].localeCompare(b[0], 'de', { numeric: true })).map(([id, name]) => [id, (name ? name + ' – ' : '') + id]),
         );
         if (cur && !seen.has(cur)) opts.push([cur, cur + ' (nicht gefunden)']);
@@ -949,10 +984,10 @@ const Editor = (() => {
   }
 
   /** Editor for the rows of a "several values" tile. */
-  function rowsField(box, rows) {
+  function rowsField(box, rows, help) {
     const wrap = document.createElement('div');
     wrap.className = 'rules';
-    field(box, 'Werte (bis zu 8)', wrap, 'Ein Wert = groß angezeigt, mehrere = als kleine Liste (wie Helligkeit Ost/West)');
+    field(box, 'Werte (bis zu 8)', wrap, help || 'Ein Wert = groß angezeigt, mehrere = als kleine Liste (wie Helligkeit Ost/West)');
     const list = rows.map(r => ({ ...r }));
     let rowInputs = [];
     const read = () => rowInputs.map(x => ({ label: x.label.value.trim(), state: x.state.value.trim(), unit: x.unit.value.trim(), decimals: x.decimals.value === '' ? undefined : Number(x.decimals.value) }));
@@ -1733,7 +1768,7 @@ const Editor = (() => {
       ['openText', 'Offene Melder (optional)', false],
       ['alarmText', 'Ausgelöste Melder (optional)', false],
     ];
-    const texts = [['area', 'Bereich aus NOX- oder SPC-Adapter (optional)', 'z. B. nox_alarmzentrale.0.areas.2 oder spc-edp.0.areas.2 – füllt die leeren Felder beim Übernehmen'], ['valueOff', 'Wert für „Unscharf“', 'NOX: 1'], ['valueArm', 'Wert für „Scharf“', 'NOX: 5'], ['valueHome', 'Wert für „Intern scharf“ (optional)', '']];
+    const texts = [['area', 'Bereich aus NOX- oder SPC-Adapter (optional)', 'z. B. nox_alarmzentrale.0.areas.2 oder spc-edp.0.areas.2, über die Brücke auch bruecke.0.salon.spc-edp.0.areas.1 – füllt die leeren Felder beim Übernehmen'], ['valueOff', 'Wert für „Unscharf“', 'NOX: 1'], ['valueArm', 'Wert für „Scharf“', 'NOX: 5'], ['valueHome', 'Wert für „Intern scharf“ (optional)', '']];
     const list = rows.map(r => ({ ...r }));
     let rowInputs = [];
     const read = () => rowInputs.map(x => Object.assign({ label: x.label.value.trim() }, ...texts.map(([k]) => ({ [k]: x[k].value.trim() })), ...states.map(([k]) => ({ [k]: x[k].value.trim() }))));
@@ -1894,8 +1929,8 @@ const Editor = (() => {
           draw();
           inputs[key] = { type: 'custom', get: () => [...picked].sort((x, y) => x - y) };
         } else if (kind === 'check') {
-          // a new "Haus verlassen" tile starts with the lights ticked
-          const c = check(label, t[key] === undefined && t.type === 'leave' && key === 'lightsOff' ? true : t[key]);
+          // a new "Haus verlassen" tile starts with the lights ticked, a new chart with the recording
+          const c = check(label, t[key] === undefined && ((t.type === 'leave' && key === 'lightsOff') || (t.type === 'chart' && key === 'record')) ? true : t[key]);
           body.appendChild(c);
           inputs[key] = c.input;
           if (help) {
@@ -1916,7 +1951,8 @@ const Editor = (() => {
         else if (kind === 'camera') cameraField(body, t[key]).then(s => (inputs[key] = s));
         else if (kind === 'planpage') inputs[key] = field(body, label, select([['', '(wählen)']].concat(SV.draft.pages.filter(p => p.type === 'plan').map(p => [p.id, p.name])), t[key] || ''), 'Zuerst eine Seite der Art „Grundriss“ anlegen. Beschriftung leer = Name der Seite. In den Seiten-Einstellungen kann die Grundriss-Seite aus der Seitenleiste ausgeblendet werden.');
         else if (kind === 'page') inputs[key] = field(body, label, select([['', '(wählen)']].concat(SV.draft.pages.filter(p => p.id !== page.id).map(p => [p.id, p.name])), t[key] || ''), 'Beschriftung leer = Name der Seite');
-        else if (kind === 'rows') inputs[key] = rowsField(body, t[key] || [{ label: '', state: '' }]);
+        else if (kind === 'rows') inputs[key] = rowsField(body, t[key] || [{ label: '', state: '' }], help);
+        else if (kind === 'histinst') inputs[key] = field(body, label, histSelect(t[key]), help);
         else if (kind === 'windows') inputs[key] = windowsField(body, t[key] || [{ label: '', state: '', tilt: '' }]);
         else if (kind === 'devices') inputs[key] = devicesField(body, t[key] || [{ label: '', kind: 'power', state: '', icon: 'washer' }]);
         else if (kind === 'circuits') inputs[key] = circuitsField(body, t[key] || []);

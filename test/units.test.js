@@ -562,6 +562,16 @@ test('layout: alarm tile filled from an SPC area', () => {
         ['spc-edp.0.areas.2.mode', 'spc-edp.0.areas.2.setMode', 'spc-edp.0.areas.2.triggered', undefined, 'spc-edp.0.areas.2.ready', 'spc-edp.0.areas.2.openInputs', 'spc-edp.0.areas.2.alarmInputs', '0', '3', '1']);
 });
 
+test('layout: alarm tile filled from an area mirrored by ioBroker.bruecke', () => {
+    const { cleanLayout, alarmArea } = require('../lib/layout');
+    const b = 'bruecke.0.salon.spc-edp.0.areas.1';
+    const t = cleanLayout({ pages: [{ id: 'a', name: 'A', tiles: [{ id: 'x', type: 'alarm', area: b }, { id: 'y', type: 'alarm', area: 'bruecke.0.salon.nox_alarmzentrale.0.areas.2' }] }] }).pages[0].tiles;
+    assert.deepEqual([t[0].status, t[0].command, t[0].alarm, t[0].ready, t[0].valueArm, t[0].ack], [`${b}.mode`, `${b}.setMode`, `${b}.triggered`, `${b}.ready`, '3', undefined]);
+    assert.deepEqual([t[1].status, t[1].ack, t[1].valueArm], ['bruecke.0.salon.nox_alarmzentrale.0.areas.2.state', 'bruecke.0.salon.nox_alarmzentrale.0.control.ackAll', '5']);
+    assert.deepEqual(alarmArea(b), { area: b, inst: 'bruecke.0.salon.spc-edp.0', nr: 1, spc: true, site: 'salon' });
+    assert.equal(alarmArea('spc-edp.0.areas.x'), null);
+});
+
 test('layout: radio tile filled from the station data point, rooms switched like circuits', () => {
     const { cleanLayout, stateIds, tileWriteIds } = require('../lib/layout');
     const l = cleanLayout({ pages: [{ id: 'a', name: 'A', tiles: [{ id: 'r', type: 'radio', station: 'sonos-radio.0.rooms.kueche.station', roomLabel: 'Küche',
@@ -707,4 +717,34 @@ test('appliances: a text status picked with "Leistung" is read as a status', () 
     assert.deepEqual(A.reading({ kind: 'power', state: 'hc' }, st), { run: true, done: false });
     assert.equal(A.kindOf({ kind: 'power', state: 'sh' }, st), 'power');
     assert.equal(A.reading({ kind: 'power', state: 'sh', onW: 10 }, st).run, true);
+});
+
+test('chart view: axis steps, time ticks, value at a time, texts', () => {
+    const C = require('../www/chartview');
+    assert.deepEqual(C.ticks(3.2, 17.9, 4).list, [0, 5, 10, 15, 20]);
+    assert.deepEqual(C.ticks(0, 0, 4).list.length > 1, true, 'flat line still gets a scale');
+    const day = new Date(2026, 10, 29, 0, 0).getTime();
+    const tt = C.timeTicks(day + 30 * 60000, day + 24 * 3600000, 6);
+    assert.equal(tt.step, 6 * 3600000);
+    assert.deepEqual(tt.list.map(t => new Date(t).getHours()), [6, 12, 18, 0]);
+    const s = { points: [[1000, 1], [5000, 0]], bool: true };
+    assert.deepEqual([C.valueAt(s, 500), C.valueAt(s, 3000), C.valueAt(s, 9000)], [null, 1, 0]);
+    const n = { points: [[0, 10], [60000, 12]], bool: false };
+    assert.equal(C.valueAt(n, 50000), 12);
+    assert.equal(C.valueAt(n, 5 * 3600000), null, 'far from any point');
+    assert.equal(C.fmtVal(1, { bool: true }), 'ein');
+    assert.equal(C.fmtVal(1, { bool: true, states: { true: 'offen', false: 'zu' } }), 'offen');
+    assert.equal(C.fmtVal(21.456, { unit: '°C' }), '21,5 °C');
+    assert.equal(C.fmtVal(2.456, { unit: 'kW', decimals: 1 }), '2,5 kW');
+});
+
+test('history: instance choice and conversion', () => {
+    const History = require('../lib/history');
+    assert.equal(History.pickInstance('', 'sql.0', ['history.0', 'sql.0']), 'sql.0');
+    assert.equal(History.pickInstance('history.0', 'sql.0', ['history.0', 'sql.0']), 'history.0');
+    assert.equal(History.pickInstance('influxdb.0', 'sql.1', ['history.0']), 'history.0');
+    assert.equal(History.pickInstance('', '', []), '');
+    assert.deepEqual(History.points([{ val: 'on', ts: 5 }, { val: false, ts: 3 }, { val: 1, ts: 99 }], true, 0, 10), [[3, 0], [5, 1]]);
+    assert.deepEqual(History.points([{ val: 'x', ts: 5 }, { val: 1.23456, ts: 4 }], false, 0, 10), [[4, 1.235]]);
+    assert.deepEqual(History.chartSeries({ type: 'switch', state: 'a' }), []);
 });

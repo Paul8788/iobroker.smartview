@@ -759,9 +759,20 @@ switches/buttons on them.
   editor select immer / nur wenn dunkel / nur wenn hell instead of the checkbox. Unit test + Playwright (sv/xmas-ui.js).
   0.78.3: owner found the select confusing -> two ticks, ticking one disables (greys out, `.check.cond.dis`) the other.
 - 0.78.1: sonos-radio 0.5.0 gives Sonos rooms presets too (favorites + Sonos playlists) -> heading "Favoriten & Playlists".
-- Ideas not done yet: charts/history. The site bridge idea (22.11.) became the own adapter ioBroker.bruecke (23.11.); open there:
-  `fillAlarm()` does not know mirrored alarm points (`bruecke.0.<site>.spc-edp.0.areas.N.*`) - picked by hand. Offered (not ordered):
-  time switch "wenn es dunkel wird, frühestens ab HH:MM".
+- 0.79.0: owner asked for the two open ideas. (1) Alarm areas mirrored by ioBroker.bruecke: layout `alarmArea()` (also
+  `bruecke.N.<site>.<nox_alarmzentrale|spc-edp>.N.areas.M`; inst keeps the mirror prefix) used by `fillAlarm()` and main
+  `detectorsOf()`; editor `areaSelect()` lists them as "<site name> · <area name>". (2) Charts: `lib/history.js` (pickInstance:
+  tile `history` > system.config defaultHistory > first of history/sql/influxdb; points(), chartSeries() for chart/value/multi),
+  main `history(t, hours, end)` (sendTo getHistory: numbers average count 300, booleans none + the value before the start, live
+  value appended at "now"; `recorded` from common.custom[inst].enabled), `enableRecording()` on save for chart tiles with `record`
+  (extendForeignObject custom {enabled: true}, logged), GET `/api/history?page&tile&hours&end` (only chart/value/multi tiles of
+  the user's resolved view), `/api/history/instances` (admin). Tile `chart` {rows (like multi, max 8), hours (RANGES), history,
+  record, yMin, yMax}, AUTO_H, span 2. `www/chartview.js` (one panel per unit - never two scales, booleans as strips, legend
+  with newest value for 2+, crosshair + tooltip, ResizeObserver redraw; colours --c1..--c8 in app.css, dataviz reference
+  palette light/dark). app.js `chartTile()` (reload every 5 min), `histPanel()` (6 h/24 h/7 d/30 d/1 y, ‹ ›; in value/multi
+  sheets `.histslot`, kept over re-renders, hidden when not recorded), `chartSheet()`. Adapter + unit tests, Playwright
+  (scratchpad sv/chart-ui.js, chart-phone.js, fake history.0). Not yet with the owner's history adapter.
+- Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.
 

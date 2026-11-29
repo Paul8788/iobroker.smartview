@@ -121,7 +121,7 @@ function boolTexts(role) {
   return null;
 }
 
-const DEFAULT_ICON = { waste: 'trash', firedet: 'smokedet', car: 'car', robot: 'vacuum', color: 'bulb', appliances: 'washer', fire: 'fire', arrive: 'arrive', leave: 'leave', contact: 'contact', climate: 'dehum', radio: 'music', alarm: 'shield', wallbox: 'charger', planview: 'map', gate: 'gate', energy: 'energy', windows: 'window', html: 'grid', page: 'home', multi: 'gauge', switch: 'bulb', dimmer: 'bulb', blind: 'blind', value: 'gauge', button: 'scene', thermostat: 'thermometer', camera: 'cctv', link: 'link', heading: 'info' };
+const DEFAULT_ICON = { chart: 'chart', waste: 'trash', firedet: 'smokedet', car: 'car', robot: 'vacuum', color: 'bulb', appliances: 'washer', fire: 'fire', arrive: 'arrive', leave: 'leave', contact: 'contact', climate: 'dehum', radio: 'music', alarm: 'shield', wallbox: 'charger', planview: 'map', gate: 'gate', energy: 'energy', windows: 'window', html: 'grid', page: 'home', multi: 'gauge', switch: 'bulb', dimmer: 'bulb', blind: 'blind', value: 'gauge', button: 'scene', thermostat: 'thermometer', camera: 'cctv', link: 'link', heading: 'info' };
 
 function tileIcon(t) {
   // a link in edit mode (raw layout) shows the symbol of its original
@@ -1827,7 +1827,7 @@ function freeSpan(t, cols) {
 }
 
 /** tile types whose height follows their content (unless a height is set) */
-const AUTO_H = ['html', 'windows', 'appliances', 'waste', 'energy', 'planview'];
+const AUTO_H = ['html', 'windows', 'appliances', 'waste', 'energy', 'planview', 'chart'];
 
 /** Columns/rows of a tile element; fixed height for normal tiles, minimum height for content tiles. */
 function sizeTile(el, t, w, h, withRow) {
@@ -2193,6 +2193,7 @@ function renderHtml(host, value) {
 
 function fillRow(el, t) {
   if (t.type === 'energy') return energyTile(el, t);
+  if (t.type === 'chart') return chartTile(el, t);
   const stt = tileState(t);
   el.classList.toggle('on', stt === 'on');
   el.classList.toggle('alert', stt === 'alert');
@@ -2376,7 +2377,7 @@ function tileTap(t) {
     if (t.target) location.hash = encodeURIComponent(t.target);
     return;
   }
-  if (t.type === 'multi' || t.type === 'energy' || t.type === 'waste') return openSheet(t);
+  if (t.type === 'multi' || t.type === 'energy' || t.type === 'waste' || t.type === 'chart') return openSheet(t);
   // plan tile: a tap beside the symbols opens the plan page only with the tick "openPlan"
   if (t.type === 'planview') {
     if (t.target && t.openPlan) location.hash = encodeURIComponent(t.target);
@@ -2394,6 +2395,7 @@ function tileTap(t) {
 
 function fillTile(el, t) {
   if (t.type === 'energy') return energyTile(el, t);
+  if (t.type === 'chart') return chartTile(el, t);
   if (t.type === 'planview') return planTile(el, t);
   pushMark(el, t);
   const stt = tileState(t);
@@ -3197,6 +3199,101 @@ function energySheet(sh, t) {
   }
 }
 
+// ---------------- charts (www/chartview.js, data from /api/history) ----------------
+
+function chartUrl(t, hours, end) {
+  return 'history?page=' + encodeURIComponent(tilePage(t)) + '&tile=' + encodeURIComponent(t.id) + '&hours=' + hours + (end ? '&end=' + end : '');
+}
+
+function chartOpts(t, extra) {
+  return { yMin: t.yMin, yMax: t.yMax, ...extra };
+}
+
+/** Tile / list row: built once, data reloaded every 5 minutes at most (tile refreshes come with every state change). */
+function chartTile(el, t) {
+  el.classList.add('chart', 'tap');
+  if (el.classList.contains('lrow')) el.classList.add('htmlrow');
+  if (!el._ch || !el.contains(el._ch.box)) {
+    el.innerHTML = (t.label ? '<div class="hlabel">' + esc(t.label) + ' <small>' + esc(ChartView.rangeText(t.hours || 24)) + '</small></div>' : '') + '<div class="chbox"></div>';
+    el._ch = { box: el.querySelector('.chbox'), at: 0, data: null };
+  }
+  dragHandle(el);
+  if (!(t.rows || []).some(r => r.state)) {
+    el._ch.box.innerHTML = '<p class="muted">Keine Datenpunkte gewählt</p>';
+    return;
+  }
+  const height = () => (el.classList.contains('fixh') ? Math.max(50, el.clientHeight - el._ch.box.offsetTop - 12) : 0);
+  if (Date.now() - el._ch.at > 300000) {
+    el._ch.at = Date.now();
+    api(chartUrl(t, t.hours || 24))
+      .then(d => {
+        el._ch.data = d;
+        ChartView.draw(el._ch.box, d, chartOpts(t, { compact: true, height: height() }));
+      })
+      .catch(e => (el._ch.box.innerHTML = '<p class="muted">' + esc(e.message) + '</p>'));
+  }
+}
+
+/**
+ * Chart with range buttons and ‹ › (earlier / later) in a box; `small` = inside the sheet of a value tile: it stays hidden
+ * when the data point is not recorded (no history adapter or switched off for it).
+ */
+function histPanel(box, t, small) {
+  box.className = 'histbox' + (small ? ' small' : '');
+  const ranges = [6, 24, 168, 720, 8760];
+  const st = { hours: small ? 24 : t.hours || 24, end: 0 };
+  box.innerHTML = (small ? '<div class="echead"><b>Verlauf</b></div>' : '') +
+    '<div class="chtools"><span class="chranges">' + ranges.map(h => '<button type="button" data-h="' + h + '">' + ChartView.rangeText(h) + '</button>').join('') + '</span>' +
+    '<button type="button" class="iconbtn" data-prev aria-label="früher">‹</button><button type="button" class="iconbtn" data-next aria-label="später">›</button></div>' +
+    '<div class="chperiod muted"></div><div class="chbig"></div>';
+  if (small) box.hidden = true;
+  const big = box.querySelector('.chbig');
+  const load = () => {
+    for (const b of box.querySelectorAll('[data-h]')) b.classList.toggle('primary', Number(b.dataset.h) === st.hours);
+    box.querySelector('[data-next]').disabled = !st.end;
+    api(chartUrl(t, st.hours, st.end))
+      .then(d => {
+        // value tiles: only show the chart when something was recorded
+        if (small && !d.series.some(s => s.recorded || s.points.length > 1)) return;
+        box.hidden = false;
+        const f = new Date(d.from);
+        const e = new Date(d.to);
+        const o = { day: 'numeric', month: 'numeric', year: st.hours > 720 ? 'numeric' : undefined };
+        box.querySelector('.chperiod').textContent = st.end
+          ? f.toLocaleDateString('de-DE', o) + ' ' + f.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' – ' + e.toLocaleDateString('de-DE', o) + ' ' + e.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+          : 'bis jetzt';
+        ChartView.draw(big, d, chartOpts(t));
+      })
+      .catch(err => {
+        if (!small) big.innerHTML = '<p class="muted">' + esc(err.message) + '</p>';
+      });
+  };
+  box.querySelectorAll('[data-h]').forEach(b => (b.onclick = () => {
+    st.hours = Number(b.dataset.h);
+    st.end = 0;
+    load();
+  }));
+  box.querySelector('[data-prev]').onclick = () => {
+    st.end = (st.end || Date.now()) - st.hours * 3600000;
+    load();
+  };
+  box.querySelector('[data-next]').onclick = () => {
+    const n = st.end + st.hours * 3600000;
+    st.end = n >= Date.now() - 60000 ? 0 : n;
+    load();
+  };
+  load();
+}
+
+function chartSheet(sh, t) {
+  if (sh._ch) return;
+  sh._ch = true;
+  sh.classList.add('chartsheet');
+  sh.innerHTML = '<h3>' + tileIc(t) + '<span class="grow">' + esc(t.label || 'Verlauf') + '</span><button type="button" class="iconbtn" data-close aria-label="Schließen">' + icon('close') + '</button></h3><div class="histslot"></div>';
+  sh.querySelector('[data-close]').onclick = closeSheet;
+  histPanel(sh.querySelector('.histslot'), t, false);
+}
+
 // ---------------- control sheet ----------------
 
 function openSheet(t) {
@@ -3226,6 +3323,7 @@ function closeSheet() {
 
 function fillSheet(sh, t) {
   if (t.type === 'energy') return energySheet(sh, t);
+  if (t.type === 'chart') return chartSheet(sh, t);
   let body = '';
   if (tileEntries(t)) {
     body = entriesSheet(t);
@@ -3400,11 +3498,19 @@ function fillSheet(sh, t) {
       return '<div class="mrow"><span>' + esc(r.label) + '</span><b>' + esc(f.text) + (f.unit ? ' ' + esc(f.unit) : '') + '</b></div>';
     }).join('') + '</div>';
   }
+  // charts of value / multi tiles (only with a history adapter); kept over re-renders like the map frame
+  if (t.type === 'value' || t.type === 'multi') body += '<div class="histslot"></div>';
+  const hist = sh.querySelector('.histbox');
   // a map page in a frame must not reload with every status change
   const frame = sh.querySelector('iframe.robframe');
   sh.innerHTML = '<h3>' + tileIc(t) + '<span class="grow">' + esc(t.label || '') + '</span><button type="button" class="iconbtn" data-close aria-label="Schließen">' + icon('close') + '</button></h3>' + body;
   const slot = sh.querySelector('iframe.robframe');
   if (frame && slot && frame.dataset.src === slot.dataset.src) slot.replaceWith(frame);
+  const hslot = sh.querySelector('.histslot');
+  if (hslot) {
+    if (hist) hslot.replaceWith(hist);
+    else histPanel(hslot, t, true);
+  }
   if (Timers.supports(t) && !SV.editing) {
     body = '<div class="row"><button type="button" data-timer>⏰ Zeitschaltuhr' + (Timers.active(t) ? ' (aktiv)' : '') + '</button></div>';
     sh.insertAdjacentHTML('beforeend', body);

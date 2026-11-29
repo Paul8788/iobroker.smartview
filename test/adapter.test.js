@@ -914,9 +914,11 @@ test('adapter: alarm tile detectors are taken from the NOX / SPC adapter when sa
         add('nox_alarmzentrale.0.inputs.10020', 'MK Haustüre', 1);
         add('nox_alarmzentrale.0.inputs.10059', 'MK Tor', 2);
         add('spc-edp.0.zones.3', 'Büro', 1);
+        add('bruecke.0.salon.spc-edp.0.zones.7', 'Salon Eingang', 1);
+        add('bruecke.0.salon.spc-edp.0.zones.8', 'Salon Lager', 2);
     });
     const layout = { pages: [{ id: 'a', name: 'A', tiles: [
-        { id: 'al', type: 'alarm', area: 'nox_alarmzentrale.0.areas.1', control: true, showDetectors: true, areas: [{ label: 'Büro', area: 'spc-edp.0.areas.1' }] },
+        { id: 'al', type: 'alarm', area: 'nox_alarmzentrale.0.areas.1', control: true, showDetectors: true, areas: [{ label: 'Büro', area: 'spc-edp.0.areas.1' }, { label: 'Salon', area: 'bruecke.0.salon.spc-edp.0.areas.1' }] },
         { id: 'al2', type: 'alarm', area: 'nox_alarmzentrale.0.areas.2' },
     ] }] };
     const saved = (await api('layout', { method: 'PUT', body: JSON.stringify(layout) })).body;
@@ -926,6 +928,7 @@ test('adapter: alarm tile detectors are taken from the NOX / SPC adapter when sa
         ['MK Wohnzimmer 1', 'nox_alarmzentrale.0.inputs.10021.deactivated'],
     ]);
     assert.deepEqual(al.areas[0].detectors, [{ label: 'Büro', open: 'spc-edp.0.zones.3.open', deact: '' }], 'SPC: display only');
+    assert.deepEqual(al.areas[1].detectors, [{ label: 'Salon Eingang', open: 'bruecke.0.salon.spc-edp.0.zones.7.open', deact: '' }], 'mirrored by the bridge');
     assert.equal(al2.detectors, undefined, 'only with "Melder anzeigen"');
 });
 
@@ -1790,4 +1793,52 @@ test('appliances: devices of all brands found for the picker (Home Connect, Smar
     const d = { kind: 'state', state: 's', runAt: miele.runAt, doneAt: miele.doneAt };
     assert.deepEqual(AppLogic.reading(d, () => ({ val: 5, states: { 5: 'In Betrieb' } })), { run: true, done: false });
     assert.equal(AppLogic.reading(d, () => ({ val: 7, states: { 7: 'Ende' } })).done, true);
+});
+
+test('adapter: chart tile - history of the data points, recording switched on when saving, only tiles of the view', async t => {
+    const now = Date.now();
+    const asked = [];
+    const { api, adapter } = await startAdapter(t, {}, a => {
+        a.objects['system.adapter.history.0'] = { type: 'instance', common: {} };
+        a.add('hm.0.aussen.temp', { name: 'Außentemperatur', type: 'number', role: 'value.temperature', unit: '°C' }, 4.5);
+        a.add('hm.0.licht.garten', { name: 'Gartenlicht', type: 'boolean', role: 'switch' }, true);
+        a.objects['hm.0.aussen.temp'].common.custom = { 'history.0': { enabled: true } };
+        a.handlers = {
+            'history.0': (cmd, msg) => {
+                asked.push(msg);
+                if (msg.id === 'hm.0.aussen.temp') {
+                    return { result: [{ val: 3, ts: now - 3 * 3600000 }, { val: '3,5', ts: now - 2 * 3600000 }, { val: null, ts: now - 3600000 }, { val: 9, ts: now - 50 * 3600000 }] };
+                }
+                // garden light: on since yesterday (value before the start), off two hours ago
+                return msg.options.count === 1 ? { result: [{ val: true, ts: now - 30 * 3600000 }] } : { result: [{ val: false, ts: now - 2 * 3600000 }] };
+            },
+        };
+    });
+    const layout = { pages: [{ id: 'a', name: 'A', tiles: [
+        { id: 'ch', type: 'chart', label: 'Garten', hours: 24, record: true, rows: [{ label: 'Außen', state: 'hm.0.aussen.temp' }, { label: 'Licht', state: 'hm.0.licht.garten' }] },
+        { id: 'v', type: 'value', state: 'hm.0.aussen.temp' },
+        { id: 'sw', type: 'switch', state: 'hm.0.licht.garten' },
+    ] }] };
+    await api('layout', { method: 'PUT', body: JSON.stringify(layout) });
+    assert.deepEqual(adapter.objects['hm.0.licht.garten'].common.custom, { 'history.0': { enabled: true } }, 'recording switched on');
+
+    const { status, body } = await api('history?page=a&tile=ch&hours=24');
+    assert.equal(status, 200);
+    assert.equal(body.instance, 'history.0');
+    const [temp, light] = body.series;
+    assert.deepEqual([temp.label, temp.unit, temp.bool, temp.recorded], ['Außen', '°C', false, true]);
+    assert.deepEqual(temp.points.slice(0, 2).map(p => p[1]), [3, 3.5], 'null and values outside the range dropped, comma parsed');
+    assert.equal(temp.points[temp.points.length - 1][1], 4.5, 'current value at the end');
+    assert.equal(light.bool, true);
+    assert.deepEqual(light.points.map(p => p[1]), [1, 0, 1], 'value before the start, the change, now');
+    assert.equal(body.to - body.from, 24 * 3600000);
+    assert.equal(asked.find(m => m.id === 'hm.0.aussen.temp').options.aggregate, 'average');
+
+    assert.equal((await api('history?page=a&tile=v&hours=168')).body.series[0].unit, '°C', 'value tile');
+    assert.equal((await api('history?page=a&tile=sw')).status, 403, 'not for other tile types');
+    assert.equal((await api('history?page=x&tile=ch')).status, 403);
+    // an earlier period: no current value appended
+    const old = (await api(`history?page=a&tile=ch&hours=6&end=${now - 86400000}`)).body;
+    assert.ok(old.to <= now - 86400000 + 1000 && old.series[0].points.every(p => p[0] <= old.to), JSON.stringify(old));
+    assert.deepEqual((await api('history/instances')).body, { instances: ['history.0'], default: '' });
 });

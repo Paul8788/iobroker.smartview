@@ -198,6 +198,11 @@ Scharf 3). Mit dem NOX-Adapter reicht das Feld **„Bereich“**, z. B. `nox_ala
 Zustand, Befehl (`setState`), Alarm, Fehler und die Werte 1 = unscharf / 5 = scharf eingetragen. Für andere Anlagen
 die Datenpunkte und Werte selbst eintragen. Ohne Befehls-Datenpunkt ist die Kachel nur Anzeige.
 
+**Alarmanlage an einem anderen Standort** (über den Adapter **bruecke**): gespiegelte Bereiche wie
+`bruecke.0.salon.spc-edp.0.areas.1` stehen in der Auswahl „Bereich“ mit dem Namen des Standorts und werden genauso
+ausgefüllt (auch „Melder anzeigen“). Dafür in der Brücke am anderen Standort den ganzen Adapter (z. B. `spc-edp.0`)
+freigeben; zum Schalten mit „Schreiben erlaubt“.
+
 **Schalten erlauben** (Haken): Ohne Haken ist die Kachel **nur Anzeige** – keine Knöpfe, und der ioBroker nimmt von
 ihr auch keine Befehle an. Mit Haken: Scharf / Unscharf und Melder ab- und einschalten (am besten mit PIN).
 
@@ -472,6 +477,21 @@ Eigenverbrauch) oder nur Tageskurve – für einzeln verschiebbare Teile einfach
 Antippen öffnet die große Ansicht mit Tageskurve (‹ › blättert durch die letzten Tage). Datenpunkte,
 Modbus-Faktoren, die Darstellung (rund/eckig, Linien, Animation, Symbole) und die Anordnung der Symbole
 („Anordnen“ auf der Seite /flow des Adapters) stellt man im Adapter energie ein, nicht in SmartView. Größe „groß“ = volle Breite.
+
+### Verlauf / Diagramm
+
+Kachel **„Verlauf / Diagramm“**: Werte über die Zeit als Kurve, z. B. Außen- und Innentemperatur, PV-Leistung oder
+wann das Gartenlicht an war (Ein/Aus-Werte als Balken). Bis zu 8 Datenpunkte; gleiche Einheit = gemeinsame Kurve,
+andere Einheiten bekommen ein eigenes Diagramm darunter. Auf der Kachel 6 Stunden bis 1 Jahr (wählbar), antippen
+öffnet die große Ansicht mit **6 h / 24 h / 7 Tage / 30 Tage / 1 Jahr** und **‹ ›** zum Blättern; mit der Maus
+oder dem Finger über die Kurve fahren zeigt die Werte zu jedem Zeitpunkt.
+
+Die Werte kommen aus einem **Verlaufs-Adapter** (history, sql oder influxdb – einer muss installiert sein; ohne
+Auswahl der Standard aus den ioBroker-Systemeinstellungen). Mit dem Haken **„Aufzeichnung einschalten“** schaltet
+SmartView beim Übernehmen die Aufzeichnung für die gewählten Datenpunkte ein – Werte gibt es erst ab dann.
+
+Auch **Anzeige-Kacheln** (Wert, mehrere Werte) zeigen im Bedienfenster den **Verlauf**, sobald ihr Datenpunkt
+aufgezeichnet wird.
 
 ### Wallbox
 
