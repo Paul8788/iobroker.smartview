@@ -217,16 +217,34 @@ const Timers = (() => {
           row.appendChild(u);
         }
         if (e.at !== 'dark' && e.at !== 'bright') {
-          // a condition: switch on only while dark, off only while bright (e.g. 06:00 on / sunrise off)
-          const od = document.createElement('select');
-          od.innerHTML = '<option value="">immer</option><option value="dark">nur wenn es dunkel ist</option><option value="bright">nur wenn es hell ist</option>';
-          od.value = e.onlyDark ? 'dark' : e.onlyBright ? 'bright' : '';
-          od.title = 'Bedingung (Helligkeitssensor bzw. Sonne)';
-          od.onchange = () => {
-            e.onlyDark = od.value === 'dark';
-            e.onlyBright = od.value === 'bright';
+          // a condition: switch on only while dark, off only while bright (e.g. 06:00 on / 07:30 off);
+          // two ticks, one excludes the other (the other is greyed out)
+          const mk = (key, text) => {
+            const l = document.createElement('label');
+            l.className = 'check cond';
+            l.innerHTML = '<input type="checkbox"' + (e[key] ? ' checked' : '') + '> ' + text;
+            row.appendChild(l);
+            return l.querySelector('input');
           };
-          row.appendChild(od);
+          const cd = mk('onlyDark', 'nur wenn es dunkel ist');
+          const cb = mk('onlyBright', 'nur wenn es hell ist');
+          const sync = () => {
+            cb.disabled = cd.checked;
+            cd.disabled = cb.checked;
+            cb.parentElement.classList.toggle('dis', cb.disabled);
+            cd.parentElement.classList.toggle('dis', cd.disabled);
+          };
+          cd.onchange = () => {
+            e.onlyDark = cd.checked;
+            if (cd.checked) e.onlyBright = false;
+            sync();
+          };
+          cb.onchange = () => {
+            e.onlyBright = cb.checked;
+            if (cb.checked) e.onlyDark = false;
+            sync();
+          };
+          sync();
         }
         box.appendChild(row);
         // what

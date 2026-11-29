@@ -285,8 +285,8 @@ Grundriss) → **⏰ Zeitschaltuhr**. Beliebig viele Schaltzeiten, je mit
 - **wenn es dunkel / hell wird** – nach dem **Helligkeitssensor** (Helligkeit in lx oder Ein/Aus-Dämmerungswert, z. B. Wetterstation; ✎ → Einstellungen: Datenpunkt, „Dunkel
   unter“ / „Hell über“ in lx und „Erst schalten nach“ Minuten, damit Wolken oder Scheinwerfer nichts auslösen; höchstens einmal
   am Tag). Ohne Sensor wie Sonnenunter- / -aufgang,
-- **Bedingung** bei Uhrzeit-/Sonnen-Schaltzeiten: **immer**, **nur wenn es dunkel ist** (z. B. 06:00 Ein nur, solange es noch
-  dunkel ist) oder **nur wenn es hell ist** (z. B. 07:30 Aus nur, wenn es schon hell ist),
+- **Häkchen** bei Uhrzeit-/Sonnen-Schaltzeiten: **nur wenn es dunkel ist** (z. B. 06:00 Ein nur, solange es noch dunkel ist)
+  oder **nur wenn es hell ist** (z. B. 07:30 Aus nur, wenn es schon hell ist) – eines schließt das andere aus (ausgegraut),
 - **nur im Zeitraum** für die ganze Zeitschaltuhr (TT.MM bis TT.MM, auch über Neujahr, jedes Jahr wieder).
 
 **Beispiel Weihnachtsbeleuchtung:** Zeitraum 01.12 bis 06.01 · „wenn es dunkel wird“ → Ein · 22:30 → Aus · 06:00 → Ein (nur wenn

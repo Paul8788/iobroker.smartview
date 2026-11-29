@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.78.2",
+    "version": "0.78.3",
     "news": {
+      "0.78.3": {
+        "en": "Time switch: two ticks 'only while dark' / 'only while bright', the other one is greyed out",
+        "de": "Zeitschaltuhr: zwei Häkchen „nur wenn es dunkel ist“ / „nur wenn es hell ist“, das andere wird ausgegraut"
+      },
       "0.78.2": {
         "en": "Time switch: condition per switching time - always / only while dark / only while bright",
         "de": "Zeitschaltuhr: Bedingung je Schaltzeit – immer / nur wenn es dunkel ist / nur wenn es hell ist"

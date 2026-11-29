@@ -757,6 +757,7 @@ switches/buttons on them.
   actions rpreset / rctl. Playwright (sv/wiim-ui.js). Not yet with the owner's WiiM.
 - 0.78.2: owner: an "off" entry should be able to say "nur wenn es hell ist" -> timer entries `onlyBright` (exclusive with onlyDark),
   editor select immer / nur wenn dunkel / nur wenn hell instead of the checkbox. Unit test + Playwright (sv/xmas-ui.js).
+  0.78.3: owner found the select confusing -> two ticks, ticking one disables (greys out, `.check.cond.dis`) the other.
 - 0.78.1: sonos-radio 0.5.0 gives Sonos rooms presets too (favorites + Sonos playlists) -> heading "Favoriten & Playlists".
 - Ideas not done yet: charts/history. Owner idea (22.11., not ordered yet): own "ioBroker-Brücke" adapter to pass chosen data points
   between the owner's three ioBroker sites (home, hair salon, solarium; all on VPN to home) - every site keeps running alone,
