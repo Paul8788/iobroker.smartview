@@ -759,10 +759,9 @@ switches/buttons on them.
   editor select immer / nur wenn dunkel / nur wenn hell instead of the checkbox. Unit test + Playwright (sv/xmas-ui.js).
   0.78.3: owner found the select confusing -> two ticks, ticking one disables (greys out, `.check.cond.dis`) the other.
 - 0.78.1: sonos-radio 0.5.0 gives Sonos rooms presets too (favorites + Sonos playlists) -> heading "Favoriten & Playlists".
-- Ideas not done yet: charts/history. Owner idea (22.11., not ordered yet): own "ioBroker-Brücke" adapter to pass chosen data points
-  between the owner's three ioBroker sites (home, hair salon, solarium; all on VPN to home) - every site keeps running alone,
-  list of data points per site, per point read only / read + write, access key, connection state, reconnect. Owner finds an
-  MQTT broker too complicated; multihost advised against (shared DB, sites depend on the VPN).
+- Ideas not done yet: charts/history. The site bridge idea (22.11.) became the own adapter ioBroker.bruecke (23.11.); open there:
+  `fillAlarm()` does not know mirrored alarm points (`bruecke.0.<site>.spc-edp.0.areas.N.*`) - picked by hand. Offered (not ordered):
+  time switch "wenn es dunkel wird, frühestens ab HH:MM".
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.
 
