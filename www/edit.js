@@ -2662,6 +2662,12 @@ const Editor = (() => {
     const showDate = check('Datum in der Kopfzeile anzeigen (Touch-PC)', l.showDate);
     body.appendChild(showDate);
     const header = headerField(body, l.header || []);
+    // brightness sensor for the time switches (dusk / dawn)
+    const tw = l.twilight || { state: '', dark: 20, bright: 50, delay: 5 };
+    const twState = stateField(body, 'Helligkeit für die Zeitschaltuhren (z. B. Wetterstation, lx)', tw.state || '', false, 'Optional. Dann gibt es in jeder Zeitschaltuhr „wenn es dunkel wird / hell wird“ und „nur wenn dunkel“. Ohne Sensor wird dafür Sonnenunter-/-aufgang genommen.');
+    const twDark = field(body, 'Dunkel unter (lx)', textInput(String(tw.dark), 'number'));
+    const twBright = field(body, 'Hell über (lx)', textInput(String(tw.bright), 'number'), 'Dazwischen bleibt es, wie es ist (Hysterese).');
+    const twDelay = field(body, 'Erst schalten nach (min)', textInput(String(tw.delay), 'number'), 'So lange muss es dunkel bzw. hell bleiben – Wolken oder Scheinwerfer lösen dann nichts aus.');
     const hideNav = check('Seitenleiste ausblenden – Navigation nur über „Seite öffnen“-Kacheln und „zurück“', l.hideNav);
     body.appendChild(hideNav);
     const hn = document.createElement('div');
@@ -2947,6 +2953,7 @@ const Editor = (() => {
       };
       l.push = rules;
       l.pushKeep = Math.min(90, Math.max(1, Math.round(Number(keepIn.value)) || 7));
+      l.twilight = { state: twState.value.trim(), dark: Number(twDark.value) || 0, bright: Number(twBright.value) || 0, delay: Number(twDelay.value) || 0 };
       l.telegram = tgGet();
       l.whatsapp = waGet();
       d.close();

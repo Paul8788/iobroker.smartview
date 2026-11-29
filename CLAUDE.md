@@ -728,6 +728,15 @@ switches/buttons on them.
 - 0.75.1: owner asked to try intercom sound from outside -> livecam 0.10.0 TURN (see its CLAUDE.md); www/intercom.js passes
   `state.ice` (only sent by livecam while its TURN server answers) to RTCPeerConnection. FERNZUGANG.md: TURN section.
   e2e with a real coturn in the scratchpad (sv/turn-e2e.js). Not yet on the owner's server / phone.
+- 0.76.0: owner wanted Christmas lights (dusk on, off at a time, morning on at a time, off at dawn, manual too) with the weather
+  station's brightness, in the tiles' time switches (logik would also work: threshold + NOT + delay + weekly timer + AND) ->
+  layout `twilight` {state, dark 20, bright 50 lx, delay 5 min} (settings dialog, in stateIds read -> subscribed); lib/timers.js
+  entries `at` 'dark'|'bright' (events when the hysteresis state flips after `delay`; once per day per entry; first reading at
+  start sets the state without switching; sensor missing / no number / older than 2 h -> behave like sunset / sunrise via
+  timeOn), `onlyDark` on time/sun entries (skipped while bright; without sensor the sun decides), timer `season` {from, to}
+  'DD.MM' (over new year; tick + next() honour it). `twilightNow()` -> GET /api/timers `twilight` {dark, lux, source, set} shown in
+  the editor. Unit test (cloud shorter than the delay, 06:00 only dark, lux between thresholds keeps the state, season) +
+  Playwright (sv/xmas-ui.js). Not yet with the owner's weather station.
 - Ideas not done yet: charts/history. Owner idea (22.11., not ordered yet): own "ioBroker-Brücke" adapter to pass chosen data points
   between the owner's three ioBroker sites (home, hair salon, solarium; all on VPN to home) - every site keeps running alone,
   list of data points per site, per point read only / read + write, access key, connection state, reconnect. Owner finds an

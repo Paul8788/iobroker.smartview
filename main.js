@@ -126,6 +126,9 @@ class SmartView extends utils.Adapter {
             log: this.log,
             tile: key => this.tileByKey(key),
             fire: (tile, action, value, key, entry) => this.fireTimer(tile, action, value, entry, key),
+            // brightness sensor of the layout (weather station) for "wird dunkel / hell" and "nur wenn dunkel"
+            twilight: () => this.store.layout.twilight,
+            light: id => this.liveStates.get(id),
         });
         this.timers.start();
 
@@ -206,7 +209,7 @@ class SmartView extends utils.Adapter {
                 energyDay: (instance, date) => this.energyDay(instance, date),
                 homekitDevices: () => this.homekitDevices(),
                 pushDevices: n => this.setState('push.devices', n, true),
-                timers: () => ({ timers: this.timers.list(), sun: this.timers.sunToday(), location: Boolean(this.timers.location) }),
+                timers: () => ({ timers: this.timers.list(), sun: this.timers.sunToday(), location: Boolean(this.timers.location), twilight: { ...this.timers.twilightNow(), set: Boolean(this.store.layout.twilight && this.store.layout.twilight.state) } }),
                 setTimer: (key, timer, sig) => this.timers.set(key, timer, sig),
                 tileByKey: key => this.tileByKey(key),
                 scenePlan: tile => this.scenePlan(tile),

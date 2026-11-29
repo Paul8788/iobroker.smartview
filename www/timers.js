@@ -106,11 +106,52 @@ const Timers = (() => {
           ? 'Für Sonnenauf-/-untergang fehlt der Standort: ioBroker → Einstellungen (System) → Breiten- und Längengrad eintragen.'
           : 'Geschaltet wird vom ioBroker – auch wenn kein Gerät offen ist.';
       sh.appendChild(info);
+      const tw = data.twilight;
+      if (tw && (tw.set || tw.source)) {
+        const ti = document.createElement('div');
+        ti.className = 'help';
+        ti.textContent = tw.source === 'lux'
+          ? 'Helligkeit jetzt: ' + Math.round(tw.lux) + ' lx (' + (tw.dark === null ? '?' : tw.dark ? 'dunkel' : 'hell') + ').'
+          : tw.set
+            ? '⚠ Der Helligkeitssensor liefert gerade keinen Wert – „dunkel / hell“ richtet sich nach Sonnenunter-/-aufgang.'
+            : '„Wenn es dunkel / hell wird“ richtet sich nach Sonnenunter-/-aufgang (Helligkeitssensor: ✎ → Einstellungen).';
+        sh.appendChild(ti);
+      }
       const all = document.createElement('label');
       all.className = 'check';
       all.innerHTML = '<input type="checkbox"' + (tm.enabled ? ' checked' : '') + '> Zeitschaltuhr aktiv';
       all.querySelector('input').onchange = e => (tm.enabled = e.target.checked);
       sh.appendChild(all);
+      // season (e.g. Christmas lights 01.12. - 06.01.)
+      const sea = document.createElement('div');
+      sea.className = 'trow season';
+      const sOn = document.createElement('label');
+      sOn.className = 'check';
+      sOn.innerHTML = '<input type="checkbox"' + (tm.season ? ' checked' : '') + '> nur im Zeitraum';
+      sea.appendChild(sOn);
+      if (tm.season) {
+        const mk = (k, ph) => {
+          const i = document.createElement('input');
+          i.type = 'text';
+          i.placeholder = ph;
+          i.size = 6;
+          i.value = tm.season[k] || '';
+          i.onchange = () => (tm.season[k] = i.value.trim());
+          return i;
+        };
+        const bis = document.createElement('span');
+        bis.className = 'muted';
+        bis.textContent = 'bis';
+        const hint = document.createElement('span');
+        hint.className = 'muted';
+        hint.textContent = 'TT.MM, auch über Neujahr – jedes Jahr wieder';
+        sea.append(mk('from', '01.12'), bis, mk('to', '06.01'), hint);
+      }
+      sOn.querySelector('input').onchange = ev => {
+        tm.season = ev.target.checked ? { from: '01.12', to: '06.01' } : null;
+        draw();
+      };
+      sh.appendChild(sea);
 
       tm.entries.forEach((e, i) => {
         const box = document.createElement('div');
@@ -141,7 +182,8 @@ const Timers = (() => {
         const row = document.createElement('div');
         row.className = 'trow';
         const at = document.createElement('select');
-        at.innerHTML = '<option value="time">Uhrzeit</option><option value="sunrise">Sonnenaufgang</option><option value="sunset">Sonnenuntergang</option>';
+        at.innerHTML = '<option value="time">Uhrzeit</option><option value="sunrise">Sonnenaufgang</option><option value="sunset">Sonnenuntergang</option>' +
+          '<option value="dark">wenn es dunkel wird</option><option value="bright">wenn es hell wird</option>';
         at.value = e.at;
         at.onchange = () => {
           e.at = at.value;
@@ -154,6 +196,11 @@ const Timers = (() => {
           time.value = e.time;
           time.onchange = () => (e.time = time.value || e.time);
           row.appendChild(time);
+        } else if (e.at === 'dark' || e.at === 'bright') {
+          const u = document.createElement('span');
+          u.className = 'muted';
+          u.textContent = data.twilight && data.twilight.set ? '(Helligkeitssensor, höchstens einmal am Tag)' : '(ohne Sensor: bei Sonnen' + (e.at === 'dark' ? 'untergang' : 'aufgang') + ')';
+          row.appendChild(u);
         } else {
           const off = document.createElement('input');
           off.type = 'number';
@@ -166,6 +213,13 @@ const Timers = (() => {
           u.className = 'muted';
           u.textContent = 'min (−30 = 30 min vorher)';
           row.appendChild(u);
+        }
+        if (e.at !== 'dark' && e.at !== 'bright') {
+          const od = document.createElement('label');
+          od.className = 'check';
+          od.innerHTML = '<input type="checkbox"' + (e.onlyDark ? ' checked' : '') + '> nur wenn es dunkel ist';
+          od.querySelector('input').onchange = ev => (e.onlyDark = ev.target.checked);
+          row.appendChild(od);
         }
         box.appendChild(row);
         // what
@@ -241,7 +295,7 @@ const Timers = (() => {
         foot.appendChild(en);
         const nx = document.createElement('span');
         nx.className = 'muted grow';
-        nx.textContent = nextText(e.next);
+        nx.textContent = e.next ? nextText(e.next) : e.at === 'dark' || e.at === 'bright' ? 'wartet, bis es ' + (e.at === 'dark' ? 'dunkel' : 'hell') + ' wird' : '';
         foot.appendChild(nx);
         const del = document.createElement('button');
         del.type = 'button';
@@ -285,6 +339,7 @@ const Timers = (() => {
       save.onclick = async () => {
         try {
           if (tm.entries.some(e => !e.days.length)) return toast('Bei jeder Schaltzeit mindestens einen Tag wählen', true);
+          if (tm.season && !(/^\d{1,2}\.\d{1,2}\.?$/.test(tm.season.from || '') && /^\d{1,2}\.\d{1,2}\.?$/.test(tm.season.to || ''))) return toast('Zeitraum als TT.MM eintragen, z. B. 01.12 bis 06.01', true);
           if (tileEntries(t) && tm.entries.some(e => !e.targets || !e.targets.length)) return toast('Bei jeder Schaltzeit mindestens einen Eintrag ankreuzen', true);
           let body = tm;
           if (t.pin || tileIds(t).some(id => SV.pinIds && SV.pinIds.has(id))) {

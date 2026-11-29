@@ -272,6 +272,64 @@ test('timers: fire once at the time on the chosen weekdays, sun times with offse
     assert.equal(again.list()['start/l1'].entries[1].next, null);
 });
 
+test('timers: Christmas lights - dusk by brightness sensor, off by time, morning only while dark, season', () => {
+    const { Timers, inSeason } = require('../lib/timers');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sv-xmas-'));
+    let now = new Date(2026, 11, 7, 12, 0, 0).getTime(); // Monday 07.12.2026, noon
+    let lux = 5000;
+    const fired = [];
+    const logs = [];
+    const tile = { id: 'xmas', type: 'switch', state: 'shelly.0.xmas' };
+    const tw = { state: 'netatmo.0.lux', dark: 20, bright: 50, delay: 5 };
+    const timers = new Timers({
+        dir,
+        now: () => now,
+        log: { warn() {}, info: m => logs.push(m), debug() {} },
+        location: { latitude: 46.6, longitude: 14.3 },
+        tile: () => tile,
+        fire: (t, action, value, key, e) => fired.push(`${e.id} ${action} ${new Date(now).toTimeString().slice(0, 5)}`),
+        twilight: () => tw,
+        light: () => ({ val: lux, ts: now }),
+    });
+    timers.set('garten/xmas', {
+        season: { from: '1.12.', to: '06.01' },
+        entries: [
+            { id: 'dusk', at: 'dark', action: 'on' },
+            { id: 'night', at: 'time', time: '22:30', action: 'off' },
+            { id: 'morning', at: 'time', time: '06:00', action: 'on', onlyDark: true },
+            { id: 'dawn', at: 'bright', action: 'off' },
+        ],
+    });
+    assert.deepEqual(timers.list()['garten/xmas'].season, { from: '01.12', to: '06.01' });
+    const run = (until, luxAt) => {
+        for (; now < until; now += 15000) {
+            lux = luxAt(now);
+            timers.tick();
+        }
+    };
+    const at = (d, h, m) => new Date(2026, 11, d, h, m, 0).getTime();
+    // afternoon: a dark cloud for 3 min (shorter than the delay) switches nothing; at 16:20 it gets dark for real
+    run(at(8, 9, 0), t => (t >= at(7, 15, 0) && t < at(7, 15, 3) ? 10 : t >= at(7, 16, 20) && t < at(8, 7, 40) ? 3 : 4000));
+    assert.deepEqual(fired, ['dusk on 16:25', 'night off 22:30', 'morning on 06:00', 'dawn off 07:45']);
+    assert.ok(logs.some(l => /es wird dunkel/.test(l)));
+    // a morning that is already bright at 06:00 (only dark is allowed) and lux in between thresholds keeps the state
+    fired.length = 0;
+    run(at(9, 9, 0), t => (t >= at(8, 16, 30) && t < at(9, 5, 0) ? 3 : t >= at(9, 5, 0) && t < at(9, 5, 30) ? 30 : 4000));
+    assert.deepEqual(fired, ['dusk on 16:35', 'night off 22:30', 'dawn off 05:35']);
+    // sensor without value: dusk / dawn like sunset / sunrise
+    const noLux = new Timers({ dir, now: () => now, log: { warn() {}, info() {}, debug() {} }, location: { latitude: 46.6, longitude: 14.3 }, tile: () => tile, fire: () => {}, twilight: () => tw, light: () => null });
+    const dusk = noLux.list()['garten/xmas'].entries[0];
+    assert.ok(dusk.next && new Date(dusk.next).getHours() === 16, 'sunset in December around 16:20');
+    // out of season: nothing
+    assert.ok(inSeason({ from: '01.12', to: '06.01' }, new Date(2027, 0, 3).getTime()));
+    assert.ok(!inSeason({ from: '01.12', to: '06.01' }, new Date(2027, 0, 7).getTime()));
+    assert.ok(inSeason({ from: '01.05', to: '30.09' }, new Date(2027, 6, 1).getTime()));
+    fired.length = 0;
+    now = at(20, 12, 0) + 45 * 86400000; // 03.02.2027
+    run(now + 86400000, t => (new Date(t).getHours() >= 17 || new Date(t).getHours() < 7 ? 2 : 4000));
+    assert.deepEqual(fired, []);
+});
+
 test('homekit: tiles <-> homekit-easy devices', () => {
     const { toDevice, toTile, devicesFor } = require('../lib/homekit');
     const page = { id: 'eg', name: 'EG' };

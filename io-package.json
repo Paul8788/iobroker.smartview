@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.75.1",
+    "version": "0.76.0",
     "news": {
+      "0.76.0": {
+        "en": "Time switch: 'when it gets dark / bright' from a brightness sensor (weather station, thresholds + delay; without sensor like sunset / sunrise), 'only while dark' per switching time, season (e.g. 01.12 - 06.01) - e.g. Christmas lights",
+        "de": "Zeitschaltuhr: „wenn es dunkel / hell wird“ nach einem Helligkeitssensor (Wetterstation, Schwellen + Verzögerung; ohne Sensor wie Sonnenunter-/-aufgang), „nur wenn es dunkel ist“ je Schaltzeit, Zeitraum (z. B. 01.12 – 06.01) – z. B. für die Weihnachtsbeleuchtung"
+      },
       "0.75.1": {
         "en": "Intercom: uses livecam's TURN server (livecam 0.10.0) so talking also works from outside",
         "de": "Sprechanlage: nutzt den TURN-Server von livecam (ab 0.10.0), damit das Sprechen auch von unterwegs geht"

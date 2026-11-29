@@ -282,6 +282,14 @@ Grundriss) → **⏰ Zeitschaltuhr**. Beliebig viele Schaltzeiten, je mit
 - **Wochentagen** (einzeln antippen oder schnell „täglich“, „Mo–Fr“, „Sa–So“),
 - **Uhrzeit** oder **Sonnenaufgang / Sonnenuntergang** mit Verschiebung in Minuten (−30 = 30 min vorher),
 - **Aktion**: Ein / Aus, Dimmer auf %, Rollladen Auf / Ab / Position.
+- **wenn es dunkel / hell wird** – nach dem **Helligkeitssensor** (z. B. Wetterstation; ✎ → Einstellungen: Datenpunkt, „Dunkel
+  unter“ / „Hell über“ in lx und „Erst schalten nach“ Minuten, damit Wolken oder Scheinwerfer nichts auslösen; höchstens einmal
+  am Tag). Ohne Sensor wie Sonnenunter- / -aufgang,
+- **nur wenn es dunkel ist** (Häkchen bei Uhrzeit-Schaltzeiten), z. B. morgens 06:00 Ein nur, solange es noch dunkel ist,
+- **nur im Zeitraum** für die ganze Zeitschaltuhr (TT.MM bis TT.MM, auch über Neujahr, jedes Jahr wieder).
+
+**Beispiel Weihnachtsbeleuchtung:** Zeitraum 01.12 bis 06.01 · „wenn es dunkel wird“ → Ein · 22:30 → Aus · 06:00 → Ein (nur wenn
+es dunkel ist) · „wenn es hell wird“ → Aus. Händisch schalten geht jederzeit über die Kachel.
 
 Geschaltet wird **vom ioBroker** – auch wenn kein Gerät offen ist. Kacheln mit aktiver Zeitschaltuhr
 zeigen ⏰. Für Sonnenauf-/-untergang braucht ioBroker den Standort (Einstellungen → System → Breiten-

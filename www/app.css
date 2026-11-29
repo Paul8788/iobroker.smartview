@@ -360,6 +360,7 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 
 .timers .trow { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
 .timers .trow select, .timers .trow input[type=time] { width: auto; flex: 0 1 auto; }
 .timers .trow input[type=number] { width: 90px; }
+.timers .trow.season input[type=text] { width: 5.5em; flex: none; }
 .timers .trow .grow { flex: 1; }
 .timers .tentry { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 10px 0; background: var(--bg); }
 /* room controller */
