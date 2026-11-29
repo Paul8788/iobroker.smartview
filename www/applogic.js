@@ -4,7 +4,7 @@
  * Household appliances (washer, dryer, dishwasher, ...): does a device run right now? Used by the adapter (state machine
  * off -> run -> done, messages) and by the page (fallback while the adapter's status is not there yet).
  * Sources: power (W, e.g. a Shelly plug; kW by the object's unit) or a status data point (e.g. Home Connect
- * BSH_Common_Status_OperationState: ...OperationState.Run / Finished / Ready).
+ * BSH_Common_Status_OperationState: ...OperationState.Run / Finished / Ready; Samsung SmartThings machineState run / pause / stop).
  * st(id) returns {val, unit, states, missing} or null.
  */
 (function (root) {
@@ -77,11 +77,16 @@
         return { run: w === null ? null : w >= (Number(dev.onW) > 0 ? Number(dev.onW) : 10), done: false, w };
     }
 
-    /** remaining time from an optional data point: seconds (Home Connect) or minutes (unit min) -> ms, or null */
-    function remaining(dev, st) {
+    /** remaining time from an optional data point: seconds (Home Connect), minutes (unit min) or an end time -> ms, or null */
+    function remaining(dev, st, now) {
         const info = dev.remain ? st(dev.remain) : null;
         if (!info || info.missing || info.val === null || info.val === undefined || info.val === '') {
             return null;
+        }
+        // end time as a date text (Samsung SmartThings completionTime "2026-12-01T14:05:00Z")
+        if (typeof info.val === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(info.val)) {
+            const left = Date.parse(info.val) - (now || Date.now());
+            return Number.isFinite(left) && left > 0 ? left : null;
         }
         const n = Number(info.val);
         if (!Number.isFinite(n) || n <= 0) {

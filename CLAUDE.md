@@ -740,6 +740,16 @@ switches/buttons on them.
 - 0.76.1: owner's weather station has an on/off dusk value -> `luxNow()` maps boolean / true|false|on|off|ein|aus to -1 (dark) /
   1e9 (bright) so thresholds + delay still apply, `twilight.invert` (true = bright), no staleness check for such values (written
   only on change); twilightNow source 'flag'. Unit test.
+- 0.77.0: owner asked to pick appliances like the robot, "eigentlich alle Marken" -> main `applianceDevices()` (in /api/energy
+  `appliances`): Home Connect (`homeconnect.*.status.BSH_Common_Status_OperationState`, name = device object, remain
+  RemainingProgramTime), Samsung SmartThings (`(washer|dryer|dishwasher)OperatingState.machineState(.value)`, runAt run;pause,
+  doneAt stop, remain completionTime = ISO end time -> AppLogic.remaining() handles date texts), plugs (shelly Relay/Switch/PM1
+  Power|APower, tasmota/sonoff ENERGY_Power), then any adapter via objectList(): id/name/parent folder names match appliance
+  words + (status-like last segment or name, not door/connect/error…) or (W/value.power and power-ish name, not energy/total);
+  generic runAt 'run;betrieb;läuft;wash;rinse;spin;dry;pause;delay', doneAt 'finish;end;done;fertig;complete'; label = device-level
+  folder name; max 300. Editor devicesField(): select "Gerät auswählen" (optgroups per source) fills the row. AEG / Electrolux /
+  Miele / LG adapters were NOT checked against real installs - only the generic word scan. Adapter test + Playwright
+  (sv/app-pick-ui.js).
 - Ideas not done yet: charts/history. Owner idea (22.11., not ordered yet): own "ioBroker-Brücke" adapter to pass chosen data points
   between the owner's three ioBroker sites (home, hair salon, solarium; all on VPN to home) - every site keeps running alone,
   list of data points per site, per point read only / read + write, access key, connection state, reconnect. Owner finds an

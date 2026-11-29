@@ -206,6 +206,7 @@ class SmartView extends utils.Adapter {
                 fireDevices: () => this.fireDevices(),
                 robotDevices: () => this.robotDevices(),
                 carDevices: () => this.carDevices(),
+                applianceDevices: () => this.applianceDevices(),
                 energyDay: (instance, date) => this.energyDay(instance, date),
                 homekitDevices: () => this.homekitDevices(),
                 pushDevices: n => this.setState('push.devices', n, true),
@@ -1449,6 +1450,102 @@ class SmartView extends utils.Adapter {
      * saving the layout, so the data points are known (and writable) like any other.
      */
     /** cars of the known car adapters for the tile dialog: [{id (car folder), label}] - folders with a charge level */
+    /**
+     * Household appliances found in ioBroker for the appliances tile's picker, with everything the tile needs:
+     * Home Connect (Bosch / Siemens / Neff / Gaggenau: OperationState + remaining time), Samsung SmartThings (washer /
+     * dryer / dishwasher machineState + completionTime) and plugs with power measurement (Shelly, Tasmota).
+     */
+    async applianceDevices() {
+        const out = [];
+        const nameOf = async (id, fallback) => {
+            const o = await this.getForeignObjectAsync(id).catch(() => null);
+            const n = o && o.common && o.common.name;
+            return (n && typeof n === 'object' ? n.de || n.en : n) || fallback;
+        };
+        const iconOf = text => {
+            const t = String(text).toLowerCase();
+            return /dish|geschirr|spül/.test(t) ? 'dishwasher' : /dryer|trock/.test(t) ? 'dryer' : /oven|ofen|herd|cook/.test(t) ? 'oven' : /wash|wasch/.test(t) ? 'washer' : 'socket';
+        };
+        // Home Connect
+        const hc = await this.getForeignObjectsAsync('homeconnect.*.status.BSH_Common_Status_OperationState', 'state').catch(() => ({}));
+        for (const id of Object.keys(hc || {})) {
+            const prefix = id.replace(/\.status\.BSH_Common_Status_OperationState$/, '');
+            const name = await nameOf(prefix, prefix.split('.').pop());
+            const remain = `${prefix}.programs.active.options.BSH_Common_Option_RemainingProgramTime`;
+            const hasRemain = await this.getForeignObjectAsync(remain).catch(() => null);
+            out.push({ id, group: 'Home Connect', label: name, icon: iconOf(`${name} ${id}`), kind: 'state', state: id, runAt: 'Run;DelayedStart;Pause', doneAt: 'Finished', ...(hasRemain ? { remain } : {}) });
+        }
+        // Samsung SmartThings
+        const stObjs = await this.getForeignObjectsAsync('smartthings.*', 'state').catch(() => ({}));
+        for (const id of Object.keys(stObjs || {})) {
+            const m = /^(smartthings\.\d+\.[^.]+)\..*\b(washer|dryer|dishwasher)OperatingState\.machineState(\.value)?$/.exec(id);
+            if (!m) {
+                continue;
+            }
+            const prefix = m[1];
+            const name = await nameOf(prefix, m[2]);
+            const remain = Object.keys(stObjs).find(x => x.startsWith(`${prefix}.`) && new RegExp(`${m[2]}OperatingState\\.completionTime(\\.value)?$`).test(x));
+            out.push({ id, group: 'Samsung SmartThings', label: name, icon: { washer: 'washer', dryer: 'dryer', dishwasher: 'dishwasher' }[m[2]], kind: 'state', state: id, runAt: 'run;pause', doneAt: 'stop', ...(remain ? { remain } : {}) });
+        }
+        // plugs with power measurement (any brand of appliance)
+        const plugs = [
+            ['shelly.*', /^shelly\.\d+\.([^.]+)\.(?:Relay|Switch|PM1:?)\d*\.(?:Power|APower)$/i, 'Shelly'],
+            ['tasmota.*', /^tasmota\.\d+\.([^.]+)\..*ENERGY_Power$/i, 'Tasmota'],
+            ['sonoff.*', /^sonoff\.\d+\.([^.]+)\..*ENERGY_Power$/i, 'Tasmota'],
+        ];
+        for (const [pattern, re, group] of plugs) {
+            const objs = await this.getForeignObjectsAsync(pattern, 'state').catch(() => ({}));
+            for (const [id, o] of Object.entries(objs || {})) {
+                const m = re.exec(id);
+                if (!m) {
+                    continue;
+                }
+                const dev = id.split('.').slice(0, 3).join('.');
+                const name = await nameOf(dev, m[1]);
+                out.push({ id, group: `Steckdose mit Strommessung (${group})`, label: name, icon: iconOf(name), kind: 'power', state: id, onW: 10, offMin: 3, unit: o && o.common ? o.common.unit : '' });
+            }
+        }
+        // every other brand / adapter (Miele, AEG / Electrolux, LG ThinQ, …): data points of devices whose id or names say
+        // washer / dryer / dishwasher / oven … and that look like a status or a power value
+        const known = new Set(out.map(x => x.id));
+        const { list, folders } = await this.objectList(false);
+        const APPL = /wasch|washer|washing|laundry|trockn|dryer|geschirr|dishwasher|spülmasch|backofen|\boven|herd\b|cooktop|kochfeld|kühlschrank|fridge|refrigerator|gefrier|freezer|kaffee|coffee/i;
+        const STATUS = /(operation|operating|machine|appliance|program|programme|run|job|process|device|current)[_ .-]?(state|status|phase)$|^(state|status|phase|zustand|programmstatus|betriebszustand|programmphase)$/i;
+        const NOT = /connect|online|reachab|door|tür|lock|error|fehler|remote|wifi|signal|light|alive|update|firmware/i;
+        for (const o of list) {
+            const id = o.id;
+            if (known.has(id) || id.startsWith(`${this.namespace}.`) || id.startsWith('system.') || id.startsWith('alias.')) {
+                continue;
+            }
+            const parts = id.split('.');
+            const last = parts[parts.length - 1] === 'value' ? parts[parts.length - 2] : parts[parts.length - 1];
+            const parents = [];
+            for (let i = parts.length - 1; i >= 2; i--) {
+                const f = folders[parts.slice(0, i).join('.')];
+                if (f) {
+                    parents.push(f);
+                }
+            }
+            const ctx = `${id} ${o.name} ${parents.join(' ')}`;
+            if (!APPL.test(ctx) || NOT.test(last) || NOT.test(o.name)) {
+                continue;
+            }
+            const isPower = (/^k?w$/i.test(o.unit) || /^value\.power/.test(o.role)) && /power|leistung|watt|apower/i.test(`${last} ${o.name}`) && !/total|energy|energie|kwh|consum|verbrauch/i.test(`${last} ${o.name}`);
+            const isStatus = !isPower && (o.type === 'string' || o.type === 'number' || o.type === 'mixed') && (STATUS.test(last) || /status|zustand|state/i.test(o.name));
+            if (!isPower && !isStatus) {
+                continue;
+            }
+            const label = parents[parents.length > 1 ? parents.length - 2 : 0] || parts[2] || parts[0];
+            const adapter = parts[0];
+            const base = { id, group: `${adapter} (erkannt)`, label: String(label).slice(0, 40), icon: iconOf(ctx), state: id, detail: o.name };
+            out.push(isPower ? { ...base, kind: 'power', onW: 10, offMin: 3 } : { ...base, kind: 'state', runAt: 'run;betrieb;läuft;wash;rinse;spin;dry;pause;delay', doneAt: 'finish;end;done;fertig;complete' });
+            if (out.length > 300) {
+                break;
+            }
+        }
+        return out;
+    }
+
     async carDevices() {
         const out = [];
         for (const adapter of CarLogic.ADAPTERS) {

@@ -1006,8 +1006,11 @@ const Editor = (() => {
   function devicesField(box, rows) {
     const wrap = document.createElement('div');
     wrap.className = 'rules';
-    field(box, 'Geräte', wrap, 'Leistung (z. B. Shelly Plug, W) oder Status (z. B. Home Connect „OperationState“) – aus beliebigen Adaptern.');
+    field(box, 'Geräte', wrap, 'Gerät auswählen (Home Connect, Samsung SmartThings, Steckdosen mit Strommessung und alles, was nach Waschmaschine, Trockner, Geschirrspüler … aussieht) – oder von Hand: Leistung (W) oder Status aus beliebigen Adaptern.');
     const list = rows.map(r => ({ ...r }));
+    // devices found in ioBroker (all brands): loaded once
+    let found = null;
+    const loadFound = api('energy').then(r => (found = r.appliances || [])).catch(() => (found = []));
     let rowInputs = [];
     const read = () =>
       rowInputs.map(x => {
@@ -1028,6 +1031,47 @@ const Editor = (() => {
         const b = document.createElement('div');
         b.className = 'rule';
         const x = {};
+        const pick = document.createElement('select');
+        pick.innerHTML = '<option value="">Wird gesucht …</option>';
+        field(b, 'Gerät auswählen', pick, 'Füllt die Felder unten aus. Bei „erkannt“ die Texte für Läuft / Fertig prüfen (Wert während des Programms und danach ansehen).');
+        loadFound.then(() => {
+          pick.innerHTML = '<option value="">' + (found.length ? '– auswählen (' + found.length + ' gefunden) –' : 'nichts gefunden – unten von Hand eintragen') + '</option>';
+          const groups = {};
+          for (const [i2, d] of found.entries()) {
+            if (!groups[d.group]) {
+              groups[d.group] = document.createElement('optgroup');
+              groups[d.group].label = d.group;
+              pick.appendChild(groups[d.group]);
+            }
+            const o = document.createElement('option');
+            o.value = String(i2);
+            o.textContent = d.label + (d.detail ? ' – ' + d.detail : '') + (d.kind === 'power' ? ' (Leistung)' : '');
+            if (d.state === x.state.value.trim()) o.selected = true;
+            groups[d.group].appendChild(o);
+          }
+        });
+        pick.onchange = () => {
+          const d = found && found[Number(pick.value)];
+          if (!d) return;
+          if (!x.label.value.trim()) x.label.value = d.label;
+          x.icon.value = d.icon || 'washer';
+          x.kind.value = d.kind;
+          const setState = (input, v) => {
+            input.value = v || '';
+            input.dispatchEvent(new Event('change'));
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          };
+          setState(x.state, d.state);
+          setState(x.remain, d.remain || '');
+          if (d.kind === 'power') {
+            x.onW.value = String(d.onW || 10);
+            x.offMin.value = String(d.offMin === undefined ? 3 : d.offMin);
+          } else {
+            x.runAt.value = d.runAt || '';
+            x.doneAt.value = d.doneAt || '';
+          }
+          x.kind.dispatchEvent(new Event('change'));
+        };
         x.label = field(b, 'Name', textInput(r.label));
         x.label.placeholder = 'z. B. Trockner';
         x.icon = field(b, 'Symbol', select([['washer', 'Waschmaschine'], ['dryer', 'Trockner'], ['dishwasher', 'Geschirrspüler'], ['oven', 'Backofen'], ['socket', 'Steckdose'], ['bolt', 'Strom']], r.icon || 'washer'));

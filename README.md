@@ -337,7 +337,14 @@ Kameras das Vollbild. Leuchtende Symbole = ein, rot = Alarm. Mit **− / +** zoo
 
 Eine Kachel für mehrere Geräte – Waschmaschine, Trockner, Geschirrspüler … –, je Gerät eine Zeile mit **Aus**,
 **Läuft** (mit „noch 0:43 h“, wenn es eine Restzeit gibt) oder **Fertig** (orange). Die Datenpunkte dürfen aus
-verschiedenen Adaptern kommen:
+verschiedenen Adaptern kommen.
+
+**Gerät auswählen:** Im Kachel-Dialog gibt es pro Gerät die Auswahl **„Gerät auswählen“** – SmartView sucht selbst:
+**Home Connect** (Bosch, Siemens, Neff, Gaggenau), **Samsung SmartThings** (Waschmaschine, Trockner, Geschirrspüler mit
+Restzeit), **Steckdosen mit Strommessung** (Shelly, Tasmota) und bei **allen anderen Marken / Adaptern** (Miele, AEG /
+Electrolux, LG …) Datenpunkte, deren Name nach Waschmaschine, Trockner, Geschirrspüler, Backofen … aussieht und die ein
+Status oder eine Leistung sind („erkannt“). Die Auswahl füllt Name, Symbol, Erkennung, Datenpunkt und Restzeit aus. Bei
+„erkannt“ die Texte für **Läuft / Fertig** einmal prüfen (welchen Wert das Gerät während des Programms und danach zeigt).
 
 | Erkennung | Datenpunkt | Wann |
 | --- | --- | --- |

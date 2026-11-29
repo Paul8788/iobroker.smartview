@@ -1742,3 +1742,52 @@ test('adapter: detections reported only while the alarm system is armed (option)
     await detect();
     assert.equal(adapter.pushLog.entries.length, 1);
 });
+
+test('appliances: devices of all brands found for the picker (Home Connect, SmartThings, Shelly, others)', async t => {
+    const { adapter, api } = await startAdapter(t);
+    const add = (id, type, common) => (adapter.objects[id] = { type, common });
+    add('homeconnect.0.SIEMENS-WM14', 'device', { name: 'Waschmaschine' });
+    add('homeconnect.0.SIEMENS-WM14.status.BSH_Common_Status_OperationState', 'state', { name: 'Operation State', type: 'string', role: 'value' });
+    add('homeconnect.0.SIEMENS-WM14.programs.active.options.BSH_Common_Option_RemainingProgramTime', 'state', { name: 'Remaining', type: 'number', unit: 'seconds' });
+    add('smartthings.0.abc-123', 'device', { name: 'Trockner Keller' });
+    add('smartthings.0.abc-123.components.main.dryerOperatingState.machineState.value', 'state', { name: 'machineState', type: 'string' });
+    add('smartthings.0.abc-123.components.main.dryerOperatingState.completionTime.value', 'state', { name: 'completionTime', type: 'string' });
+    add('shelly.0.shellyplusplugs#a1b2#1', 'device', { name: 'Gefrierschrank' });
+    add('shelly.0.shellyplusplugs#a1b2#1.Switch0.Power', 'state', { name: 'Power', type: 'number', unit: 'W', role: 'value.power' });
+    // a brand SmartView does not know: found by its words
+    add('miele.0.Dishwasher', 'folder', { name: 'Dishwasher' });
+    add('miele.0.Dishwasher.000123', 'device', { name: 'Geschirrspüler Küche' });
+    add('miele.0.Dishwasher.000123.status', 'state', { name: 'Status', type: 'number', states: { 1: 'Aus', 5: 'In Betrieb', 7: 'Ende' } });
+    add('miele.0.Dishwasher.000123.signalDoor', 'state', { name: 'Tür offen', type: 'boolean' });
+    add('fronius.0.inverter.PAC', 'state', { name: 'Power', type: 'number', unit: 'W', role: 'value.power' });
+    const list = (await api('energy')).body.appliances;
+    const by = id => list.find(d => d.id === id);
+    const hc = by('homeconnect.0.SIEMENS-WM14.status.BSH_Common_Status_OperationState');
+    assert.equal(hc.label, 'Waschmaschine');
+    assert.equal(hc.icon, 'washer');
+    assert.equal(hc.kind, 'state');
+    assert.match(hc.remain, /RemainingProgramTime$/);
+    const st = by('smartthings.0.abc-123.components.main.dryerOperatingState.machineState.value');
+    assert.equal(st.label, 'Trockner Keller');
+    assert.equal(st.icon, 'dryer');
+    assert.equal(st.doneAt, 'stop');
+    assert.match(st.remain, /completionTime\.value$/);
+    const plug = by('shelly.0.shellyplusplugs#a1b2#1.Switch0.Power');
+    assert.equal(plug.kind, 'power');
+    assert.equal(plug.label, 'Gefrierschrank');
+    const miele = by('miele.0.Dishwasher.000123.status');
+    assert.equal(miele.kind, 'state');
+    assert.equal(miele.icon, 'dishwasher');
+    assert.equal(miele.label, 'Geschirrspüler Küche');
+    assert.ok(!by('miele.0.Dishwasher.000123.signalDoor'), 'door is not a status');
+    assert.ok(!by('fronius.0.inverter.PAC'), 'an inverter is no appliance');
+    // remaining time from an end time (SmartThings)
+    const AppLogic = require('../www/applogic');
+    const now = Date.UTC(2026, 11, 1, 13, 0);
+    assert.equal(AppLogic.remaining({ remain: 'x' }, () => ({ val: '2026-12-01T13:25:00Z' }), now), 25 * 60000);
+    assert.equal(AppLogic.remaining({ remain: 'x' }, () => ({ val: '2026-12-01T12:00:00Z' }), now), null);
+    // generic texts: Miele "In Betrieb" runs, "Ende" is done
+    const d = { kind: 'state', state: 's', runAt: miele.runAt, doneAt: miele.doneAt };
+    assert.deepEqual(AppLogic.reading(d, () => ({ val: 5, states: { 5: 'In Betrieb' } })), { run: true, done: false });
+    assert.equal(AppLogic.reading(d, () => ({ val: 7, states: { 7: 'Ende' } })).done, true);
+});
