@@ -1658,6 +1658,24 @@ class SmartView extends utils.Adapter {
                     await this.fillRobotAreas(t);
                     continue;
                 }
+                if (t && t.type === 'radio') {
+                    // WiiM rooms of sonos-radio (0.4.0+): presets (playlists of the WiiM app) and next / pause
+                    for (const r of [t, ...(Array.isArray(t.rooms) ? t.rooms : [])]) {
+                        const m = /^([a-z][\w-]*\.\d+\.rooms\.[^.]+)\.station$/.exec(String(r.station || ''));
+                        if (!m) {
+                            continue;
+                        }
+                        for (const k of ['preset', 'control']) {
+                            const has = await this.getForeignObjectAsync(`${m[1]}.${k}`).catch(() => null);
+                            if (has && !r[k]) {
+                                r[k] = `${m[1]}.${k}`;
+                            } else if (!has && r[k] === `${m[1]}.${k}`) {
+                                delete r[k];
+                            }
+                        }
+                    }
+                    continue;
+                }
                 if (!t || t.type !== 'alarm') {
                     continue;
                 }

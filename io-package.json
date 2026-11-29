@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.77.0",
+    "version": "0.78.0",
     "news": {
+      "0.78.0": {
+        "en": "Radio tile: WiiM presets (playlists of the WiiM app) as buttons and back / pause / next (sonos-radio 0.4.0+)",
+        "de": "Radio-Kachel: WiiM-Voreinstellungen (Playlists der WiiM-App) als Knöpfe und Zurück / Pause / Weiter (sonos-radio 0.4.0+)"
+      },
       "0.77.0": {
         "en": "Appliances tile: pick the device - Home Connect, Samsung SmartThings (with end time), plugs with power measurement (Shelly, Tasmota) and appliance data points of any other brand / adapter are found and fill the fields",
         "de": "Haushaltsgeräte-Kachel: Gerät auswählen – Home Connect, Samsung SmartThings (mit Restzeit), Steckdosen mit Strommessung (Shelly, Tasmota) und Geräte-Datenpunkte aller anderen Marken / Adapter werden gefunden und füllen die Felder aus"

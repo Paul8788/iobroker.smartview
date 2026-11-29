@@ -1404,7 +1404,7 @@ function alarmCur(t) {
   return out;
 }
 
-const RADIO_KEYS = ['station', 'playing', 'volume', 'title', 'group', 'online'];
+const RADIO_KEYS = ['station', 'playing', 'volume', 'title', 'group', 'online', 'preset', 'control'];
 
 /** [{label, station, …}] - the tile's own fields are room 1; null without more rooms */
 function radioRooms(t) {
@@ -1440,6 +1440,25 @@ function radioStations(c) {
   const s = st(c.station) || {};
   if (Array.isArray(s.states)) return s.states.map(String);
   return s.states && typeof s.states === 'object' ? Object.keys(s.states) : [];
+}
+
+/** WiiM: presets of the WiiM app (playlists …) as buttons + back / pause / next */
+function radioPresets(c) {
+  let html = '';
+  const s = c.preset ? st(c.preset) : null;
+  const list = s && s.states && typeof s.states === 'object' ? Object.entries(s.states).filter(([k]) => Number(k) > 0) : [];
+  if (list.length) {
+    const cur = radioPlaying(c) ? String(val(c.preset)) : '';
+    html += '<p class="muted" style="text-align:center;margin:10px 0 0">WiiM-Voreinstellungen</p><div class="row modes radiost">' +
+      list.map(([k, name]) => '<button type="button" data-a="rpreset" data-v="' + esc(k) + '"' + (k === cur ? ' class="primary"' : '') + '>' + esc(String(name)) + '</button>').join('') + '</div>';
+  }
+  if (c.control) {
+    const playing = radioPlaying(c);
+    html += '<div class="row"><button type="button" data-a="rctl" data-v="prev" aria-label="zurück">⏮</button>' +
+      '<button type="button" data-a="rctl" data-v="' + (playing ? 'pause' : 'resume') + '">' + (playing ? '⏸ Pause' : '▶ Abspielen') + '</button>' +
+      '<button type="button" data-a="rctl" data-v="next" aria-label="weiter">⏭</button></div>';
+  }
+  return html;
 }
 
 function radioVolStep(c, dir) {
@@ -2676,6 +2695,8 @@ function bindControls(el, t) {
       else if (a === 'clfan') climSend(t, 'fan', b.dataset.v);
       else if (a === 'rplay') send(radioCur(t).station, b.dataset.v);
       else if (a === 'rstop') send(radioCur(t).playing, false);
+      else if (a === 'rpreset') send(radioCur(t).preset, Number(b.dataset.v));
+      else if (a === 'rctl') send(radioCur(t).control, b.dataset.v);
       else if (a === 'rvol') radioVolStep(radioCur(t), Number(b.dataset.v));
       else if (a === 'alarm') {
         const c = alarmCur(t);
@@ -3317,6 +3338,7 @@ function fillSheet(sh, t) {
     const vol = Math.round(Number(val(c.volume)) || 0);
     body = circSwitcher(c, true) + '<div class="bigval">' + esc(radioText(c)) + '</div>' +
       '<div class="row modes radiost">' + radioStations(c).map(n => '<button type="button" data-a="rplay" data-v="' + esc(n) + '"' + (n === cur ? ' class="primary"' : '') + '>' + esc(n) + '</button>').join('') + '</div>' +
+      radioPresets(c) +
       (c.playing ? '<div class="row"><button type="button" data-a="rstop"' + (cur ? '' : ' disabled') + '>' + icon('stop') + 'Stopp</button></div>' : '') +
       (c.volume ? '<div class="row"><button type="button" data-a="rvol" data-v="-1" aria-label="leiser">' + icon('minus') + '</button><span class="bigval sm">' + vol + ' %</span><button type="button" data-a="rvol" data-v="1" aria-label="lauter">' + icon('plus') + '</button></div>' : '') +
       (info.length ? '<div class="mrows sheetrows">' + info.map(([k, v]) => '<div class="mrow"><span>' + k + '</span><b>' + v + '</b></div>').join('') + '</div>' : '');

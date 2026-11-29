@@ -750,6 +750,11 @@ switches/buttons on them.
   folder name; max 300. Editor devicesField(): select "Gerät auswählen" (optgroups per source) fills the row. AEG / Electrolux /
   Miele / LG adapters were NOT checked against real installs - only the generic word scan. Adapter test + Playwright
   (sv/app-pick-ui.js).
+- 0.78.0: owner asked to control WiiM playlists -> sonos-radio 0.4.0 (rooms.<id>.preset number with preset names, .control
+  next|prev|pause|resume). Radio tile states `preset` (w), `control` (w); main fillDetectors() fills them for the tile and its
+  rooms only when those objects exist (Sonos rooms have none - no missing ⚠) and drops them when gone; app.js RADIO_KEYS +
+  `radioPresets()` (buttons from the preset state's states without 0, primary = playing preset; ⏮ pause/resume ⏭),
+  actions rpreset / rctl. Playwright (sv/wiim-ui.js). Not yet with the owner's WiiM.
 - Ideas not done yet: charts/history. Owner idea (22.11., not ordered yet): own "ioBroker-Brücke" adapter to pass chosen data points
   between the owner's three ioBroker sites (home, hair salon, solarium; all on VPN to home) - every site keeps running alone,
   list of data points per site, per point read only / read + write, access key, connection state, reconnect. Owner finds an

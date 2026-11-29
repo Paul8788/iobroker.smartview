@@ -502,6 +502,10 @@ muss die Radio-Seite nicht extra geöffnet werden. Nur den **Sender-Datenpunkt d
 
 Gruppen (mehrere Räume gleichzeitig) stellt man weiter auf der Radio-Seite von sonos-radio zusammen (Link-Kachel).
 
+**WiiM** (sonos-radio 0.4.0+): Bei WiiM-Räumen zeigt das Fenster der Kachel zusätzlich die **Voreinstellungen der WiiM-App**
+(Playlists, Sender, Spotify-/Tidal-Listen) als Knöpfe und **⏮ / Pause / ⏭**. Bei schon vorhandenen Radio-Kacheln einmal ✎ →
+Kachel öffnen → Speichern, damit SmartView die neuen WiiM-Datenpunkte übernimmt.
+
 ### Fensterkontakt im Lageplan
 
 Kachel **„Fensterkontakt / Magnetkontakt“**: ein Fenster oder eine Tür als Symbol, **rot** wenn offen, **orange** wenn
