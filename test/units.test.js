@@ -316,6 +316,10 @@ test('timers: Christmas lights - dusk by brightness sensor, off by time, morning
     fired.length = 0;
     run(at(9, 9, 0), t => (t >= at(8, 16, 30) && t < at(9, 5, 0) ? 3 : t >= at(9, 5, 0) && t < at(9, 5, 30) ? 30 : 4000));
     assert.deepEqual(fired, ['dusk on 16:35', 'night off 22:30', 'dawn off 05:35']);
+    // only while bright: an off at 07:00 is skipped while it is still dark
+    const { cleanTimer } = require('../lib/timers');
+    assert.deepEqual(cleanTimer({ entries: [{ at: 'time', time: '7:00', action: 'off', onlyBright: true }] }, 'switch').entries[0].onlyBright, true);
+    assert.equal(cleanTimer({ entries: [{ at: 'dark', action: 'on', onlyBright: true }] }, 'switch').entries[0].onlyBright, undefined);
     // sensor without value: dusk / dawn like sunset / sunrise
     const noLux = new Timers({ dir, now: () => now, log: { warn() {}, info() {}, debug() {} }, location: { latitude: 46.6, longitude: 14.3 }, tile: () => tile, fire: () => {}, twilight: () => tw, light: () => null });
     const dusk = noLux.list()['garten/xmas'].entries[0];
@@ -328,6 +332,34 @@ test('timers: Christmas lights - dusk by brightness sensor, off by time, morning
     now = at(20, 12, 0) + 45 * 86400000; // 03.02.2027
     run(now + 86400000, t => (new Date(t).getHours() >= 17 || new Date(t).getHours() < 7 ? 2 : 4000));
     assert.deepEqual(fired, []);
+});
+
+test('timers: only while bright (off at 07:00 skipped in the dark)', () => {
+    const { Timers } = require('../lib/timers');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sv-bright-'));
+    let now = new Date(2026, 11, 7, 6, 0, 0).getTime();
+    let dark = true;
+    const fired = [];
+    const t = new Timers({
+        dir,
+        now: () => now,
+        log: { warn() {}, info() {}, debug() {} },
+        tile: () => ({ id: 'x', type: 'switch', state: 'a.0.x' }),
+        fire: (tile, action, value, key, e) => fired.push(e.id),
+        twilight: () => ({ state: 's', dark: 20, bright: 50, delay: 0 }),
+        light: () => ({ val: dark, ts: now }),
+    });
+    t.set('g/x', { entries: [{ id: 'off7', at: 'time', time: '07:00', action: 'off', onlyBright: true }] });
+    for (const end = new Date(2026, 11, 7, 8, 0).getTime(); now < end; now += 15000) {
+        t.tick();
+    }
+    assert.deepEqual(fired, [], 'still dark at 07:00');
+    dark = false;
+    now = new Date(2026, 11, 8, 6, 59, 0).getTime();
+    for (const end = new Date(2026, 11, 8, 7, 5).getTime(); now < end; now += 15000) {
+        t.tick();
+    }
+    assert.deepEqual(fired, ['off7']);
 });
 
 test('timers: on/off dusk value of a weather station (true = dusk, optional inverted), never too old', () => {

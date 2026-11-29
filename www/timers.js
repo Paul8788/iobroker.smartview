@@ -217,10 +217,15 @@ const Timers = (() => {
           row.appendChild(u);
         }
         if (e.at !== 'dark' && e.at !== 'bright') {
-          const od = document.createElement('label');
-          od.className = 'check';
-          od.innerHTML = '<input type="checkbox"' + (e.onlyDark ? ' checked' : '') + '> nur wenn es dunkel ist';
-          od.querySelector('input').onchange = ev => (e.onlyDark = ev.target.checked);
+          // a condition: switch on only while dark, off only while bright (e.g. 06:00 on / sunrise off)
+          const od = document.createElement('select');
+          od.innerHTML = '<option value="">immer</option><option value="dark">nur wenn es dunkel ist</option><option value="bright">nur wenn es hell ist</option>';
+          od.value = e.onlyDark ? 'dark' : e.onlyBright ? 'bright' : '';
+          od.title = 'Bedingung (Helligkeitssensor bzw. Sonne)';
+          od.onchange = () => {
+            e.onlyDark = od.value === 'dark';
+            e.onlyBright = od.value === 'bright';
+          };
           row.appendChild(od);
         }
         box.appendChild(row);

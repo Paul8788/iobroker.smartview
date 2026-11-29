@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.78.1",
+    "version": "0.78.2",
     "news": {
+      "0.78.2": {
+        "en": "Time switch: condition per switching time - always / only while dark / only while bright",
+        "de": "Zeitschaltuhr: Bedingung je Schaltzeit – immer / nur wenn es dunkel ist / nur wenn es hell ist"
+      },
       "0.78.1": {
         "en": "Radio tile: Sonos favorites and playlists as buttons too (sonos-radio 0.5.0+)",
         "de": "Radio-Kachel: auch Sonos-Favoriten und Playlists als Knöpfe (sonos-radio 0.5.0+)"
