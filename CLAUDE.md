@@ -737,6 +737,9 @@ switches/buttons on them.
   'DD.MM' (over new year; tick + next() honour it). `twilightNow()` -> GET /api/timers `twilight` {dark, lux, source, set} shown in
   the editor. Unit test (cloud shorter than the delay, 06:00 only dark, lux between thresholds keeps the state, season) +
   Playwright (sv/xmas-ui.js). Not yet with the owner's weather station.
+- 0.76.1: owner's weather station has an on/off dusk value -> `luxNow()` maps boolean / true|false|on|off|ein|aus to -1 (dark) /
+  1e9 (bright) so thresholds + delay still apply, `twilight.invert` (true = bright), no staleness check for such values (written
+  only on change); twilightNow source 'flag'. Unit test.
 - Ideas not done yet: charts/history. Owner idea (22.11., not ordered yet): own "ioBroker-Brücke" adapter to pass chosen data points
   between the owner's three ioBroker sites (home, hair salon, solarium; all on VPN to home) - every site keeps running alone,
   list of data points per site, per point read only / read + write, access key, connection state, reconnect. Owner finds an

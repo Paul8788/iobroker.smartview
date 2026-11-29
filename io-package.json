@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.76.0",
+    "version": "0.76.1",
     "news": {
+      "0.76.1": {
+        "en": "Time switch: the weather station's on/off dusk value works too (true = dusk, can be inverted)",
+        "de": "Zeitschaltuhr: auch der Ein/Aus-Dämmerungswert der Wetterstation geht (Ein = Dämmerung, umdrehbar)"
+      },
       "0.76.0": {
         "en": "Time switch: 'when it gets dark / bright' from a brightness sensor (weather station, thresholds + delay; without sensor like sunset / sunrise), 'only while dark' per switching time, season (e.g. 01.12 - 06.01) - e.g. Christmas lights",
         "de": "Zeitschaltuhr: „wenn es dunkel / hell wird“ nach einem Helligkeitssensor (Wetterstation, Schwellen + Verzögerung; ohne Sensor wie Sonnenunter-/-aufgang), „nur wenn es dunkel ist“ je Schaltzeit, Zeitraum (z. B. 01.12 – 06.01) – z. B. für die Weihnachtsbeleuchtung"

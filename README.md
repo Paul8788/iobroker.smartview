@@ -282,7 +282,7 @@ Grundriss) → **⏰ Zeitschaltuhr**. Beliebig viele Schaltzeiten, je mit
 - **Wochentagen** (einzeln antippen oder schnell „täglich“, „Mo–Fr“, „Sa–So“),
 - **Uhrzeit** oder **Sonnenaufgang / Sonnenuntergang** mit Verschiebung in Minuten (−30 = 30 min vorher),
 - **Aktion**: Ein / Aus, Dimmer auf %, Rollladen Auf / Ab / Position.
-- **wenn es dunkel / hell wird** – nach dem **Helligkeitssensor** (z. B. Wetterstation; ✎ → Einstellungen: Datenpunkt, „Dunkel
+- **wenn es dunkel / hell wird** – nach dem **Helligkeitssensor** (Helligkeit in lx oder Ein/Aus-Dämmerungswert, z. B. Wetterstation; ✎ → Einstellungen: Datenpunkt, „Dunkel
   unter“ / „Hell über“ in lx und „Erst schalten nach“ Minuten, damit Wolken oder Scheinwerfer nichts auslösen; höchstens einmal
   am Tag). Ohne Sensor wie Sonnenunter- / -aufgang,
 - **nur wenn es dunkel ist** (Häkchen bei Uhrzeit-Schaltzeiten), z. B. morgens 06:00 Ein nur, solange es noch dunkel ist,

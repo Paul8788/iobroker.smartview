@@ -330,6 +330,43 @@ test('timers: Christmas lights - dusk by brightness sensor, off by time, morning
     assert.deepEqual(fired, []);
 });
 
+test('timers: on/off dusk value of a weather station (true = dusk, optional inverted), never too old', () => {
+    const { Timers } = require('../lib/timers');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sv-flag-'));
+    let now = new Date(2026, 11, 7, 12, 0, 0).getTime();
+    let flag = false;
+    const fired = [];
+    const tw = { state: 'wetter.0.daemmerung', dark: 20, bright: 50, delay: 2 };
+    const t = new Timers({
+        dir,
+        now: () => now,
+        log: { warn() {}, info() {}, debug() {} },
+        location: { latitude: 46.6, longitude: 14.3 },
+        tile: () => ({ id: 'x', type: 'switch', state: 'a.0.x' }),
+        fire: (tile, action, value, key, e) => fired.push(`${e.id} ${new Date(now).toTimeString().slice(0, 5)}`),
+        twilight: () => tw,
+        light: () => ({ val: flag, ts: now - 10 * 3600000 }), // written hours ago: still valid
+    });
+    t.set('g/x', { entries: [{ id: 'dusk', at: 'dark', action: 'on' }, { id: 'dawn', at: 'bright', action: 'off' }] });
+    const run = (until, f) => {
+        for (; now < until; now += 15000) {
+            flag = f(now);
+            t.tick();
+        }
+    };
+    const at = (d, h, m) => new Date(2026, 11, d, h, m, 0).getTime();
+    run(at(8, 9, 0), x => x >= at(7, 16, 10) && x < at(8, 7, 50));
+    assert.deepEqual(fired, ['dusk 16:12', 'dawn 07:52']);
+    assert.equal(t.twilightNow().source, 'flag');
+    assert.equal(t.twilightNow().dark, false);
+    // inverted: true = bright
+    tw.invert = true;
+    flag = true;
+    assert.equal(t.luxNow(), 1e9);
+    flag = 'false';
+    assert.equal(t.luxNow(), -1);
+});
+
 test('homekit: tiles <-> homekit-easy devices', () => {
     const { toDevice, toTile, devicesFor } = require('../lib/homekit');
     const page = { id: 'eg', name: 'EG' };

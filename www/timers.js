@@ -110,7 +110,9 @@ const Timers = (() => {
       if (tw && (tw.set || tw.source)) {
         const ti = document.createElement('div');
         ti.className = 'help';
-        ti.textContent = tw.source === 'lux'
+        ti.textContent = tw.source === 'flag'
+          ? 'Dämmerungs-Signal der Wetterstation: jetzt ' + (tw.dark ? 'dunkel' : 'hell') + '.'
+          : tw.source === 'lux'
           ? 'Helligkeit jetzt: ' + Math.round(tw.lux) + ' lx (' + (tw.dark === null ? '?' : tw.dark ? 'dunkel' : 'hell') + ').'
           : tw.set
             ? '⚠ Der Helligkeitssensor liefert gerade keinen Wert – „dunkel / hell“ richtet sich nach Sonnenunter-/-aufgang.'
