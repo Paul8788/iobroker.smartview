@@ -1442,14 +1442,14 @@ function radioStations(c) {
   return s.states && typeof s.states === 'object' ? Object.keys(s.states) : [];
 }
 
-/** WiiM: presets of the WiiM app (playlists …) as buttons + back / pause / next */
+/** presets (WiiM app / Sonos favorites + playlists) as buttons + back / pause / next */
 function radioPresets(c) {
   let html = '';
   const s = c.preset ? st(c.preset) : null;
   const list = s && s.states && typeof s.states === 'object' ? Object.entries(s.states).filter(([k]) => Number(k) > 0) : [];
   if (list.length) {
     const cur = radioPlaying(c) ? String(val(c.preset)) : '';
-    html += '<p class="muted" style="text-align:center;margin:10px 0 0">WiiM-Voreinstellungen</p><div class="row modes radiost">' +
+    html += '<p class="muted" style="text-align:center;margin:10px 0 0">Favoriten &amp; Playlists</p><div class="row modes radiost">' +
       list.map(([k, name]) => '<button type="button" data-a="rpreset" data-v="' + esc(k) + '"' + (k === cur ? ' class="primary"' : '') + '>' + esc(String(name)) + '</button>').join('') + '</div>';
   }
   if (c.control) {

@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.78.0",
+    "version": "0.78.1",
     "news": {
+      "0.78.1": {
+        "en": "Radio tile: Sonos favorites and playlists as buttons too (sonos-radio 0.5.0+)",
+        "de": "Radio-Kachel: auch Sonos-Favoriten und Playlists als Knöpfe (sonos-radio 0.5.0+)"
+      },
       "0.78.0": {
         "en": "Radio tile: WiiM presets (playlists of the WiiM app) as buttons and back / pause / next (sonos-radio 0.4.0+)",
         "de": "Radio-Kachel: WiiM-Voreinstellungen (Playlists der WiiM-App) als Knöpfe und Zurück / Pause / Weiter (sonos-radio 0.4.0+)"
