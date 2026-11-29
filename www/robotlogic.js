@@ -2,13 +2,15 @@
 
 /*
  * Robot tile (vacuum / lawn mower, any brand): status texts, "working", templates for adapters (dreame,
- * husqvarna-automower), GPS position on an own picture (two calibration points). Page + adapter (layout.js).
+ * husqvarna-automower, roomba, roborock), GPS position on an own picture (two calibration points). Page + adapter (layout.js).
  */
 (function (root) {
     const MOWER_TEXTS = 'MOWING=Mäht;GOING_HOME=Fährt heim;CHARGING=Lädt;LEAVING=Fährt los;PARKED_IN_CS=Geparkt;STOPPED_IN_GARDEN=Steht im Garten;NOT_APPLICABLE=Manueller Start nötig;UNKNOWN=Unbekannt';
     const DREAME_TEXTS = '1=Saugt;2=Bereit;3=Pause;4=Fehler;5=Fährt zur Station;6=Lädt;7=Wischt;8=Trocknet;9=Wäscht;13=Geladen';
     // iRobot Roomba (ioBroker.roomba 1.3.0, states.status = cleanMissionStatus.phase; hmUsrDock -> docking, hmPostMsn -> finished)
     const ROOMBA_TEXTS = 'run=Saugt;charge=Lädt;stop=Gestoppt;stuck=Steckt fest;docking=Fährt zur Station;finished=Fertig;hmMidMsn=Fährt zum Laden;evac=Leert Behälter;new=Startet;train=Lernt Karte;pause=Pause';
+    // Roborock (ioBroker.roborock 0.8.0 by copystring, deviceStatus.state = state code; common.states are English)
+    const ROBOROCK_TEXTS = '1=Startet;2=Schläft;3=Bereit;4=Fernsteuerung;5=Saugt;6=Fährt zur Station;7=Manuell;8=Lädt;9=Ladefehler;10=Pause;11=Punktreinigung;12=Fehler;13=Schaltet aus;14=Update;15=Dockt an;16=Fährt zum Ziel;17=Zonenreinigung;18=Raumreinigung;22=Leert Staubbehälter;23=Wäscht Mopp;26=Fährt zum Mopp-Waschen;29=Kartiert;100=Voll geladen;101=Offline';
     const DREAME_MOWER_TEXTS = '1=Mäht;2=Bereit;3=Pause;5=Fährt heim;6=Lädt;11=Kartiert;13=Geladen;14=Update';
 
     /**
@@ -66,6 +68,27 @@
                     mapImage: `${p}.missions.current.mapImage`,
                 },
                 options: { robotKind: 'vacuum', texts: ROOMBA_TEXTS, runAt: 'run;new;hmMidMsn;docking;evac', mapMode: 'image' },
+            };
+        }
+        m = /^(roborock\.\d+\.Devices\.[^.]+)/.exec(id);
+        if (m) {
+            const p = m[1];
+            return {
+                prefix: p,
+                adapter: 'roborock',
+                fields: {
+                    status: `${p}.deviceStatus.state`,
+                    battery: `${p}.deviceStatus.battery`,
+                    error: `${p}.deviceStatus.error_code`,
+                    connected: `${p}.deviceInfo.online`,
+                    start: `${p}.commands.app_start`,
+                    pause: `${p}.commands.app_pause`,
+                    resume: `${p}.commands.app_start`,
+                    home: `${p}.commands.app_charge`,
+                    stop: `${p}.commands.app_stop`,
+                    mapImage: `${p}.map.mapBase64`,
+                },
+                options: { robotKind: 'vacuum', texts: ROBOROCK_TEXTS, runAt: '5;11;16;17;18;29', mapMode: 'image' },
             };
         }
         m = /^(dreame\.\d+)\.([^.]+)/.exec(id);

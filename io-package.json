@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.79.0",
+    "version": "0.80.0",
     "news": {
+      "0.80.0": {
+        "en": "Robot tile: Roborock (roborock adapter) can be picked - status, battery, error, start / pause / dock / stop, map",
+        "de": "Roboter-Kachel: Roborock (Adapter roborock) auswählbar – Zustand, Akku, Fehler, Start / Pause / Station / Stopp, Karte"
+      },
       "0.79.0": {
         "en": "Chart tile (history / sql / influxdb, recording switched on from SmartView), history in value sheets; alarm areas mirrored by the bruecke adapter",
         "de": "Kachel Verlauf / Diagramm (history / sql / influxdb, Aufzeichnung aus SmartView einschalten), Verlauf im Bedienfenster von Anzeigen; Alarmbereiche über die Brücke"

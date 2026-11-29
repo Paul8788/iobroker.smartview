@@ -1610,6 +1610,15 @@ class SmartView extends utils.Adapter {
             const conn = await this.getForeignStateAsync(`${prefix}.states._connected`).catch(() => null);
             out.push({ id: prefix, label: `${(st && st.val) || 'iRobot'} (${prefix})${conn && conn.val === true ? '' : ' – noch nicht verbunden'}`, kind: 'vacuum' });
         }
+        // Roborock (roborock adapter): several robots per instance under Devices.<duid>
+        const rr = await this.getForeignObjectsAsync('roborock.*.Devices.*.commands.app_start', 'state').catch(() => ({}));
+        for (const id of Object.keys(rr || {})) {
+            const prefix = id.replace(/\.commands\.app_start$/, '');
+            const dev = await this.getForeignObjectAsync(prefix).catch(() => null);
+            const name = dev && dev.common && dev.common.name;
+            const text = typeof name === 'object' && name ? name.de || name.en || '' : name || '';
+            out.push({ id: prefix, label: `${text || 'Roborock'} (${prefix.split('.').slice(0, 2).join('.')})`, kind: 'vacuum' });
+        }
         for (const [suffix, kind] of [['remote.start-clean', 'vacuum'], ['remote.start-mow', 'mower']]) {
             const objs = await this.getForeignObjectsAsync(`dreame.*.${suffix}`, 'state').catch(() => ({}));
             for (const id of Object.keys(objs || {})) {

@@ -772,6 +772,12 @@ switches/buttons on them.
   palette light/dark). app.js `chartTile()` (reload every 5 min), `histPanel()` (6 h/24 h/7 d/30 d/1 y, ‹ ›; in value/multi
   sheets `.histslot`, kept over re-renders, hidden when not recorded), `chartSheet()`. Adapter + unit tests, Playwright
   (scratchpad sv/chart-ui.js, chart-phone.js, fake history.0). Not yet with the owner's history adapter.
+- 0.80.0: owner asked for Roborock in the robot tile -> RobotLogic.template `roborock.N.Devices.<duid>` (ioBroker.roborock 0.8.0 by
+  copystring, read from its npm package src: deviceStatus.state (state codes, English common.states -> ROBOROCK_TEXTS German),
+  deviceStatus.battery, deviceStatus.error_code (0 = none), deviceInfo.online, commands.app_start (also resume) / app_pause /
+  app_charge / app_stop, map.mapBase64 = data URL -> mapMode image; runAt 5;11;16;17;18;29). main `robotDevices()` lists
+  `roborock.*.Devices.*.commands.app_start` (name from the device object). Room cleaning (floors.<map>.<segment> +
+  app_segment_clean) not built. Unit + adapter test; not with a real Roborock.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

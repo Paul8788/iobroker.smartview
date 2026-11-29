@@ -1842,3 +1842,12 @@ test('adapter: chart tile - history of the data points, recording switched on wh
     assert.ok(old.to <= now - 86400000 + 1000 && old.series[0].points.every(p => p[0] <= old.to), JSON.stringify(old));
     assert.deepEqual((await api('history/instances')).body, { instances: ['history.0'], default: '' });
 });
+
+test('adapter: Roborock robots are listed for the robot tile', async t => {
+    const { api } = await startAdapter(t, {}, a => {
+        a.objects['roborock.0.Devices.abc123'] = { type: 'device', common: { name: 'Roborock S8' } };
+        a.add('roborock.0.Devices.abc123.commands.app_start', { name: 'Start', type: 'boolean', role: 'button', write: true }, false);
+    });
+    const robots = (await api('energy')).body.robots;
+    assert.deepEqual(robots.find(r => r.id === 'roborock.0.Devices.abc123'), { id: 'roborock.0.Devices.abc123', label: 'Roborock S8 (roborock.0)', kind: 'vacuum' });
+});

@@ -115,7 +115,7 @@ bzw. Restzeit.
 
 ### Saug- und Mähroboter (jede Marke)
 
-Kachel-Art **„Saugroboter / Mähroboter“**. Bei **Dreame** oder **Husqvarna Automower** im Feld „Roboter“ das Gerät
+Kachel-Art **„Saugroboter / Mähroboter“**. Bei **Dreame**, **Roborock**, **iRobot** oder **Husqvarna Automower** im Feld „Roboter“ das Gerät
 wählen (Liste aus den installierten Adaptern) – beim Übernehmen füllt SmartView Zustand, Akku, Fehler, Tasten (Start,
 Nach Plan, Pause, Parken …), Texte und bei Husqvarna die Arbeitsbereiche („Mähen: Vorgarten“) selbst aus. Andere Marken:
 „keiner“ und die Felder selbst wählen.
@@ -128,6 +128,8 @@ Karte im Bedienfenster:
 
 - **iRobot (roomba-Adapter)** – die Karte der laufenden Reinigung kommt als Bild (`missions.current.mapImage`, Art „Kartenbild
   aus einem Datenpunkt“, wird mit der Vorlage gesetzt). Der roomba-Adapter zeichnet sie nur, wenn bei ihm das Paket `canvas` läuft.
+- **Roborock (roborock-Adapter)** – die Karte kommt als Bild (`map.mapBase64`, wird mit der Vorlage gesetzt). Jeder Roboter
+  des Roborock-Kontos steht einzeln in der Auswahl.
 - **Kartenseite eines Adapters** – Dreame: die Live-Karte des dreame-Adapters (`web:/dreame/?did=…`, kommt mit der
   Vorlage; im dreame-Adapter „Get Map“ einschalten). Läuft der web-Adapter nur mit http, SmartView aber mit https
   (iPhone-App), zeigt das Fenster einen Link „Karte groß öffnen“ statt der eingebetteten Karte. Abhilfe: eine **zweite

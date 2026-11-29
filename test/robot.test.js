@@ -70,3 +70,19 @@ test('iRobot (roomba adapter): template from any data point of the instance, fil
     assert.ok(!R.working(t, { val: 'charge' }));
     assert.ok(R.hasError({ val: true }) && !R.hasError({ val: false }));
 });
+
+test('Roborock (roborock adapter): template per robot under Devices.<duid>, fills the tile', () => {
+    const p = 'roborock.0.Devices.abc123XYZ';
+    const tpl = R.template(`${p}.deviceStatus.battery`);
+    assert.equal(tpl.prefix, p);
+    assert.equal(tpl.adapter, 'roborock');
+    assert.deepEqual([tpl.fields.start, tpl.fields.pause, tpl.fields.home, tpl.fields.stop], [`${p}.commands.app_start`, `${p}.commands.app_pause`, `${p}.commands.app_charge`, `${p}.commands.app_stop`]);
+    assert.equal(R.template(p).prefix, p, 'the device folder itself');
+    const t = cleanLayout({ pages: [{ id: 'p', tiles: [{ id: 'r', type: 'robot', robotSrc: p }] }] }).pages[0].tiles[0];
+    assert.deepEqual([t.status, t.battery, t.error, t.connected, t.mapImage, t.mapMode], [`${p}.deviceStatus.state`, `${p}.deviceStatus.battery`, `${p}.deviceStatus.error_code`, `${p}.deviceInfo.online`, `${p}.map.mapBase64`, 'image']);
+    const info = { val: 18, states: { 18: 'Room Clean' } };
+    assert.equal(R.statusText(t, info), 'Raumreinigung');
+    assert.ok(R.working(t, info) && R.working(t, { val: 5 }));
+    assert.ok(!R.working(t, { val: 8 }) && !R.working(t, { val: 10 }), 'charging / paused');
+    assert.ok(!R.hasError({ val: 0 }) && R.hasError({ val: 3 }));
+});

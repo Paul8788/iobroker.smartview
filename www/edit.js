@@ -79,7 +79,7 @@ const TYPE_FIELDS = {
   ],
   robot: [
     ['robotKind', 'Gerät', 'select:vacuum=Saugroboter;mower=Mähroboter'],
-    ['robotSrc', 'Roboter (Adapter dreame / husqvarna-automower / roomba)', 'robotdev', 'Füllt beim Übernehmen die Felder unten selbst aus (leere Felder bzw. die dieses Adapters). Andere Marken: „keiner“ und die Felder selbst wählen.'],
+    ['robotSrc', 'Roboter (Adapter dreame / roborock / roomba / husqvarna-automower)', 'robotdev', 'Füllt beim Übernehmen die Felder unten selbst aus (leere Felder bzw. die dieses Adapters). Andere Marken: „keiner“ und die Felder selbst wählen.'],
     ['status', 'Zustand', 'state-r'],
     ['texts', 'Texte für den Zustand (optional)', 'text', 'z. B. 1=Saugt;2=Bereit;6=Lädt – leer = Texte des Datenpunkts'],
     ['runAt', 'Arbeitet bei (optional)', 'text', 'Werte oder Texte mit ; getrennt, bei denen die Kachel „aktiv“ leuchtet, z. B. MOWING;LEAVING oder 1;5'],
@@ -933,7 +933,7 @@ const Editor = (() => {
     return s;
   }
 
-  /** robot device of the dreame / husqvarna-automower adapters (value = device prefix); also sets "Gerät" */
+  /** robot device of the dreame / roborock / roomba / husqvarna-automower adapters (value = device prefix); also sets "Gerät" */
   async function robotField(box, value, label, help, kindInput) {
     const s = select([['', '(keiner – Datenpunkte selbst wählen)']], value || '');
     field(box, label, s, help);
