@@ -1898,3 +1898,24 @@ test('adapter: Dreame rooms are filled when saving (per map, map id kept for the
         { label: 'Werkstatt', state: `${B}.map-53.room-7`, floor: 'Keller', map: '53' },
     ]);
 });
+
+test('adapter: radio tile with a sonos-radio instance gets all its rooms when saving', async t => {
+    const I = 'sonos-radio.0';
+    const { api } = await startAdapter(t, {}, a => {
+        a.objects['system.adapter.sonos-radio.0'] = { type: 'instance', common: {} };
+        for (const [id, name] of [['kueche', 'Küche'], ['terrasse', 'Terrasse'], ['bad', 'Bad']]) {
+            a.objects[`${I}.rooms.${id}`] = { type: 'channel', common: { name } };
+            for (const k of ['station', 'playing', 'volume', 'title', 'group', 'online']) {
+                a.add(`${I}.rooms.${id}.${k}`, { name: k, type: k === 'playing' || k === 'online' ? 'boolean' : k === 'volume' ? 'number' : 'string', write: true }, null);
+            }
+        }
+        a.add(`${I}.rooms.terrasse.preset`, { name: 'preset', type: 'number', write: true }, 0);
+        a.add(`${I}.rooms.terrasse.control`, { name: 'control', type: 'string', write: true }, '');
+    });
+    assert.deepEqual((await api('energy')).body.radios, [I]);
+    const layout = { pages: [{ id: 'a', name: 'A', tiles: [{ id: 'r', type: 'radio', label: 'Radio', radioSrc: I, station: 'sonos-radio.1.rooms.alt.station', volume: 'sonos-radio.1.rooms.alt.volume' }] }] };
+    const tile = (await api('layout', { method: 'PUT', body: JSON.stringify(layout) })).body.pages[0].tiles[0];
+    assert.deepEqual([tile.roomLabel, tile.station, tile.volume, tile.online], ['Bad', `${I}.rooms.bad.station`, `${I}.rooms.bad.volume`, `${I}.rooms.bad.online`], 'old room of another instance replaced');
+    assert.deepEqual(tile.rooms.map(r => [r.label, r.station, r.volume]), [['Küche', `${I}.rooms.kueche.station`, `${I}.rooms.kueche.volume`], ['Terrasse', `${I}.rooms.terrasse.station`, `${I}.rooms.terrasse.volume`]]);
+    assert.equal(tile.rooms[1].preset, `${I}.rooms.terrasse.preset`, 'WiiM presets filled too');
+});

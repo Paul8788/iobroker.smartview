@@ -518,7 +518,10 @@ Schränkt energie das Laden ein (Wärmepumpe läuft, Bezugsgrenze), steht der Gr
 ### Webradio (Sonos)
 
 Kachel **„Webradio“** für den Adapter [sonos-radio](https://github.com/andreaslampl/ioBroker.sonos-radio) – damit
-muss die Radio-Seite nicht extra geöffnet werden. Nur den **Sender-Datenpunkt des Raums** wählen
+muss die Radio-Seite nicht extra geöffnet werden. Am einfachsten im Feld **„Webradio-Instanz“** die Instanz wählen
+(z. B. `sonos-radio.0`, bei einer neuen Kachel schon vorausgewählt): beim Übernehmen kommen **alle Räume** (Sonos und WiiM)
+von selbst in die Kachel, umgeschaltet wird mit ‹ ›. Neue oder umbenannte Räume: Kachel nochmal übernehmen.
+Wer nur einzelne Räume will: Instanz auf „keine“ stellen und den **Sender-Datenpunkt des Raums** wählen
 (`sonos-radio.0.rooms.<Raum>.station`); Spielt, Lautstärke, Titel, Gruppe und Erreichbar ergänzt SmartView beim
 Übernehmen selbst.
 

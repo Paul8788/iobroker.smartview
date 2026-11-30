@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.82.3",
+    "version": "0.83.0",
     "news": {
+      "0.83.0": {
+        "en": "Radio tile: choose the sonos-radio instance - all its rooms (Sonos and WiiM) are filled in when saving",
+        "de": "Webradio-Kachel: sonos-radio-Instanz wählen – alle Räume (Sonos und WiiM) kommen beim Übernehmen von selbst"
+      },
       "0.82.3": {
         "en": "SmartView Lite: camera pictures no longer go black (kept over re-renders, next picture preloaded)",
         "de": "SmartView Lite: Kamerabilder werden nicht mehr schwarz (bleiben beim Neuaufbau erhalten, nächstes Bild wird vorgeladen)"

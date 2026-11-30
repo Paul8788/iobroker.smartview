@@ -358,7 +358,8 @@ const TYPE_FIELDS = {
     ['autoOff', 'Aus bei (% Luftfeuchte)', 'number', 'z. B. 55 – muss kleiner sein als „Ein ab“'],
   ],
   radio: [
-    ['station', 'Raum: Sender-Datenpunkt', 'state-w', 'sonos-radio.0.rooms.<Raum>.station – Lautstärke, Stopp, Titel und Gruppe ergänzt SmartView beim Übernehmen selbst. Die Senderknöpfe kommen aus der Senderliste des Adapters.'],
+    ['radioSrc', 'Webradio-Instanz', 'radioinst', 'Einfach die Instanz wählen: beim Übernehmen kommen alle Räume (Sonos und WiiM) von selbst in die Kachel, umschalten mit ‹ ›. Neue Räume: Kachel nochmal übernehmen. „keine“ = Räume unten selbst wählen.'],
+    ['station', 'Raum: Sender-Datenpunkt (nur ohne Instanz nötig)', 'state-w', 'sonos-radio.0.rooms.<Raum>.station – Lautstärke, Stopp, Titel und Gruppe ergänzt SmartView beim Übernehmen selbst. Die Senderknöpfe kommen aus der Senderliste des Adapters.'],
     ['roomLabel', 'Name dieses Raums (nur bei mehreren Räumen)', 'text', 'z. B. Küche'],
     ['rooms', 'Weitere Räume (optional)', 'rooms'],
   ],
@@ -862,6 +863,60 @@ const Editor = (() => {
   }
 
   /** instance of the FC20 adapter (fills the fire tile's data points) */
+  /**
+   * Radio tile: the fields for choosing rooms by hand (from the room data point label to the help of "Weitere Räume") go into
+   * a box that is hidden while an instance is chosen - with an instance everything is filled in on saving.
+   */
+  function radioManual(body, inputs) {
+    const labels = [...body.children];
+    const start = labels.find(n => n.tagName === 'LABEL' && n.textContent.startsWith('Raum: Sender-Datenpunkt'));
+    const rules = labels.find(n => n.classList && n.classList.contains('rules'));
+    if (!start || !rules) return;
+    const box = document.createElement('div');
+    box.className = 'radiomanual';
+    body.insertBefore(box, start);
+    const end = rules.nextElementSibling && rules.nextElementSibling.classList.contains('help') ? rules.nextElementSibling : rules;
+    let n = box.nextSibling;
+    while (n) {
+      const next = n.nextSibling;
+      box.appendChild(n);
+      if (n === end) break;
+      n = next;
+    }
+    const sync = () => {
+      const sel = inputs.radioSrc;
+      box.hidden = Boolean(sel && sel.value);
+    };
+    // the instance select is filled asynchronously
+    const wait = setInterval(() => {
+      if (!inputs.radioSrc) return;
+      clearInterval(wait);
+      inputs.radioSrc.addEventListener('change', sync);
+      sync();
+    }, 50);
+    setTimeout(() => clearInterval(wait), 10000);
+  }
+
+  /** sonos-radio instances for the radio tile (only a new tile gets the first one preselected; existing rooms stay) */
+  async function radioField(box, value, label, help, isNew) {
+    const s = select([['', '(keine – Räume selbst wählen)']], value || '');
+    field(box, label, s, help);
+    let list = [];
+    try {
+      list = (await api('energy')).radios || [];
+    } catch (e) {
+      // not installed
+    }
+    for (const id of list.concat(value && !list.includes(value) ? [value] : [])) {
+      const o = document.createElement('option');
+      o.value = id;
+      o.textContent = id + (list.includes(id) ? '' : ' (nicht gefunden)');
+      s.appendChild(o);
+    }
+    s.value = value === undefined && isNew ? list[0] || '' : value || '';
+    return s;
+  }
+
   async function fc20Field(box, value, label, help) {
     const s = select([['', '(keine – Datenpunkte selbst wählen)']], value || '');
     field(box, label, s, help);
@@ -1946,6 +2001,7 @@ const Editor = (() => {
           inputs[key] = field(body, label, select(opts, t[key] || opts[0][0]), help);
         } else if (kind === 'energy') energyField(body, t[key], t.type === 'wallbox' ? [label, help] : null).then(s => (inputs[key] = s));
         else if (kind === 'charger') chargerField(body, t[key], label, help).then(s => (inputs[key] = s));
+        else if (kind === 'radioinst') radioField(body, t[key], label, help, !t.station).then(s => (inputs[key] = s));
         else if (kind === 'cardev') carField(body, t[key], label, help).then(s => (inputs[key] = s));
         else if (kind === 'robotdev') robotField(body, t[key], label, help, () => inputs.robotKind).then(s => (inputs[key] = s));
         else if (kind === 'camera') cameraField(body, t[key]).then(s => (inputs[key] = s));
@@ -1969,6 +2025,7 @@ const Editor = (() => {
         }
         else inputs[key] = field(body, label, textInput(t[key]), help);
       }
+      if (t.type === 'radio') radioManual(body, inputs);
       if (t.type !== 'heading') {
         const pick = iconField(body, t.icon || DEFAULT_ICON[t.type], name => (t.icon = name));
         // rotate the symbol (preview in the symbol list)

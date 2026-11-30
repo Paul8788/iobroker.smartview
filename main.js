@@ -204,6 +204,7 @@ class SmartView extends utils.Adapter {
                 energyInstances: () => this.instancesOf('energie'),
                 chargerInstances: () => this.instancesOf('versicharge'),
                 fc20Instances: () => this.instancesOf('fc20-cerberus-bacnet'),
+                radioInstances: () => this.instancesOf('sonos-radio'),
                 fireDevices: () => this.fireDevices(),
                 robotDevices: () => this.robotDevices(),
                 carDevices: () => this.carDevices(),
@@ -1687,6 +1688,42 @@ class SmartView extends utils.Adapter {
     }
 
     /**
+     * Radio tile with a sonos-radio instance: every room of the instance, the first one as the tile's own fields, the others
+     * as `rooms` (names from the room channels, sorted). A room that is gone disappears, a new one appears on the next save.
+     */
+    async fillRadioRooms(t) {
+        const inst = String(t.radioSrc);
+        const objs = await this.getForeignObjectsAsync(`${inst}.rooms.*`, 'channel').catch(() => ({}));
+        const name = n => (typeof n === 'object' && n ? n.de || n.en || Object.values(n)[0] || '' : String(n || ''));
+        const rooms = [];
+        for (const [id, o] of Object.entries(objs || {})) {
+            if (!new RegExp(`^${inst.replace(/\./g, '\\.')}\\.rooms\\.[^.]+$`).test(id)) {
+                continue;
+            }
+            const st = await this.getForeignObjectAsync(`${id}.station`).catch(() => null);
+            if (st) {
+                rooms.push({ label: name(o.common && o.common.name) || id.split('.').pop(), station: `${id}.station` });
+            }
+        }
+        rooms.sort((a, b) => a.label.localeCompare(b.label, 'de'));
+        if (!rooms.length) {
+            this.log.warn(`Radio "${t.label || t.id}": ${inst} hat noch keine Räume - läuft die Instanz und findet sie die Lautsprecher?`);
+            return;
+        }
+        const keys = ['station', 'playing', 'volume', 'title', 'group', 'online', 'preset', 'control'];
+        // the tile's own fields = first room (fillRadio / the WiiM block fill the rest)
+        if (t.station !== rooms[0].station) {
+            for (const k of keys) {
+                delete t[k];
+            }
+            t.station = rooms[0].station;
+        }
+        t.roomLabel = rooms[0].label;
+        const old = new Map((Array.isArray(t.rooms) ? t.rooms : []).map(r => [r && r.station, r]));
+        t.rooms = rooms.slice(1).map(r => ({ ...(old.get(r.station) || {}), label: r.label, station: r.station }));
+    }
+
+    /**
      * Dreame rooms (dreame 0.4.12): switches remote.custom-room-cleaning.map-<map id>.<room> (native.roomId), map name =
      * name of the map-<id> channel; [{label, state, floor, map}]
      */
@@ -1735,6 +1772,9 @@ class SmartView extends utils.Adapter {
                 if (t && t.type === 'robot') {
                     await this.fillRobotAreas(t);
                     continue;
+                }
+                if (t && t.type === 'radio' && /^sonos-radio\.\d+$/.test(String(t.radioSrc || ''))) {
+                    await this.fillRadioRooms(t);
                 }
                 if (t && t.type === 'radio') {
                     // WiiM rooms of sonos-radio (0.4.0+): presets (playlists of the WiiM app) and next / pause

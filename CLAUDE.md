@@ -803,6 +803,13 @@ switches/buttons on them.
   `loadCam()` preloads into `new Image()` and only then sets the visible src (failed load keeps the old picture); server `_camera`
   sends `private, max-age=60` for jpg requests with ?t= (unique address), else no-store. Playwright (sv/litecam2.js: slow fake
   camera 700 ms, 30 re-renders: before blank in 13/30 samples with the element-only fix, now 0/30; elements kept).
+- 0.83.0: owner's colleague (WiiM via sonos-radio) did not know which data point to pick -> radio option `radioSrc`
+  ('sonos-radio.N', editor kind `radioinst` = `radioField()`, list `/api/energy` `radios` = main `radioInstances()`; preselected
+  only for NEW tiles - existing tiles without radioSrc keep their hand-picked rooms). main `fillRadioRooms(t)` in fillDetectors
+  (before the WiiM preset block): channels `<inst>.rooms.*` with a `.station` state, sorted by name; first = tile's own fields
+  (others cleared when the room changes, fillRadio refills) + roomLabel, rest = `rooms` (old entries' fields kept). Editor
+  `radioManual()` moves the hand fields (station .. Weitere Räume help) into `.radiomanual`, hidden while an instance is chosen.
+  Adapter test + Playwright (sv/radio-inst.js: new tile -> instance preselected, manual fields hidden, save -> 2 rooms).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.
