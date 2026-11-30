@@ -359,7 +359,22 @@
     var html = '';
     var list = cur ? ordered(cur) : [];
     for (i = 0; i < list.length; i++) html += tileHtml(list[i]);
+    // camera pictures survive the re-render (every state change rebuilds #main): a new <img> stays black on the old iPad
+    // until its picture is loaded again, so the old elements are put back in place of the new ones
+    var keep = {};
+    var old = $('main').getElementsByTagName('img');
+    for (i = 0; i < old.length; i++) {
+      var oc = old[i].getAttribute('data-cam');
+      if (oc) (keep[oc] = keep[oc] || []).push(old[i]);
+    }
     $('main').innerHTML = html || '<p class="hint">Auf dieser Seite gibt es nichts, was SmartView Lite anzeigen kann.<br>(Grundrisse, Sprechanlage, Energie usw. nur in der normalen App.)</p>';
+    var fresh = $('main').getElementsByTagName('img');
+    var swap = [];
+    for (i = 0; i < fresh.length; i++) {
+      var fc = fresh[i].getAttribute('data-cam');
+      if (fc && keep[fc] && keep[fc].length) swap.push([fresh[i], keep[fc].shift()]);
+    }
+    for (i = 0; i < swap.length; i++) swap[i][0].parentNode.replaceChild(swap[i][1], swap[i][0]);
   }
 
   // ---------------- own order for Lite (page.liteOrder, saved on the server; the normal app keeps its order) ----------------
@@ -445,19 +460,23 @@
 
   // ---------------- cameras: single pictures (old Safari cannot show video streams reliably) ----------------
 
+  // the next picture is loaded in the background and only then shown: the visible picture never waits (stays black) for
+  // the network; a failed load keeps the old picture
   function loadCam(img) {
     if (img.getAttribute('data-loading') === '1') return;
     var cam = img.getAttribute('data-cam');
     var url = '/cam/' + encodeURIComponent(cam) + '.jpg?t=' + new Date().getTime();
+    var next = new Image();
     img.setAttribute('data-loading', '1');
-    img.onload = function () {
+    next.onload = function () {
       camSrc[cam] = url;
+      img.src = url;
       img.setAttribute('data-loading', '0');
     };
-    img.onerror = function () {
+    next.onerror = function () {
       setTimeout(function () { img.setAttribute('data-loading', '0'); }, 3000);
     };
-    img.src = url;
+    next.src = url;
   }
 
   setInterval(function () {

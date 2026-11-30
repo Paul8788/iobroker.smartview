@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.82.2",
+    "version": "0.82.3",
     "news": {
+      "0.82.3": {
+        "en": "SmartView Lite: camera pictures no longer go black (kept over re-renders, next picture preloaded)",
+        "de": "SmartView Lite: Kamerabilder werden nicht mehr schwarz (bleiben beim Neuaufbau erhalten, nächstes Bild wird vorgeladen)"
+      },
       "0.82.2": {
         "en": "Time switch: own 24-hour hour / minute fields (the browser's time field showed AM/PM on an English browser)",
         "de": "Zeitschaltuhr: eigene 24-Stunden-Felder für Stunde / Minute (das Zeitfeld des Browsers zeigte bei englischem Browser AM/PM)"

@@ -798,6 +798,11 @@ switches/buttons on them.
 - 0.82.2 field: emoji fixed by 0.82.1 on the kiosk, but the time field still showed AM/PM (--lang/LANG did not take on the
   owner's Debian Chromium; cause not found) -> www/timers.js no longer uses input type=time: two selects (`.tpart`, 00-23 : 00-59,
   "Uhr"), independent of the browser language. Playwright with locale en-US (sv/time24-ui.js).
+- 0.82.3 field (owner's video, iPad Lite): camera pictures went black for seconds - every state change rebuilt #main, the new <img>
+  had to load its picture again (proxy sent no-store). lite.js render() puts the old camera <img> elements back (by data-cam),
+  `loadCam()` preloads into `new Image()` and only then sets the visible src (failed load keeps the old picture); server `_camera`
+  sends `private, max-age=60` for jpg requests with ?t= (unique address), else no-store. Playwright (sv/litecam2.js: slow fake
+  camera 700 ms, 30 re-renders: before blank in 13/30 samples with the element-only fix, now 0/30; elements kept).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.
