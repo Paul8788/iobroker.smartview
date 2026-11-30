@@ -719,6 +719,8 @@ pre.reccodes { user-select: all; background: var(--card, rgba(127,127,127,.12));
 .tile.chart .chlegend { margin: 4px 0 0; font-size: 12px; }
 .sheet.chartsheet { width: min(900px, 100%); }
 .sheet:has(.histbox.small:not([hidden])) { width: min(640px, 100%); }
+.robrooms .robfloor { font-size: 13px; margin: 8px 0 2px; }
+.robrooms button:disabled { opacity: .55; }
 .histbox .chtools { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
 .histbox .chranges { display: flex; gap: 4px; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
 .histbox .iconbtn:disabled { opacity: .3; }

@@ -85,4 +85,10 @@ test('Roborock (roborock adapter): template per robot under Devices.<duid>, fill
     assert.ok(R.working(t, info) && R.working(t, { val: 5 }));
     assert.ok(!R.working(t, { val: 8 }) && !R.working(t, { val: 10 }), 'charging / paused');
     assert.ok(!R.hasError({ val: 0 }) && R.hasError({ val: 3 }));
+    assert.equal(t.segStart, `${p}.commands.app_segment_clean`);
+    const rooms = cleanLayout({ pages: [{ id: 'p', tiles: [{ id: 'r', type: 'robot', robotSrc: p, segRooms: [{ label: 'Küche', state: `${p}.floors.0.16`, floor: '' }, { label: 'x' }] }] }] });
+    const rt = rooms.pages[0].tiles[0];
+    assert.deepEqual(rt.segRooms, [{ label: 'Küche', state: `${p}.floors.0.16`, floor: '' }]);
+    const ids = stateIds(rooms);
+    assert.ok(ids.write.includes(`${p}.floors.0.16`) && ids.write.includes(`${p}.commands.app_segment_clean`), 'room switches and the start are writable');
 });

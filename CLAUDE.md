@@ -778,6 +778,13 @@ switches/buttons on them.
   app_charge / app_stop, map.mapBase64 = data URL -> mapMode image; runAt 5;11;16;17;18;29). main `robotDevices()` lists
   `roborock.*.Devices.*.commands.app_start` (name from the device object). Room cleaning (floors.<map>.<segment> +
   app_segment_clean) not built. Unit + adapter test; not with a real Roborock.
+- 0.81.0: owner wanted the Roborock rooms -> robot field `segStart` (w, roborock commands.app_segment_clean), option `segRooms`
+  [{label, state, floor}] filled on save by main `roborockRooms(prefix)` (boolean states floors.<map>.<numeric id>, name = room
+  name; floor = value of floors.<map>.name, else "Etage n"; only set when > 1 floor) - read+write in stateIds/tileWriteIds. The
+  adapter cleans the rooms whose switch is true on the CURRENT floor (V1: map_status >> 2; B01: current_map_id; B01 with no
+  room true = full clean) and never resets them -> app.js `robotRooms()` chips (selection `SV.robRooms` per tile, first time =
+  the switches' values), `robclean` writes every changed switch (chosen true, others false), then segStart after 800 ms. Roborock
+  template has no `resume` (app_start = same as start). Unit + adapter test, Playwright (sv/roborock-ui.js); not with a real Roborock.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

@@ -946,7 +946,28 @@ function robotSheet(t) {
     (canConfirm ? '<div class="row"><button type="button" data-a="rob" data-v="confirm" class="primary">Fehler quittieren</button></div>' : '') +
     (r.battery !== null ? '<div class="mrow"><span>Akku</span><b>' + r.battery + ' %</b></div>' : '') +
     '<div class="row robbtns">' + btn('start', mower ? 'Mähen' : 'Saugen', !r.working) + btn('resume', 'Nach Plan') + btn('pause', 'Pause') +
-    btn('stop', 'Stopp') + btn('home', mower ? 'Parken' : 'Zur Station', r.working) + btn('homeNext', 'Parken bis Plan') + '</div>' + areas + zones + robotMap(t);
+    btn('stop', 'Stopp') + btn('home', mower ? 'Parken' : 'Zur Station', r.working) + btn('homeNext', 'Parken bis Plan') + '</div>' + areas + robotRooms(t) + zones + robotMap(t);
+}
+
+/** rooms picked in the sheet (per tile, kept over re-renders); first time = the switches as the adapter has them */
+function robotPicked(t) {
+  SV.robRooms = SV.robRooms || {};
+  const key = t._ref || tilePage(t) + '/' + t.id;
+  if (!SV.robRooms[key]) SV.robRooms[key] = new Set((t.segRooms || []).filter(r => truthy(val(r.state))).map(r => r.state));
+  return SV.robRooms[key];
+}
+
+/** Roborock: rooms as chips (several at once), then "Räume reinigen" */
+function robotRooms(t) {
+  if (!(t.segRooms || []).length || !t.segStart) return '';
+  const picked = robotPicked(t);
+  const floors = [...new Set(t.segRooms.map(r => r.floor))];
+  const chip = r => '<button type="button" data-a="robroom" data-v="' + esc(r.state) + '"' + (picked.has(r.state) ? ' class="primary"' : '') + '>' + esc(r.label) + '</button>';
+  const n = t.segRooms.filter(r => picked.has(r.state)).length;
+  return '<div class="robrooms"><div class="mrow"><span>Räume</span></div>' +
+    floors.map(f => (f ? '<div class="robfloor muted">' + esc(f) + '</div>' : '') + '<div class="robareas">' + t.segRooms.filter(r => r.floor === f).map(chip).join('') + '</div>').join('') +
+    (floors.length > 1 ? '<p class="hint">Gereinigt werden nur Räume der Etage, auf der der Roboter gerade steht.</p>' : '') +
+    '<div class="row"><button type="button" data-a="robclean" class="primary"' + (n ? '' : ' disabled') + '>' + (n ? (n === 1 ? '1 Raum' : n + ' Räume') + ' reinigen' : 'Räume antippen, dann reinigen') + '</button></div></div>';
 }
 
 // ---------------- color light (RGBW) ----------------
@@ -2629,6 +2650,25 @@ function bindControls(el, t) {
         const z = (t.zones || [])[Number(b.dataset.v)];
         if (z && truthy(val(t.dirty))) return toast('Sperrzonen werden gerade mit der Husqvarna-Cloud abgeglichen – später nochmal versuchen', true);
         if (z) send(z.state, !truthy(val(z.state)));
+        return;
+      }
+      if (t.type === 'robot' && a === 'robroom') {
+        const set = robotPicked(t);
+        if (set.has(b.dataset.v)) set.delete(b.dataset.v);
+        else set.add(b.dataset.v);
+        const sh = SV.sheet && SV.sheet.el.querySelector('.sheet');
+        if (sh) fillSheet(sh, SV.sheet.tile);
+        return;
+      }
+      if (t.type === 'robot' && a === 'robclean') {
+        // roborock: room switches (chosen true, all others false), then segment cleaning
+        const set = robotPicked(t);
+        if (!set.size) return;
+        for (const r of t.segRooms || []) {
+          if (truthy(val(r.state)) !== set.has(r.state)) send(r.state, set.has(r.state));
+        }
+        setTimeout(() => send(t.segStart, true), 800);
+        toast((set.size === 1 ? '1 Raum wird' : set.size + ' Räume werden') + ' gereinigt');
         return;
       }
       if (t.type === 'robot' && a === 'robarea') {

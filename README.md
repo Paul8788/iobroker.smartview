@@ -129,7 +129,9 @@ Karte im Bedienfenster:
 - **iRobot (roomba-Adapter)** – die Karte der laufenden Reinigung kommt als Bild (`missions.current.mapImage`, Art „Kartenbild
   aus einem Datenpunkt“, wird mit der Vorlage gesetzt). Der roomba-Adapter zeichnet sie nur, wenn bei ihm das Paket `canvas` läuft.
 - **Roborock (roborock-Adapter)** – die Karte kommt als Bild (`map.mapBase64`, wird mit der Vorlage gesetzt). Jeder Roboter
-  des Roborock-Kontos steht einzeln in der Auswahl.
+  des Roborock-Kontos steht einzeln in der Auswahl. **Räume:** Beim Übernehmen holt SmartView die Räume aus dem Adapter
+  (nach Etagen). Im Bedienfenster Räume antippen (mehrere gehen) und „… Räume reinigen“. Neue Räume / umbenannte Räume:
+  Kachel einmal neu übernehmen. Gereinigt werden nur Räume der Etage, auf der der Roboter gerade steht.
 - **Kartenseite eines Adapters** – Dreame: die Live-Karte des dreame-Adapters (`web:/dreame/?did=…`, kommt mit der
   Vorlage; im dreame-Adapter „Get Map“ einschalten). Läuft der web-Adapter nur mit http, SmartView aber mit https
   (iPhone-App), zeigt das Fenster einen Link „Karte groß öffnen“ statt der eingebetteten Karte. Abhilfe: eine **zweite

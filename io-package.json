@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.80.0",
+    "version": "0.81.0",
     "news": {
+      "0.81.0": {
+        "en": "Robot tile: Roborock room cleaning - pick rooms (several at once, by floor) in the sheet",
+        "de": "Roboter-Kachel: Roborock-Raumreinigung – Räume im Bedienfenster antippen (mehrere, nach Etagen)"
+      },
       "0.80.0": {
         "en": "Robot tile: Roborock (roborock adapter) can be picked - status, battery, error, start / pause / dock / stop, map",
         "de": "Roboter-Kachel: Roborock (Adapter roborock) auswählbar – Zustand, Akku, Fehler, Start / Pause / Station / Stopp, Karte"

@@ -1635,6 +1635,10 @@ class SmartView extends utils.Adapter {
     /** robot (husqvarna-automower): work areas with their names for "Bereich mähen" buttons */
     async fillRobotAreas(t) {
         const tpl = RobotLogic.template(t.robotSrc, t.robotKind);
+        if (tpl && tpl.adapter === 'roborock') {
+            t.segRooms = await this.roborockRooms(tpl.prefix);
+            return;
+        }
         if (!tpl || tpl.adapter !== 'husqvarna') {
             return;
         }
@@ -1649,6 +1653,33 @@ class SmartView extends utils.Adapter {
             .filter(a => a.id !== '')
             .map(a => ({ ...a, label: a.label || `Bereich ${a.id}` }))
             .sort((a, b) => a.label.localeCompare(b.label, 'de'));
+    }
+
+    /**
+     * Roborock rooms: switches Devices.<duid>.floors.<map>.<room id> (name = room name), floor name from floors.<map>.name;
+     * [{label, state, floor}] sorted by floor and name
+     */
+    async roborockRooms(prefix) {
+        const objs = await this.getForeignObjectsAsync(`${prefix}.floors.*`, 'state').catch(() => ({}));
+        const floorNames = {};
+        const rooms = [];
+        const name = n => (typeof n === 'object' && n ? n.de || n.en || '' : String(n || ''));
+        for (const [id, o] of Object.entries(objs || {})) {
+            const m = new RegExp(`^${prefix.replace(/\./g, '\\.')}\\.floors\\.([^.]+)\\.([^.]+)$`).exec(id);
+            if (!m) {
+                continue;
+            }
+            if (m[2] === 'name') {
+                const st = await this.getForeignStateAsync(id).catch(() => null);
+                floorNames[m[1]] = st && st.val ? String(st.val) : '';
+            } else if (/^\d+$/.test(m[2]) && o.common && o.common.type === 'boolean') {
+                rooms.push({ floorKey: m[1], label: name(o.common.name) || `Raum ${m[2]}`, state: id });
+            }
+        }
+        const floors = new Set(rooms.map(r => r.floorKey));
+        return rooms
+            .map(r => ({ label: r.label, state: r.state, floor: floors.size > 1 ? floorNames[r.floorKey] || `Etage ${Number(r.floorKey) + 1}` : '' }))
+            .sort((a, b) => a.floor.localeCompare(b.floor, 'de') || a.label.localeCompare(b.label, 'de'));
     }
 
     async fillDetectors(layout) {

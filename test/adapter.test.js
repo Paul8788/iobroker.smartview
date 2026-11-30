@@ -1851,3 +1851,25 @@ test('adapter: Roborock robots are listed for the robot tile', async t => {
     const robots = (await api('energy')).body.robots;
     assert.deepEqual(robots.find(r => r.id === 'roborock.0.Devices.abc123'), { id: 'roborock.0.Devices.abc123', label: 'Roborock S8 (roborock.0)', kind: 'vacuum' });
 });
+
+test('adapter: Roborock rooms are filled when saving (per floor, names from the room switches)', async t => {
+    const P = 'roborock.0.Devices.abc123';
+    const { api } = await startAdapter(t, {}, a => {
+        a.add(`${P}.commands.app_start`, { name: 'Start', type: 'boolean', role: 'button', write: true }, false);
+        a.add(`${P}.commands.app_segment_clean`, { name: 'Segment Cleaning', type: 'boolean', role: 'button', write: true }, false);
+        a.add(`${P}.floors.0.name`, { name: 'Name', type: 'string' }, 'Erdgeschoss');
+        a.add(`${P}.floors.0.load`, { name: 'Load', type: 'boolean', role: 'button', write: true }, false);
+        a.add(`${P}.floors.0.16`, { name: 'Küche', type: 'boolean', role: 'switch', write: true }, false);
+        a.add(`${P}.floors.0.17`, { name: 'Bad', type: 'boolean', role: 'switch', write: true }, true);
+        a.add(`${P}.floors.1.name`, { name: 'Name', type: 'string' }, '');
+        a.add(`${P}.floors.1.20`, { name: '', type: 'boolean', role: 'switch', write: true }, false);
+    });
+    const layout = { pages: [{ id: 'a', name: 'A', tiles: [{ id: 'r', type: 'robot', robotSrc: P }] }] };
+    const tile = (await api('layout', { method: 'PUT', body: JSON.stringify(layout) })).body.pages[0].tiles[0];
+    assert.equal(tile.segStart, `${P}.commands.app_segment_clean`);
+    assert.deepEqual(tile.segRooms, [
+        { label: 'Bad', state: `${P}.floors.0.17`, floor: 'Erdgeschoss' },
+        { label: 'Küche', state: `${P}.floors.0.16`, floor: 'Erdgeschoss' },
+        { label: 'Raum 20', state: `${P}.floors.1.20`, floor: 'Etage 2' },
+    ]);
+});
