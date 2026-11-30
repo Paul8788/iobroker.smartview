@@ -115,6 +115,8 @@ reboot
 - **Kein Ton / kein Mikrofon:** als root `su - kiosk -c 'wpctl status'` (nur während SmartView läuft) – dort müssen Lautsprecher und Mikrofon
   auftauchen.
 - **SmartView füllt nicht den ganzen Bildschirm:** Skript aktualisieren (siehe oben).
+- **Symbole wie ⏰ fehlen / Uhrzeiten mit AM/PM:** Skript aktualisieren (siehe oben) – es installiert die Emoji-Schrift und stellt
+  Chromium auf Deutsch (24-Stunden-Zeit).
 - **Touch reagiert nicht:** meist ein USB-Touch, der ohne Treiber geht; sonst Ausgabe von `lsusb` schicken.
 
 ## Mit Debian statt Ubuntu

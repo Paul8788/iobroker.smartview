@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.82.0",
+    "version": "0.82.1",
     "news": {
+      "0.82.1": {
+        "en": "Linux kiosk script: emoji font (time switch symbol) and German locale (24-hour times instead of AM/PM)",
+        "de": "Linux-Kiosk-Skript: Emoji-Schrift (Zeitschaltuhr-Symbol) und Deutsch (24-Stunden-Zeit statt AM/PM)"
+      },
       "0.82.0": {
         "en": "Robot tile: Dreame room cleaning (rooms per map, active map set automatically)",
         "de": "Roboter-Kachel: Dreame-Raumreinigung (Räume je Karte, die Karte wird selbst eingestellt)"

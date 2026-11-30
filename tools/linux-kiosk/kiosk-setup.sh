@@ -69,7 +69,7 @@ export DEBIAN_FRONTEND=noninteractive
 DISTRO="$(. /etc/os-release && echo "${ID:-debian}")"
 apt-get update
 apt-get install -y --no-install-recommends \
-    xserver-xorg xinit x11-xserver-utils fonts-dejavu-core \
+    xserver-xorg xinit x11-xserver-utils fonts-dejavu-core fonts-noto-color-emoji locales \
     pipewire pipewire-pulse wireplumber pipewire-alsa alsa-utils rtkit \
     curl ca-certificates gnupg dbus-user-session \
     unattended-upgrades
@@ -87,6 +87,15 @@ else
     apt-get install -y chromium
     BROWSER=chromium
     PROFILE=chromium
+fi
+
+# German locale: Chromium shows times as 14:30 instead of 2:30 PM (time fields, dates)
+if [ -f /etc/locale.gen ]; then
+    sed -i 's/^# *\(de_AT.UTF-8 UTF-8\)/\1/' /etc/locale.gen
+    grep -q '^de_AT.UTF-8' /etc/locale.gen || echo 'de_AT.UTF-8 UTF-8' >>/etc/locale.gen
+    locale-gen
+else
+    locale-gen de_AT.UTF-8
 fi
 
 echo "== Benutzer $KIOSK_USER =="
@@ -159,6 +168,8 @@ install -m 755 /dev/stdin /usr/local/bin/smartview-kiosk <<'EOF'
 #!/bin/bash
 # X session of the kiosk: screen saver / monitor off, sound + microphone on, wake-up script, Chromium (restarted if it ends)
 . /etc/smartview-kiosk.conf
+# German: 24-hour times (14:30, no AM/PM) and German texts in Chromium
+export LANG=de_AT.UTF-8 LANGUAGE=de_AT:de LC_TIME=de_AT.UTF-8
 xset s off
 if [ "${SCREEN_OFF_MIN:-0}" -gt 0 ]; then
     xset +dpms
@@ -190,7 +201,7 @@ while true; do
         --disable-translate --disable-features=Translate,WebRtcHideLocalIpsWithMdns --password-store=basic \
         --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream \
         --overscroll-history-navigation=0 --disable-pinch --check-for-update-interval=31536000 \
-        --renderer-process-limit=2 --disk-cache-size=52428800 \
+        --renderer-process-limit=2 --disk-cache-size=52428800 --lang=de-AT \
         "${extra[@]}" "$SV_URL"
     sleep 2
 done

@@ -792,6 +792,9 @@ switches/buttons on them.
   vacuum: segStart + new field `segMap` (w); main `dreameRooms()` (channel map-<id> name = floor, rooms carry `map`). app.js:
   picking a room of another floor clears the other floors' picks (also roborock); robclean writes segMap (if different) first,
   then the switches, start after 1 s. Adapter test + Playwright (sv/dreame-ui.js); not with the owner's Dreame.
+- 0.82.1 field (Debian kiosk): ⏰ and other emoji missing, time inputs with AM/PM -> kiosk-setup.sh installs fonts-noto-color-emoji +
+  locales (de_AT.UTF-8 generated), smartview-kiosk exports LANG/LANGUAGE/LC_TIME de_AT and passes `--lang=de-AT` (checked in headless
+  Chromium: input type=time 02:30 PM with en-US, 14:30 with de-AT). Owner has to re-run the script (ANLEITUNG "Skript aktualisieren").
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.
