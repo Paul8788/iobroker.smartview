@@ -966,7 +966,7 @@ function robotRooms(t) {
   const n = t.segRooms.filter(r => picked.has(r.state)).length;
   return '<div class="robrooms"><div class="mrow"><span>Räume</span></div>' +
     floors.map(f => (f ? '<div class="robfloor muted">' + esc(f) + '</div>' : '') + '<div class="robareas">' + t.segRooms.filter(r => r.floor === f).map(chip).join('') + '</div>').join('') +
-    (floors.length > 1 ? '<p class="hint">Gereinigt werden nur Räume der Etage, auf der der Roboter gerade steht.</p>' : '') +
+    (floors.length > 1 ? '<p class="hint">Räume einer Etage auf einmal – der Roboter muss auf dieser Etage stehen.</p>' : '') +
     '<div class="row"><button type="button" data-a="robclean" class="primary"' + (n ? '' : ' disabled') + '>' + (n ? (n === 1 ? '1 Raum' : n + ' Räume') + ' reinigen' : 'Räume antippen, dann reinigen') + '</button></div></div>';
 }
 
@@ -2655,19 +2655,26 @@ function bindControls(el, t) {
       if (t.type === 'robot' && a === 'robroom') {
         const set = robotPicked(t);
         if (set.has(b.dataset.v)) set.delete(b.dataset.v);
-        else set.add(b.dataset.v);
+        else {
+          // only one floor / map at a time: the robot cleans rooms of the floor it is on
+          const room = (t.segRooms || []).find(r => r.state === b.dataset.v);
+          for (const r of t.segRooms || []) if (room && r.floor !== room.floor) set.delete(r.state);
+          set.add(b.dataset.v);
+        }
         const sh = SV.sheet && SV.sheet.el.querySelector('.sheet');
         if (sh) fillSheet(sh, SV.sheet.tile);
         return;
       }
       if (t.type === 'robot' && a === 'robclean') {
-        // roborock: room switches (chosen true, all others false), then segment cleaning
+        // room switches (chosen true, all others false), then the start; dreame: active map first
         const set = robotPicked(t);
         if (!set.size) return;
+        const first = (t.segRooms || []).find(r => set.has(r.state));
+        if (t.segMap && first && first.map !== undefined && String(val(t.segMap)) !== first.map) send(t.segMap, first.map);
         for (const r of t.segRooms || []) {
           if (truthy(val(r.state)) !== set.has(r.state)) send(r.state, set.has(r.state));
         }
-        setTimeout(() => send(t.segStart, true), 800);
+        setTimeout(() => send(t.segStart, true), 1000);
         toast((set.size === 1 ? '1 Raum wird' : set.size + ' Räume werden') + ' gereinigt');
         return;
       }

@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.81.0",
+    "version": "0.82.0",
     "news": {
+      "0.82.0": {
+        "en": "Robot tile: Dreame room cleaning (rooms per map, active map set automatically)",
+        "de": "Roboter-Kachel: Dreame-Raumreinigung (Räume je Karte, die Karte wird selbst eingestellt)"
+      },
       "0.81.0": {
         "en": "Robot tile: Roborock room cleaning - pick rooms (several at once, by floor) in the sheet",
         "de": "Roboter-Kachel: Roborock-Raumreinigung – Räume im Bedienfenster antippen (mehrere, nach Etagen)"

@@ -1873,3 +1873,28 @@ test('adapter: Roborock rooms are filled when saving (per floor, names from the 
         { label: 'Raum 20', state: `${P}.floors.1.20`, floor: 'Etage 2' },
     ]);
 });
+
+test('adapter: Dreame rooms are filled when saving (per map, map id kept for the active map)', async t => {
+    const D = 'dreame.0.abc';
+    const B = `${D}.remote.custom-room-cleaning`;
+    const { api } = await startAdapter(t, {}, a => {
+        a.add(`${D}.remote.start-clean`, { name: 'Start', type: 'boolean', role: 'button', write: true }, false);
+        a.add(`${D}.status.state`, { name: 'State', type: 'number' }, 6);
+        a.add(`${B}.active-map`, { name: 'Active Map ID', type: 'string', write: true }, '');
+        a.add(`${B}.start`, { name: 'Start Custom Room Cleaning', type: 'boolean', role: 'button', write: true }, false);
+        a.add(`${B}.customCommand`, { name: 'Custom Command', type: 'string', write: true }, '{"selects":[]}');
+        a.objects[`${B}.map-1`] = { type: 'channel', common: { name: 'Erdgeschoss' } };
+        a.objects[`${B}.map-53`] = { type: 'channel', common: { name: 'Keller' } };
+        a.add(`${B}.map-1.kitchen`, { name: { en: 'Kitchen', de: 'Küche' }, type: 'boolean', role: 'switch', write: true }, false);
+        a.add(`${B}.map-1.room-3`, { name: 'Büro', type: 'boolean', role: 'switch', write: true }, false);
+        a.add(`${B}.map-53.room-7`, { name: 'Werkstatt', type: 'boolean', role: 'switch', write: true }, false);
+    });
+    const layout = { pages: [{ id: 'a', name: 'A', tiles: [{ id: 'r', type: 'robot', robotSrc: D }] }] };
+    const tile = (await api('layout', { method: 'PUT', body: JSON.stringify(layout) })).body.pages[0].tiles[0];
+    assert.deepEqual([tile.segStart, tile.segMap], [`${B}.start`, `${B}.active-map`]);
+    assert.deepEqual(tile.segRooms, [
+        { label: 'Büro', state: `${B}.map-1.room-3`, floor: 'Erdgeschoss', map: '1' },
+        { label: 'Küche', state: `${B}.map-1.kitchen`, floor: 'Erdgeschoss', map: '1' },
+        { label: 'Werkstatt', state: `${B}.map-53.room-7`, floor: 'Keller', map: '53' },
+    ]);
+});

@@ -132,6 +132,9 @@ Karte im Bedienfenster:
   des Roborock-Kontos steht einzeln in der Auswahl. **Räume:** Beim Übernehmen holt SmartView die Räume aus dem Adapter
   (nach Etagen). Im Bedienfenster Räume antippen (mehrere gehen) und „… Räume reinigen“. Neue Räume / umbenannte Räume:
   Kachel einmal neu übernehmen. Gereinigt werden nur Räume der Etage, auf der der Roboter gerade steht.
+- **Räume bei Dreame** (dreame-Adapter 0.4.12 oder neuer) genauso: Räume antippen und „… Räume reinigen“. Bei mehreren
+  Karten (Etagen) stellt SmartView die richtige Karte selbst ein; der Roboter muss auf dieser Etage stehen.
+- **iRobot**: Der roomba-Adapter kann keine einzelnen Räume reinigen – nur Start, Pause, Station und Stopp.
 - **Kartenseite eines Adapters** – Dreame: die Live-Karte des dreame-Adapters (`web:/dreame/?did=…`, kommt mit der
   Vorlage; im dreame-Adapter „Get Map“ einschalten). Läuft der web-Adapter nur mit http, SmartView aber mit https
   (iPhone-App), zeigt das Fenster einen Link „Karte groß öffnen“ statt der eingebetteten Karte. Abhilfe: eine **zweite

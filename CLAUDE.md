@@ -785,6 +785,13 @@ switches/buttons on them.
   room true = full clean) and never resets them -> app.js `robotRooms()` chips (selection `SV.robRooms` per tile, first time =
   the switches' values), `robclean` writes every changed switch (chosen true, others false), then segStart after 800 ms. Roborock
   template has no `resume` (app_start = same as start). Unit + adapter test, Playwright (sv/roborock-ui.js); not with a real Roborock.
+- 0.82.0: owner asked for rooms with Dreame and iRobot. iRobot: roomba 1.3.0 has no room / region cleaning at all (checked
+  _NODES.js + roomba.js) -> not possible, told the owner. Dreame 0.4.12 (TA2k, read from its npm main.js): switches
+  `remote.custom-room-cleaning.map-<map id>.<slug>` (native.roomId, name = room name), `.active-map` (string map id, NEVER set by
+  the adapter itself - start aborts without it, only checkboxes of the active map count), `.start` (button). Template dreame
+  vacuum: segStart + new field `segMap` (w); main `dreameRooms()` (channel map-<id> name = floor, rooms carry `map`). app.js:
+  picking a room of another floor clears the other floors' picks (also roborock); robclean writes segMap (if different) first,
+  then the switches, start after 1 s. Adapter test + Playwright (sv/dreame-ui.js); not with the owner's Dreame.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

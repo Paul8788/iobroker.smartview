@@ -1639,6 +1639,10 @@ class SmartView extends utils.Adapter {
             t.segRooms = await this.roborockRooms(tpl.prefix);
             return;
         }
+        if (tpl && tpl.adapter === 'dreame') {
+            t.segRooms = await this.dreameRooms(tpl.prefix);
+            return;
+        }
         if (!tpl || tpl.adapter !== 'husqvarna') {
             return;
         }
@@ -1679,6 +1683,33 @@ class SmartView extends utils.Adapter {
         const floors = new Set(rooms.map(r => r.floorKey));
         return rooms
             .map(r => ({ label: r.label, state: r.state, floor: floors.size > 1 ? floorNames[r.floorKey] || `Etage ${Number(r.floorKey) + 1}` : '' }))
+            .sort((a, b) => a.floor.localeCompare(b.floor, 'de') || a.label.localeCompare(b.label, 'de'));
+    }
+
+    /**
+     * Dreame rooms (dreame 0.4.12): switches remote.custom-room-cleaning.map-<map id>.<room> (native.roomId), map name =
+     * name of the map-<id> channel; [{label, state, floor, map}]
+     */
+    async dreameRooms(prefix) {
+        const base = `${prefix}.remote.custom-room-cleaning`;
+        const objs = await this.getForeignObjectsAsync(`${base}.map-*`, 'state').catch(() => ({}));
+        const name = n => (typeof n === 'object' && n ? n.de || n.en || Object.values(n)[0] || '' : String(n || ''));
+        const rooms = [];
+        for (const [id, o] of Object.entries(objs || {})) {
+            const m = /\.map-(\d+)\.[^.]+$/.exec(id);
+            if (!m || !id.startsWith(`${base}.`) || !o.common || o.common.type !== 'boolean') {
+                continue;
+            }
+            rooms.push({ map: m[1], label: name(o.common.name) || id.split('.').pop(), state: id });
+        }
+        const maps = [...new Set(rooms.map(r => r.map))];
+        const mapNames = {};
+        for (const mp of maps) {
+            const ch = await this.getForeignObjectAsync(`${base}.map-${mp}`).catch(() => null);
+            mapNames[mp] = (ch && name(ch.common && ch.common.name)) || `Karte ${mp}`;
+        }
+        return rooms
+            .map(r => ({ label: r.label, state: r.state, floor: maps.length > 1 ? mapNames[r.map] : '', map: r.map }))
             .sort((a, b) => a.floor.localeCompare(b.floor, 'de') || a.label.localeCompare(b.label, 'de'));
     }
 

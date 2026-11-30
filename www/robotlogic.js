@@ -100,7 +100,18 @@
                 adapter: 'dreame',
                 fields: mower
                     ? { status: `${p}.status.status`, battery: `${p}.status.battery-level`, error: `${p}.status.error`, start: `${p}.remote.start-mow`, pause: `${p}.remote.pause-mow`, home: `${p}.remote.start-charge`, stop: `${p}.remote.stop-mow` }
-                    : { status: `${p}.status.state`, battery: `${p}.status.battery-level`, error: `${p}.status.error`, start: `${p}.remote.start-clean`, pause: `${p}.remote.pause`, home: `${p}.remote.return-to-dock`, stop: `${p}.remote.stop` },
+                    : {
+                        status: `${p}.status.state`,
+                        battery: `${p}.status.battery-level`,
+                        error: `${p}.status.error`,
+                        start: `${p}.remote.start-clean`,
+                        pause: `${p}.remote.pause`,
+                        home: `${p}.remote.return-to-dock`,
+                        stop: `${p}.remote.stop`,
+                        // rooms (dreame 0.4.12): switches remote.custom-room-cleaning.map-<id>.<room>, active map, start
+                        segStart: `${p}.remote.custom-room-cleaning.start`,
+                        segMap: `${p}.remote.custom-room-cleaning.active-map`,
+                    },
                 options: { robotKind: mower ? 'mower' : 'vacuum', texts: mower ? DREAME_MOWER_TEXTS : DREAME_TEXTS, runAt: mower ? '1;5' : '1;5;7', mapMode: 'url', mapUrl: `web:/dreame/?did=${encodeURIComponent(m[2])}` },
             };
         }
