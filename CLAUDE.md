@@ -795,6 +795,9 @@ switches/buttons on them.
 - 0.82.1 field (Debian kiosk): ⏰ and other emoji missing, time inputs with AM/PM -> kiosk-setup.sh installs fonts-noto-color-emoji +
   locales (de_AT.UTF-8 generated), smartview-kiosk exports LANG/LANGUAGE/LC_TIME de_AT and passes `--lang=de-AT` (checked in headless
   Chromium: input type=time 02:30 PM with en-US, 14:30 with de-AT). Owner has to re-run the script (ANLEITUNG "Skript aktualisieren").
+- 0.82.2 field: emoji fixed by 0.82.1 on the kiosk, but the time field still showed AM/PM (--lang/LANG did not take on the
+  owner's Debian Chromium; cause not found) -> www/timers.js no longer uses input type=time: two selects (`.tpart`, 00-23 : 00-59,
+  "Uhr"), independent of the browser language. Playwright with locale en-US (sv/time24-ui.js).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

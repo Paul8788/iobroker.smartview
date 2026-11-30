@@ -193,11 +193,29 @@ const Timers = (() => {
         };
         row.appendChild(at);
         if (e.at === 'time') {
-          const time = document.createElement('input');
-          time.type = 'time';
-          time.value = e.time;
-          time.onchange = () => (e.time = time.value || e.time);
-          row.appendChild(time);
+          // own 24-hour fields: the browser's time input follows the browser language (AM/PM on an English kiosk)
+          const [hh, mm] = String(e.time || '07:00').split(':');
+          const pick = (max, cur, label) => {
+            const s = document.createElement('select');
+            s.className = 'tpart';
+            s.setAttribute('aria-label', label);
+            for (let i = 0; i < max; i++) {
+              const o = document.createElement('option');
+              o.value = o.textContent = String(i).padStart(2, '0');
+              s.appendChild(o);
+            }
+            s.value = String(Number(cur) || 0).padStart(2, '0');
+            return s;
+          };
+          const h = pick(24, hh, 'Stunde');
+          const m = pick(60, mm, 'Minute');
+          const set = () => (e.time = h.value + ':' + m.value);
+          h.onchange = set;
+          m.onchange = set;
+          const box = document.createElement('span');
+          box.className = 'ttime';
+          box.append(h, ':', m, ' Uhr');
+          row.appendChild(box);
         } else if (e.at === 'dark' || e.at === 'bright') {
           const u = document.createElement('span');
           u.className = 'muted';

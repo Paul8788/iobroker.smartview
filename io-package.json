@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.82.1",
+    "version": "0.82.2",
     "news": {
+      "0.82.2": {
+        "en": "Time switch: own 24-hour hour / minute fields (the browser's time field showed AM/PM on an English browser)",
+        "de": "Zeitschaltuhr: eigene 24-Stunden-Felder für Stunde / Minute (das Zeitfeld des Browsers zeigte bei englischem Browser AM/PM)"
+      },
       "0.82.1": {
         "en": "Linux kiosk script: emoji font (time switch symbol) and German locale (24-hour times instead of AM/PM)",
         "de": "Linux-Kiosk-Skript: Emoji-Schrift (Zeitschaltuhr-Symbol) und Deutsch (24-Stunden-Zeit statt AM/PM)"

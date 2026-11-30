@@ -364,6 +364,8 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 
 .timers .trow { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
 .timers .trow select, .timers .trow input[type=time] { width: auto; flex: 0 1 auto; }
 .timers .trow input[type=number] { width: 90px; }
+.timers .ttime { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.timers .ttime select.tpart { width: auto; min-width: 64px; }
 .timers .trow.season input[type=text] { width: 5.5em; flex: none; }
 .timers .trow .grow { flex: 1; }
 .timers .check.cond.dis { opacity: 0.4; }
