@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.87.0",
+    "version": "0.87.1",
     "news": {
+      "0.87.1": {
+        "en": "Data folder (tiles, users, push, certificates …) is now included in ioBroker backups (BackItUp, iob backup) and restored with them",
+        "de": "Datenordner (Kacheln, Benutzer, Push, Zertifikate …) wird jetzt bei ioBroker-Backups (BackItUp, iob backup) mitgesichert und mit ihnen wiederhergestellt"
+      },
       "0.87.0": {
         "en": "Radio tile: option to hide the station list of sonos-radio in the sheet (only favorites & playlists)",
         "de": "Webradio-Kachel: Senderliste von sonos-radio im Bedienfenster ausblendbar (nur Favoriten & Playlists)"
@@ -683,6 +687,7 @@
     "license": "MIT",
     "platform": "Javascript/Node.js",
     "mode": "daemon",
+    "dataFolder": "smartview.%INSTANCE%",
     "messagebox": true,
     "icon": "smartview.png",
     "extIcon": "https://raw.githubusercontent.com/Paul8788/iobroker.smartview/main/admin/smartview.png",

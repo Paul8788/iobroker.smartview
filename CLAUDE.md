@@ -844,6 +844,12 @@ switches/buttons on them.
   sheet without the `radiost` station row; `radioStart()` without memory then sends the first preset (lowest number > 0)
   instead of playing=true. Not done in sonos-radio: with no enabled station it does not start at all. Unit test +
   Playwright (scratch demo4.js).
+- 0.87.1: owner found that ioBroker backups (BackItUp runs `iobroker backup`) never contained SmartView's data folder
+  (layout.json = tiles, users.json, push.json, certs.json, timers, …): js-controller copies an instance's folder only when
+  `common.dataFolder` is set -> io-package `dataFolder` `smartview.%INSTANCE%` (relative to iobroker-data, %INSTANCE% replaced on
+  create and on upgrade via Upload.extendCommon; restore copies the folder back). Checked in js-controller 7.2.5 source, test
+  in units.test.js; not yet confirmed with a real BackItUp run. Before that a one-off copy was made on the owner's host
+  (javascript script `script.js.SmartView_Sicherung` -> /opt/iobroker/smartview-sicherung/<date>/).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

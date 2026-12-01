@@ -22,6 +22,13 @@ Instanz anlegen, dann SmartView über den Link der Instanz (Weltkugel) öffnen:
 | `https://<ioBroker-IP>:8099/` | iPhone-App mit Mitteilungen (Zertifikat nötig, siehe unten) |
 | `http://<ioBroker-IP>:8098/zertifikat` | Anleitung und Download des Zertifikats |
 
+### Sicherung
+
+SmartView speichert Kacheln, Seiten, Benutzer, Push-Geräte, Zertifikate usw. im Datenordner der Instanz
+(`iobroker-data/smartview.0`). Ab Version 0.87.1 ist dieser Ordner bei ioBroker angemeldet: Ein Backup mit
+BackItUp oder `iob backup` sichert ihn mit, eine Wiederherstellung legt ihn wieder an. Bei schon bestehenden
+Instanzen trägt ioBroker das beim Update auf 0.87.1 von selbst ein.
+
 ## Einrichten
 
 Oben rechts **✎** antippen:

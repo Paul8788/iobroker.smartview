@@ -748,3 +748,14 @@ test('history: instance choice and conversion', () => {
     assert.deepEqual(History.points([{ val: 'x', ts: 5 }, { val: 1.23456, ts: 4 }], false, 0, 10), [[4, 1.235]]);
     assert.deepEqual(History.chartSeries({ type: 'switch', state: 'a' }), []);
 });
+
+test('backup: the data folder is registered, so iob backup / BackItUp include it', () => {
+    const io = require('../io-package.json');
+    // js-controller replaces %INSTANCE% when it creates or upgrades an instance and copies
+    // iobroker-data/<dataFolder> into every backup; main.js stores its files in
+    // utils.getAbsoluteInstanceDataDir() = iobroker-data/<name>.<instance> - both must be the same folder
+    assert.equal(io.common.dataFolder, 'smartview.%INSTANCE%');
+    assert.equal(io.common.dataFolder.replace(/%INSTANCE%/g, '0'), `${io.common.name}.0`);
+    assert.equal(require('../package.json').version, io.common.version);
+    assert.ok(io.common.news[io.common.version], 'news entry for the current version');
+});
