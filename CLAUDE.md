@@ -840,6 +840,10 @@ switches/buttons on them.
   radio option `presetNames` ("Name=Anzeige; …", editor text field after "Weitere Räume", visible with an instance too).
   app.js `radioName(c, name)` (case-insensitive) for preset buttons, station buttons (data-v stays the real name) and
   `radioText()`. Per tile. Unit test + Playwright (scratch demo3.js: tile "Paul", button "Paul" sends preset 2).
+- 0.87.0: owner wanted only the presets in the sheet -> radio option `hideStations` (check, editor after presetNames):
+  sheet without the `radiost` station row; `radioStart()` without memory then sends the first preset (lowest number > 0)
+  instead of playing=true. Not done in sonos-radio: with no enabled station it does not start at all. Unit test +
+  Playwright (scratch demo4.js).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

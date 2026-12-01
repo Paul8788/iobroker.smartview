@@ -549,6 +549,11 @@ nächsten Start von SmartView von selbst.
 z. B. `Liked Songs=Paul; Chill Mix=Abends`. Das gilt für die Knöpfe im Bedienfenster und den Namen auf der Kachel; abgespielt
 wird weiter dieselbe Voreinstellung bzw. derselbe Sender. Groß-/Kleinschreibung spielt keine Rolle.
 
+**Senderliste ausblenden:** Mit dem Haken „Senderliste ausblenden“ im Kachel-Dialog zeigt das Bedienfenster nur noch die
+Favoriten & Playlists, nicht die Sender aus den Einstellungen von sonos-radio (dort darf man nicht alle Sender abwählen,
+sonst startet sonos-radio nicht). ▶ auf der Kachel startet dann – wenn das Gerät nichts Zuletztgespieltes kennt – die erste
+Voreinstellung statt eines Senders.
+
 **Tasten auf der großen Kachel:** Ist die Webradio-Kachel groß (Größe „groß“ oder 2 Zeilen hoch), liegen die wichtigsten
 Tasten direkt auf der Kachel: **⏮ / ■ bzw. ▶ / ⏭** (zurück / weiter nur bei WiiM-Räumen) und **− Lautstärke +**. Mit Cover
 steht das Bild links, Sender und Titel rechts daneben. **▶** startet in diesem Raum wieder, was zuletzt lief – die

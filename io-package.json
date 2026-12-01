@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.86.0",
+    "version": "0.87.0",
     "news": {
+      "0.87.0": {
+        "en": "Radio tile: option to hide the station list of sonos-radio in the sheet (only favorites & playlists)",
+        "de": "Webradio-Kachel: Senderliste von sonos-radio im Bedienfenster ausblendbar (nur Favoriten & Playlists)"
+      },
       "0.86.0": {
         "en": "Radio tile: own names for presets and stations (\"Liked Songs=Paul\"), shown only in SmartView",
         "de": "Webradio-Kachel: eigene Namen für Voreinstellungen und Sender („Liked Songs=Paul“), nur für die Anzeige in SmartView"

@@ -145,3 +145,9 @@ test('layout: own names of a radio tile are kept', () => {
     const l = cleanLayout({ pages: [{ id: 'a', name: 'A', tiles: [{ id: 'r', type: 'radio', station: 'sonos-radio.0.rooms.wz.station', presetNames: 'Liked Songs=Paul; Chill Mix=Abends' }] }] });
     assert.equal(l.pages[0].tiles[0].presetNames, 'Liked Songs=Paul; Chill Mix=Abends');
 });
+
+test('layout: radio tile can hide the station list', () => {
+    const l = cleanLayout({ pages: [{ id: 'a', name: 'A', tiles: [{ id: 'r', type: 'radio', station: 'sonos-radio.0.rooms.wz.station', hideStations: 'on' }, { id: 's', type: 'radio', station: 'sonos-radio.0.rooms.wz.station' }] }] });
+    assert.equal(l.pages[0].tiles[0].hideStations, true);
+    assert.equal(l.pages[0].tiles[1].hideStations, undefined);
+});

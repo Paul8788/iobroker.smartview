@@ -1506,6 +1506,10 @@ function radioStart(c) {
   const last = radioLast()[c.station];
   if (last && last.preset && c.preset) return send(c.preset, last.preset);
   if (last && last.station && radioStations(c).includes(last.station)) return send(c.station, last.station);
+  // station list hidden: not sonos-radio's station, but the first preset
+  const ps = c.hideStations && c.preset ? st(c.preset) : null;
+  const first = ps && ps.states && typeof ps.states === 'object' ? Object.keys(ps.states).map(Number).filter(n => n > 0).sort((a, b) => a - b)[0] : 0;
+  if (first) return send(c.preset, first);
   send(c.playing, true);
 }
 
@@ -3611,7 +3615,7 @@ function fillSheet(sh, t) {
     const cov = radioCover(c);
     body = circSwitcher(c, true) + (cov ? '<div class="rcoverbig"><img class="rcov" src="' + esc(cov) + '" alt="Cover"></div>' : '') +
       '<div class="bigval">' + esc(radioText(c)) + '</div>' +
-      '<div class="row modes radiost">' + radioStations(c).map(n => '<button type="button" data-a="rplay" data-v="' + esc(n) + '"' + (n === cur ? ' class="primary"' : '') + '>' + esc(radioName(c, n)) + '</button>').join('') + '</div>' +
+      (c.hideStations ? '' : '<div class="row modes radiost">' + radioStations(c).map(n => '<button type="button" data-a="rplay" data-v="' + esc(n) + '"' + (n === cur ? ' class="primary"' : '') + '>' + esc(radioName(c, n)) + '</button>').join('') + '</div>') +
       radioPresets(c) +
       (c.playing ? '<div class="row"><button type="button" data-a="rstop"' + (cur ? '' : ' disabled') + '>' + icon('stop') + 'Stopp</button></div>' : '') +
       (c.volume ? '<div class="row"><button type="button" data-a="rvol" data-v="-1" aria-label="leiser">' + icon('minus') + '</button><span class="bigval sm">' + vol + ' %</span><button type="button" data-a="rvol" data-v="1" aria-label="lauter">' + icon('plus') + '</button></div>' : '') +

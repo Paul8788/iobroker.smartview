@@ -363,6 +363,7 @@ const TYPE_FIELDS = {
     ['roomLabel', 'Name dieses Raums (nur bei mehreren Räumen)', 'text', 'z. B. Küche'],
     ['rooms', 'Weitere Räume (optional)', 'rooms'],
     ['presetNames', 'Eigene Namen (optional)', 'text', 'z. B. Liked Songs=Paul; Chill Mix=Abends – ändert nur, was SmartView anzeigt (Knöpfe und Kachel). Abgespielt wird weiter dieselbe Voreinstellung bzw. derselbe Sender.'],
+    ['hideStations', 'Senderliste ausblenden', 'check', 'Im Bedienfenster stehen dann nur die Favoriten & Playlists (Voreinstellungen des WiiM bzw. Sonos-Favoriten), nicht die Sender aus den Einstellungen von sonos-radio.'],
   ],
   html: [['state', 'Datenpunkt mit HTML', 'state-r', 'z. B. eine Tabelle, die ein Skript erzeugt (javascript.0.…). Skripte im HTML werden nicht ausgeführt.']],
   heading: [],
