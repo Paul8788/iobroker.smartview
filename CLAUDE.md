@@ -832,6 +832,10 @@ switches/buttons on them.
   preset / list station of the room from `radioRemember()` (localStorage sv.radioLast, key = station data point), else
   playing=true (sonos-radio resume: last station or the first). `keepCover(root, olds, redraw)` keeps every shown cover
   <img> by class + src; a failing picture -> badCovers + redraw. Icons prev / next. Playwright (scratch demo2.js).
+- 0.85.1: owner saved a Spotify playlist as WiiM preset, the button never came: `metaOf()` cached common.states for good.
+  main `watchLists()` (in resubscribe) subscribes the objects of radio station + preset data points (`listIds`);
+  `onObjectChange` refreshes their meta (`metaFrom()`) and pushes stateInfo to the app. sonos-radio itself reads WiiM
+  presets only every 10 min (restart of its instance = at once). Adapter test (objectChange -> ws state with new states).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

@@ -552,7 +552,10 @@ Voreinstellung der WiiM-App bzw. den Sender aus der Liste (merkt sich jedes Ger�
 sonos-radio seinen zuletzt gespielten Sender (oder den ersten der Liste).
 
 **Favoriten & Playlists** (sonos-radio 0.5.0+): Das Fenster der Kachel zeigt zusätzlich die **„Meine Sonos“-Favoriten und
-Sonos-Playlists** (bei WiiM die **Voreinstellungen der WiiM-App**) als Knöpfe und **⏮ / Pause / ⏭**. Bei schon vorhandenen
+Sonos-Playlists** (bei WiiM die **Voreinstellungen der WiiM-App**) als Knöpfe und **⏮ / Pause / ⏭**. Eine neue
+Voreinstellung (z. B. eine Spotify-Playlist, in der WiiM-Home-App als Voreinstellung gespeichert) liest sonos-radio nur
+**alle 10 Minuten** neu ein – sofort geht es mit einem Neustart der sonos-radio-Instanz. SmartView zeigt die neue Liste dann
+ohne eigenen Neustart. Bei schon vorhandenen
 Radio-Kacheln einmal ✎ → Kachel öffnen → Speichern, damit SmartView die neuen Datenpunkte übernimmt.
 
 ### Fensterkontakt im Lageplan

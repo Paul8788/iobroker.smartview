@@ -60,6 +60,12 @@ function getBuffer(url) {
     });
 }
 
+/** what the app needs of a data point's object (type, unit, range, value texts) */
+function metaFrom(obj) {
+    const c = (obj && obj.common) || {};
+    return { type: c.type || '', role: c.role || '', unit: c.unit || '', min: c.min, max: c.max, states: c.states && typeof c.states === 'object' ? c.states : undefined };
+}
+
 function localAddresses() {
     const list = [];
     for (const ifs of Object.values(os.networkInterfaces())) {
@@ -472,7 +478,16 @@ class SmartView extends utils.Adapter {
         }
     }
 
-    async onObjectChange(id) {
+    async onObjectChange(id, obj) {
+        if (this.listIds && this.listIds.has(id) && this.subscribed.has(id)) {
+            // e.g. sonos-radio found a new preset: new value texts -> the app shows the new button
+            const before = JSON.stringify(this.meta.get(id));
+            this.meta.set(id, metaFrom(obj));
+            if (this.server && JSON.stringify(this.meta.get(id)) !== before) {
+                this.server.stateChanged(id, this.stateInfo(id));
+            }
+            return;
+        }
         if (id === 'system.certificates' && this.relayCollection && this.relayTls) {
             const t = await this.loadCollection(this.relayCollection);
             if (t && t.cert !== this.relayTls.cert) {
@@ -541,6 +556,7 @@ class SmartView extends utils.Adapter {
         this.colorLights().update(this.colorTiles());
         this.switchCtl().update(this.ctlTiles());
         await this.sceneStates().catch(err => this.log.warn(`Szenen-Datenpunkte: ${err.message}`));
+        await this.watchLists(layout);
         // WiiM covers: asking a WiiM without a name for its name may take a moment - not waited for
         this.coverStates().catch(err => this.log.warn(`Cover: ${err.message}`));
         this.checkDnd(); // the time window may have changed
@@ -928,13 +944,48 @@ class SmartView extends utils.Adapter {
     async metaOf(id) {
         if (!this.meta.has(id)) {
             const obj = await this.getForeignObjectAsync(id).catch(() => null);
-            const c = (obj && obj.common) || {};
             if (!obj) {
                 this.log.warn(`Data point ${id} does not exist`);
             }
-            this.meta.set(id, { type: c.type || '', role: c.role || '', unit: c.unit || '', min: c.min, max: c.max, states: c.states && typeof c.states === 'object' ? c.states : undefined });
+            this.meta.set(id, metaFrom(obj));
         }
         return this.meta.get(id);
+    }
+
+    /**
+     * Data points whose list of values changes while running (radio: the station list and the presets of sonos-radio -
+     * a new preset in the WiiM app): their objects are watched, a change goes to the app at once.
+     */
+    async watchLists(layout) {
+        const want = new Set();
+        for (const p of layout.pages) {
+            for (const t of p.tiles) {
+                if (t.type === 'radio') {
+                    for (const r of [t, ...(t.rooms || [])]) {
+                        for (const id of [r.station, r.preset]) {
+                            if (id) {
+                                want.add(id);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        this.listIds = this.listIds || new Set();
+        for (const id of this.listIds) {
+            if (!want.has(id)) {
+                this.listIds.delete(id);
+                if (this.unsubscribeForeignObjects) {
+                    this.unsubscribeForeignObjects(id);
+                }
+            }
+        }
+        for (const id of want) {
+            if (!this.listIds.has(id)) {
+                this.listIds.add(id);
+                this.subscribeForeignObjects(id);
+            }
+        }
     }
 
     stateInfo(id) {

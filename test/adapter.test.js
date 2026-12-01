@@ -2016,3 +2016,29 @@ test('adapter: radio tile saved before covers existed gets the cover data point 
     assert.ok(adapter.subs.has(C), 'cover data point subscribed');
     assert.ok(!wiim.asked.includes('getStatusEx'), 'name from the settings - the WiiM is not asked');
 });
+
+test('adapter: a new preset of sonos-radio (WiiM app) reaches the app without a restart', async t => {
+    const I = 'sonos-radio.0';
+    const P = `${I}.rooms.wiim_wohnzimmer.preset`;
+    const wiim = await fakeWiim('WiiM Wohnzimmer');
+    t.after(() => wiim.server.close());
+    const { adapter, api, port } = await startAdapter(t, {}, a => {
+        sonosRadioRooms(a, I, wiim.host);
+        a.add(P, { name: 'preset', type: 'number', write: true, states: { 0: '–', 1: 'Ö3' } }, 0);
+        a.add(`${I}.rooms.wiim_wohnzimmer.control`, { name: 'control', type: 'string', write: true }, '');
+    });
+    const layout = { pages: [{ id: 'a', name: 'A', tiles: [{ id: 'r', type: 'radio', label: 'Radio', station: `${I}.rooms.wiim_wohnzimmer.station` }] }] };
+    const tile = (await api('layout', { method: 'PUT', body: JSON.stringify(layout) })).body.pages[0].tiles[0];
+    assert.equal(tile.preset, P);
+    assert.ok(adapter.objSubs.has(P), 'preset object watched');
+    const c = wsClient(`ws://127.0.0.1:${port}/ws`);
+    await c.open;
+    await until(() => c.msgs.some(m => m.type === 'init'));
+    // sonos-radio writes the new preset list into the object
+    const obj = { type: 'state', common: { name: 'preset', type: 'number', write: true, states: { 0: '–', 1: 'Ö3', 2: 'Spotify Chill' } } };
+    adapter.objects[P] = obj;
+    adapter.emit('objectChange', P, { _id: P, ...obj });
+    await until(() => c.msgs.some(m => m.type === 'state' && m.id === P && m.state.states && m.state.states[2] === 'Spotify Chill'));
+    assert.equal(adapter.stateInfo(P).states[2], 'Spotify Chill');
+    c.ws.close();
+});
