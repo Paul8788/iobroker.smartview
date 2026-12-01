@@ -44,7 +44,7 @@ Per SSH auf den VPS, dann:
 
 ```
 sudo -i
-wget https://raw.githubusercontent.com/andreaslampl/ioBroker.smartview/main/tools/remote/vps-setup.sh
+wget https://raw.githubusercontent.com/Paul8788/iobroker.smartview/main/tools/remote/vps-setup.sh
 bash vps-setup.sh
 ```
 

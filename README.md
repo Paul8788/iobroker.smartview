@@ -5,10 +5,13 @@ einrichten, Live-Werte, Kameras aus dem livecam-Adapter, Klingel mit „Tür öf
 Push-Mitteilungen aufs iPhone (auch außerhalb des WLANs). Dieselbe Seite passt sich an: am Handy
 Reiter unten, am großen Bildschirm Seitenleiste.
 
+Weiterentwicklung von [SmartView von andreaslampl](https://github.com/andreaslampl/ioBroker.smartview) (MIT-Lizenz),
+ab Version 0.84.0 mit eigenen Erweiterungen (z. B. Albumcover für WiiM in der Webradio-Kachel).
+
 ## Installation
 
 ```
-iob url https://github.com/andreaslampl/ioBroker.smartview
+iob url https://github.com/Paul8788/iobroker.smartview
 ```
 
 Instanz anlegen, dann SmartView über den Link der Instanz (Weltkugel) öffnen:

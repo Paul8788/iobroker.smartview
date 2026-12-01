@@ -109,7 +109,7 @@ echo "Fertig auf dem VPS."
 echo
 echo "Jetzt am ioBroker (per SSH, als root: sudo -i) diese ZWEI Zeilen eingeben:"
 echo
-echo "  wget -O iobroker-setup.sh https://raw.githubusercontent.com/andreaslampl/ioBroker.smartview/main/tools/remote/iobroker-setup.sh"
+echo "  wget -O iobroker-setup.sh https://raw.githubusercontent.com/Paul8788/iobroker.smartview/main/tools/remote/iobroker-setup.sh"
 echo "  bash iobroker-setup.sh $CODE"
 echo
 echo "(Die lange Zeile enthält den Schlüssel des ioBroker – nirgends sonst hinkopieren.)"

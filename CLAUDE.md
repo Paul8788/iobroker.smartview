@@ -1,5 +1,8 @@
 # ioBroker.smartview
 
+Fork of andreaslampl/ioBroker.smartview (MIT), maintained by Paul8788 from 0.84.0 on. The original stays untouched; its
+repository is the git remote `upstream` (fetch only).
+
 ioBroker adapter "SmartView": visualization for the owner's iPhone and Windows touch PC (replacing
 the Gira HomeServer app over time). Same web app on HTTP (port 8098: touch PC, VIS-2 iframe) and
 HTTPS (8099, own CA: iPhone home screen app with Web Push). Owner asked for floor plans with
@@ -830,7 +833,7 @@ switches/buttons on them.
 
 - UI texts and README in German, code and comments in English.
 - Bump `version` in both `package.json` and `io-package.json` and add a `news` entry.
-- Install on the ioBroker host: `iobroker url https://github.com/andreaslampl/ioBroker.smartview`.
+- Install on the ioBroker host: `iobroker url https://github.com/Paul8788/iobroker.smartview`.
 - Run `npm test` before committing.
 - Don't put the owner's IP addresses in the repository (use x.x.x.x / 192.168.1.x examples).
 - Controlling stays limited to data points configured as control fields in the layout.

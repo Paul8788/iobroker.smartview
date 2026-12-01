@@ -661,6 +661,7 @@
       "de": "Visualisierung für Handy und Touch-Panel: Kacheln und Grundrisse im Browser einrichten, Live-Werte, Kameras aus livecam, Push-Mitteilungen an die iPhone-Home-Bildschirm-App"
     },
     "authors": [
+      "Paul8788",
       "andreaslampl"
     ],
     "license": "MIT",
@@ -668,8 +669,8 @@
     "mode": "daemon",
     "messagebox": true,
     "icon": "smartview.png",
-    "extIcon": "https://raw.githubusercontent.com/andreaslampl/ioBroker.smartview/main/admin/smartview.png",
-    "readme": "https://github.com/andreaslampl/ioBroker.smartview/blob/main/README.md",
+    "extIcon": "https://raw.githubusercontent.com/Paul8788/iobroker.smartview/main/admin/smartview.png",
+    "readme": "https://github.com/Paul8788/iobroker.smartview/blob/main/README.md",
     "enabled": true,
     "type": "visualization",
     "compact": true,

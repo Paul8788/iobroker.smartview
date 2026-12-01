@@ -51,7 +51,7 @@ Mit dem Benutzer anmelden (z. B. `admin` und das Passwort), dann:
 
 ```
 sudo -i
-wget https://raw.githubusercontent.com/andreaslampl/ioBroker.smartview/main/tools/linux-kiosk/kiosk-setup.sh
+wget https://raw.githubusercontent.com/Paul8788/iobroker.smartview/main/tools/linux-kiosk/kiosk-setup.sh
 bash kiosk-setup.sh
 ```
 
@@ -103,7 +103,7 @@ dafür erscheint eine **Bildschirmtastatur** (ab SmartView 0.67.2). Danach bleib
 Neue Version des Kiosk-Skripts übernehmen (die Antworten von vorher bleiben erhalten), als root:
 
 ```
-wget -O kiosk-setup.sh https://raw.githubusercontent.com/andreaslampl/ioBroker.smartview/main/tools/linux-kiosk/kiosk-setup.sh
+wget -O kiosk-setup.sh https://raw.githubusercontent.com/Paul8788/iobroker.smartview/main/tools/linux-kiosk/kiosk-setup.sh
 bash kiosk-setup.sh
 reboot
 ```

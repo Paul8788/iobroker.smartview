@@ -2,15 +2,18 @@
   "name": "iobroker.smartview",
   "version": "0.84.0",
   "description": "SmartView: touch and phone visualization for ioBroker (web app with push notifications)",
-  "author": "andreaslampl",
+  "author": "Paul8788",
+  "contributors": [
+    "andreaslampl (original SmartView, https://github.com/andreaslampl/ioBroker.smartview)"
+  ],
   "license": "MIT",
-  "homepage": "https://github.com/andreaslampl/ioBroker.smartview",
+  "homepage": "https://github.com/Paul8788/iobroker.smartview",
   "repository": {
     "type": "git",
-    "url": "https://github.com/andreaslampl/ioBroker.smartview.git"
+    "url": "https://github.com/Paul8788/iobroker.smartview.git"
   },
   "bugs": {
-    "url": "https://github.com/andreaslampl/ioBroker.smartview/issues"
+    "url": "https://github.com/Paul8788/iobroker.smartview/issues"
   },
   "keywords": [
     "ioBroker",
