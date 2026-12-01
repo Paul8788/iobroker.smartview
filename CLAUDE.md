@@ -850,6 +850,28 @@ switches/buttons on them.
   create and on upgrade via Upload.extendCommon; restore copies the folder back). Checked in js-controller 7.2.5 source, test
   in units.test.js; not yet confirmed with a real BackItUp run. Before that a one-off copy was made on the owner's host
   (javascript script `script.js.SmartView_Sicherung` -> /opt/iobroker/smartview-sicherung/<date>/).
+- 0.88.0: owner asked for a tile with an overview of various info (e.g. which windows are open) and the family calendar ->
+  tile `overview` (no own data points; ov* ticks undefined = shown, editor ticks them for new tiles): `ovDate`, `ovWindows`
+  (rows of windows + contact tiles, deduplicated by contact ids; default = windows tiles without own words + all contacts,
+  or `winTiles`), `ovLights` (SceneLogic.isLight / isOn - now exported - like leave, or `lightTiles`), `ovAlarm` (every
+  area), `ovApps` (run / done), `ovWaste` (today / tomorrow of all waste tiles), `rows` (values), `calSources` [{label, url,
+  color}] (max 10, webcal -> https; users.layoutFor blanks the urls for non-admins), `calDays` (1-31, default 7), `hide`.
+  `lib/calendar.js` = ical.js 2.2.1 (Mozilla, MPL-2.0, no deps; dependency since 0.88.0): RRULE/EXDATE/RDATE, RECURRENCE-ID
+  exceptions (relateException), CANCELLED left out, VTIMEZONEs of the file registered only while parsing (Outlook Windows
+  names), TZID without VTIMEZONE via Intl (`zonedMs`), floating = local. Output timed {t,l,u,s,e} / all-day {t,l,u,a,d,de
+  (inclusive)}. main `refreshCalendars()` every `calEvery` 15 min (fetchCalendar up to 20 MB), range yesterday .. +45 days,
+  same url once per run, one event in two calendars (same uid + start) = one entry with `c` [source indexes]; a failing
+  calendar keeps its old dates (all failing: everything stays); calendar.json in the data dir; `calendarInfo()` drops
+  ended ones. server init `calendar` + {type:'calendar'} per client filtered by `_calendarFor()` (overview tiles of the
+  user's resolved view, key = _ref for links), ws `calRefresh` (control). `www/callogic.js` (UMD: `days()` - ongoing events
+  under today, later days of multi-day ones not repeated, past ones of today only in the sheet; `timeParts()` time column +
+  note after the title; German long date with "Jänner"). app.js `overviewHtml()` (tile: max 12 events + "weitere";
+  sheet: window rows with "seit", 31 days, reload), `overviewIds()` in tileIds (redraw on the other tiles' states; not
+  for missingIds), `refreshOverview()` on calendar / apps / waste messages and every 30 s. CSS: `.calbox` is a size
+  container - below 470 px the day label stands above its events. Icon `calendar`. Unit tests (test/calendar.test.js,
+  three time zones) + adapter test + Playwright (scratchpad sv/ov-demo.js: desktop, phone, sheet, editor, live change).
+  Not yet with the owner's real calendars: the family uses Google Calendar and iCloud (guide also covers Outlook);
+  the owner's firewall must let the ioBroker host reach calendar.google.com and the pNN-caldav.icloud.com host of the link.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

@@ -21,6 +21,7 @@ const TYPE_LABELS = {
   windows: 'Fensterübersicht (offen / gekippt / zu)',
   appliances: 'Haushaltsgeräte (Waschmaschine, Trockner … – Aus / Läuft / Fertig)',
   waste: 'Müllabfuhr (Kalender aus der Müll App / iCal)',
+  overview: 'Übersicht / Familienkalender (offene Fenster, Licht, Termine …)',
   heading: 'Überschrift',
   energy: 'Energiefluss (PV, Netz, Batterie – Adapter energie)',
   gate: 'Tor / Garagentor',
@@ -225,6 +226,20 @@ const TYPE_FIELDS = {
     ['notify', 'Erinnerung am Vorabend (Push / Telegram / WhatsApp)', 'check', 'z. B. „Morgen: Restmüll, Bio“ – nur wenn am nächsten Tag etwas abgeholt wird.'],
     ['notifyTime', 'Uhrzeit der Erinnerung', 'text', 'Standard 19:00'],
     ['channels', 'Mitteilung senden an', 'channels'],
+  ],
+  overview: [
+    ['calSources', 'Familienkalender', 'calsrc'],
+    ['calDays', 'Tage auf der Kachel', 'number', 'Standard 7 (heute + 6 Tage). Antippen öffnet die nächsten 31 Tage.'],
+    ['hide', 'Termine ausblenden (optional)', 'text', 'Wörter, durch ; getrennt, z. B. „Schulfrei; Namenstag“ – Termine mit diesen Wörtern werden nicht gezeigt.'],
+    ['ovDate', 'Datum oben anzeigen', 'check'],
+    ['ovWindows', 'Offene und gekippte Fenster', 'check', 'Aus deinen Fensterübersichten und Fensterkontakten – nichts doppelt eintragen. Sind alle zu, steht „Alle Fenster geschlossen“ da.'],
+    ['winTiles', 'Nur diese Fenster-Kacheln (nichts angehakt = alle)', 'wintiles', 'Ohne Auswahl: alle Fensterkontakte und alle Fensterübersichten ohne eigene Wörter (eine Übersicht mit „an / aus“ zeigt ja Lichter).'],
+    ['ovLights', 'Eingeschaltete Lichter', 'check', 'Wie bei „Haus verlassen“: Schalter, Dimmer und Farblichter mit Licht-Symbol oder Ebene „Licht“ – oder nur die angehakten unten.'],
+    ['lightTiles', 'Nur diese Lichter (nichts angehakt = alle Lichter)', 'lighttiles'],
+    ['ovAlarm', 'Alarmanlage (scharf / unscharf)', 'check', 'Aus den Alarm-Kacheln, bei mehreren Bereichen jeder Bereich.'],
+    ['ovApps', 'Laufende und fertige Haushaltsgeräte', 'check', 'Aus den Haushaltsgeräte-Kacheln – Geräte, die aus sind, erscheinen nicht.'],
+    ['ovWaste', 'Müllabfuhr heute / morgen', 'check', 'Aus den Müllabfuhr-Kacheln – nur wenn heute oder morgen etwas abgeholt wird.'],
+    ['rows', 'Weitere Werte (optional)', 'rows', 'z. B. Außentemperatur, Warmwasser, Akku vom Auto – stehen als Zeile über dem Kalender.'],
   ],
   windows: [
     ['windows', 'Fenster', 'windows'],
@@ -1761,6 +1776,92 @@ const Editor = (() => {
     return { type: 'custom', get: () => read().filter(r => r.url) };
   }
 
+  /** Family calendars of an overview tile: name, iCal link, colour (Google / iCloud / Outlook guide). */
+  function calSourcesField(box, rows) {
+    const wrap = document.createElement('div');
+    wrap.className = 'rules';
+    const guide = document.createElement('details');
+    guide.className = 'guide';
+    guide.open = !rows.some(r => r.url);
+    guide.innerHTML = '<summary>So bekommst du den Kalender-Link</summary>' +
+      '<p>SmartView braucht für jeden Kalender eine <b>iCal-Adresse</b> (endet meist auf <code>.ics</code>). Termine werden nur angezeigt, nicht geändert.</p>' +
+      '<p><b>Google Kalender</b> (am PC im Browser, nicht in der Handy-App):</p><ol>' +
+      '<li><a href="https://calendar.google.com/calendar/r/settings" target="_blank" rel="noopener">calendar.google.com → ⚙ Einstellungen</a> öffnen.</li>' +
+      '<li>Links unter <b>„Einstellungen für meine Kalender“</b> den Familienkalender anklicken.</li>' +
+      '<li>Ganz nach unten zu <b>„Kalender integrieren“</b>: die <b>„Privatadresse im iCal-Format“</b> kopieren (Augen-Symbol / Kopieren). Die „Öffentliche Adresse“ geht nur bei öffentlichen Kalendern.</li></ol>' +
+      '<p><b>iCloud (Apple)</b>:</p><ol>' +
+      '<li>iPhone: App <b>Kalender</b> → unten <b>Kalender</b> → beim Kalender auf ⓘ tippen.</li>' +
+      '<li><b>„Öffentlicher Kalender“</b> einschalten → <b>„Link teilen …“</b> → kopieren. Der Link beginnt mit <code>webcal://</code> – einfach so einfügen.</li>' +
+      '<li>Achtung: Wer diesen Link kennt, kann den Kalender lesen. iCloud hat leider keinen privaten Link.</li></ol>' +
+      '<p><b>Outlook / Microsoft 365</b>:</p><ol>' +
+      '<li>Outlook im Browser öffnen (outlook.com bzw. Outlook im Web) → Kalender → ⚙ <b>Einstellungen</b> → <b>Kalender</b> → <b>Freigegebene Kalender</b>.</li>' +
+      '<li>Unter <b>„Kalender veröffentlichen“</b> den Kalender wählen und dass alle Details sichtbar sind → <b>Veröffentlichen</b>.</li>' +
+      '<li>Den <b>ICS-Link</b> kopieren.</li></ol>' +
+      '<p><b>Mehrere Kalender</b> (z. B. Papa, Mama, Kinder, Feiertage): mit „+ Kalender“ dazu – jeder bekommt seine Farbe. Ein Termin, der in zwei Kalendern steht, erscheint einmal mit beiden Farben.</p>' +
+      '<p>SmartView lädt die Kalender nach dem Speichern und dann alle 15 Minuten neu. Zeigt die Kachel ⚠, stimmt der Link nicht oder die Firewall lässt den ioBroker nicht zu Google / Apple / Microsoft.</p>';
+    box.appendChild(guide);
+    field(box, 'Kalender', wrap);
+    const list = rows.map(r => ({ ...r }));
+    const palette = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
+    let rowInputs = [];
+    const read = () => rowInputs.map(x => ({ label: x.label.value.trim(), url: x.url.value.trim(), color: x.own.checked ? x.color.value : '' }));
+    function draw() {
+      wrap.textContent = '';
+      rowInputs = [];
+      list.forEach((r, i) => {
+        const b = document.createElement('div');
+        b.className = 'rule';
+        const x = {};
+        x.label = field(b, 'Name', textInput(r.label));
+        x.label.placeholder = 'z. B. Familie, Paul, Schule';
+        x.url = field(b, 'Kalender-Adresse (iCal)', textInput(r.url));
+        x.url.placeholder = 'https://calendar.google.com/calendar/ical/…/basic.ics';
+        // colour: the chart colours in order, or an own one
+        const crow = document.createElement('div');
+        crow.className = 'chanrow';
+        const own = check('eigene Farbe', Boolean(r.color));
+        x.own = own.input;
+        x.color = document.createElement('input');
+        x.color.type = 'color';
+        x.color.value = r.color || palette[i % palette.length];
+        x.color.oninput = () => (x.own.checked = true);
+        crow.appendChild(own);
+        crow.appendChild(x.color);
+        field(b, 'Farbe', crow, r.color ? '' : 'Ohne Haken: automatisch (' + (i + 1) + '. Farbe).');
+        const tools = document.createElement('div');
+        tools.className = 'buttons';
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'danger';
+        del.textContent = 'Kalender entfernen';
+        del.onclick = () => {
+          const cur = read();
+          cur.splice(i, 1);
+          list.splice(0, list.length, ...cur);
+          draw();
+        };
+        tools.appendChild(del);
+        b.appendChild(tools);
+        rowInputs.push(x);
+        wrap.appendChild(b);
+      });
+      if (list.length < 10) {
+        const add = document.createElement('button');
+        add.type = 'button';
+        add.textContent = '+ Kalender';
+        add.onclick = () => {
+          const cur = read();
+          cur.push({ label: '', url: '' });
+          list.splice(0, list.length, ...cur);
+          draw();
+        };
+        wrap.appendChild(add);
+      }
+    }
+    draw();
+    return { type: 'custom', get: () => read().filter(r => r.url) };
+  }
+
   /** More rooms of a radio tile: name + station data point, switched with ‹ › on the tile. */
   function radioRoomsField(box, rows) {
     const wrap = document.createElement('div');
@@ -1924,12 +2025,12 @@ const Editor = (() => {
           const opts = [['', 'Fenster-Symbol (Standard)']].concat(Object.keys(ICON_LABELS).map(n => [n, ICON_LABELS[n]]));
           inputs[key] = field(body, label, select(opts, t[key] || ''), help);
         }
-        else if (kind === 'lighttiles' || kind === 'blindtiles') {
+        else if (kind === 'lighttiles' || kind === 'blindtiles' || kind === 'wintiles') {
           const box = document.createElement('div');
           box.className = 'checks';
           const chosen = new Set(t[key] || []);
           const boxes = [];
-          const want = kind === 'blindtiles' ? ['blind'] : ['switch', 'dimmer', 'color'];
+          const want = kind === 'blindtiles' ? ['blind'] : kind === 'wintiles' ? ['windows', 'contact'] : ['switch', 'dimmer', 'color'];
           for (const p of SV.draft.pages) {
             for (const x of p.tiles.filter(y => want.includes(y.type))) {
               const c = check((x.label || x.state || x.id) + ' (' + p.name + ')', chosen.has(x.id));
@@ -1938,8 +2039,8 @@ const Editor = (() => {
               box.appendChild(c);
             }
           }
-          if (!boxes.length) box.textContent = kind === 'blindtiles' ? 'Noch keine Rollladen-Kacheln.' : 'Noch keine Schalter- oder Dimmer-Kacheln.';
-          field(body, label, box);
+          if (!boxes.length) box.textContent = kind === 'blindtiles' ? 'Noch keine Rollladen-Kacheln.' : kind === 'wintiles' ? 'Noch keine Fensterübersicht und kein Fensterkontakt.' : 'Noch keine Schalter- oder Dimmer-Kacheln.';
+          field(body, label, box, kind === 'wintiles' ? help : undefined);
           inputs[key] = { type: 'custom', get: () => boxes.filter(i => i.checked).map(i => i.value) };
         } else if (kind === 'alarmtile') {
           const alarms = SV.draft.pages.flatMap(p => p.tiles.filter(x => x.type === 'alarm').map(x => [x.id, (x.label || 'Alarmanlage') + ' (' + p.name + ')' + (x.control ? '' : ' – Schalten nicht erlaubt')]));
@@ -1987,7 +2088,7 @@ const Editor = (() => {
           inputs[key] = { type: 'custom', get: () => [...picked].sort((x, y) => x - y) };
         } else if (kind === 'check') {
           // a new "Haus verlassen" tile starts with the lights ticked, a new chart with the recording
-          const c = check(label, t[key] === undefined && ((t.type === 'leave' && key === 'lightsOff') || (t.type === 'chart' && key === 'record')) ? true : t[key]);
+          const c = check(label, t[key] === undefined && ((t.type === 'leave' && key === 'lightsOff') || (t.type === 'chart' && key === 'record') || (t.type === 'overview' && /^ov[A-Z]/.test(key))) ? true : t[key]);
           body.appendChild(c);
           inputs[key] = c.input;
           if (help) {
@@ -2019,6 +2120,7 @@ const Editor = (() => {
         else if (kind === 'rooms') inputs[key] = radioRoomsField(body, t[key] || []);
         else if (kind === 'sensors') inputs[key] = sensorsField(body, t[key] || []);
         else if (kind === 'wastesrc') inputs[key] = wasteSourcesField(body, t[key] && t[key].length ? t[key] : [{ label: '', url: '' }]);
+        else if (kind === 'calsrc') inputs[key] = calSourcesField(body, t[key] && t[key].length ? t[key] : [{ label: '', url: '' }]);
         else if (kind === 'statelist') inputs[key] = stateListField(body, label, help, t[key] || []);
         else if (kind === 'robotmap') {
           const r = robotMapField(body, t);

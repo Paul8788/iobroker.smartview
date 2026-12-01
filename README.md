@@ -77,6 +77,7 @@ ausschalten.
 | Fensterkontakt | Kontakt (true = offen), optional zweiter / Kipp-Kontakt | rot = offen, orange = gekippt; im Lageplan optional nur sichtbar, wenn nicht zu |
 | Luftentfeuchter / Klimagerät | Ein/Aus, optional Sollwert, Ist-Feuchte / -Temperatur, Betriebsart, Lüfter, Störung / Tank voll | antippen = Ein/Aus, Soll − / +, Betriebsart, Lüfter, Zeitschaltuhr |
 | Haus verlassen | – (nutzt die anderen Kacheln) | antippen = Übersicht + offene Fenster, „Haus verlassen“ schaltet (siehe unten) |
+| Übersicht / Familienkalender | Kalender-Links (iCal), optional eigene Werte; alles andere aus den anderen Kacheln | Datum, offene Fenster, Lichter, Alarm, Geräte, Müll, Termine; antippen = 31 Tage (siehe unten) |
 | Wallbox | Wallbox-Instanz (versicharge) und Energie-Instanz, oder Datenpunkte selbst | antippen = Lademodus, Details (siehe unten) |
 | Überschrift | – | – |
 
@@ -884,6 +885,34 @@ Die Termine kommen aus einem **Kalender-Link (iCal)** – bei der **Müll App** 
 Gemeinden): am PC <https://app.muellapp.com/web-reminder?channel=calendar> öffnen, Gemeinde, Adresse und Müllarten wählen,
 im Reiter „Kalender Abo/Download“ die „Adresse zum Abonnieren“ kopieren und in der Kachel einfügen. Mehrere Kalender
 (z. B. zwei Häuser) gehen in einer Kachel. Der Adapter lädt die Kalender alle 6 Stunden neu.
+
+### Übersicht / Familienkalender
+
+Kachel „Übersicht / Familienkalender“ zeigt auf einen Blick: das **Datum**, **offene und gekippte Fenster** (mit Namen),
+**eingeschaltete Lichter**, die **Alarmanlage**, **laufende / fertige Haushaltsgeräte**, die **Müllabfuhr heute / morgen**,
+eigene **Werte** (z. B. Außentemperatur, Warmwasser) und darunter die **Termine der Familienkalender** der nächsten Tage.
+Fenster, Lichter, Alarm, Geräte und Müll kommen aus den Kacheln, die es schon gibt – nichts muss doppelt eingetragen
+werden. Jeder Teil lässt sich im Kachel-Dialog abwählen; bei Fenstern und Lichtern kann man auch nur bestimmte Kacheln
+anhaken. Antippen öffnet die nächsten 31 Tage, die offenen Fenster mit „seit …“ und die Taste „Kalender jetzt neu laden“.
+
+Die Termine kommen aus **Kalender-Links (iCal)** – SmartView zeigt sie nur an, ändert nichts:
+
+- **Google Kalender** (am PC im Browser): ⚙ Einstellungen → links unter „Einstellungen für meine Kalender“ den Kalender
+  anklicken → „Kalender integrieren“ → **„Privatadresse im iCal-Format“** kopieren.
+- **iCloud**: iPhone → App Kalender → unten „Kalender“ → ⓘ beim Kalender → **„Öffentlicher Kalender“** einschalten →
+  „Link teilen …“ → kopieren (`webcal://…` geht so). Achtung: Wer den Link kennt, kann den Kalender lesen.
+- **Outlook / Microsoft 365** (im Browser): ⚙ Einstellungen → Kalender → Freigegebene Kalender → **„Kalender
+  veröffentlichen“** → Kalender und „alle Details“ wählen → Veröffentlichen → **ICS-Link** kopieren.
+
+Mehrere Kalender (z. B. Familie, Papa, Kinder, Feiertage) gehen in einer Kachel, jeder mit eigener Farbe. Ein Termin,
+der in zwei Kalendern steht (beide eingeladen), erscheint einmal mit beiden Farben. Serientermine mit Ausnahmen,
+verschobene Einzeltermine, ganztägige und mehrtägige Termine und Zeitzonen (auch Outlook) werden richtig angezeigt,
+abgesagte Termine nicht. Der Adapter lädt die Kalender alle 15 Minuten neu und merkt sich die Termine (`calendar.json`
+im Datenordner) – fällt ein Kalender aus, bleiben seine letzten Termine stehen und die Kachel zeigt ⚠ mit dem Grund.
+Benutzer ohne Admin-Recht bekommen die geheimen Kalender-Links nicht zu sehen, nur die Termine der Kacheln ihrer Seiten.
+
+Die **Firewall** muss den ioBroker zu `calendar.google.com`, `*.icloud.com` bzw. `outlook.live.com` /
+`outlook.office365.com` lassen (wie bei der Müll App).
 
 ### Von unterwegs ohne VPN (eigener VPS-Server, optional)
 

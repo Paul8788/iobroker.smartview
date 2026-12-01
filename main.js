@@ -24,6 +24,7 @@ const SceneLogic = require('./www/scenelogic');
 const RefLogic = require('./www/reflogic');
 const AppLogic = require('./www/applogic');
 const WasteLogic = require('./www/wastelogic');
+const Calendar = require('./lib/calendar');
 const { ColorLights } = require('./lib/colorlight');
 const { SwitchCtl } = require('./lib/switchctl');
 const RobotLogic = require('./www/robotlogic');
@@ -116,6 +117,15 @@ class SmartView extends utils.Adapter {
         this.wasteEvery = 6 * 3600000; // fetch again after 6 h
         try {
             this.wasteMem = JSON.parse(fs.readFileSync(this.wasteFile, 'utf8')) || {};
+        } catch {
+            // first start
+        }
+        // family calendars of the overview tiles (iCal): occurrences of the next weeks per tile
+        this.calFile = path.join(dir, 'calendar.json');
+        this.calMem = {};
+        this.calEvery = 15 * 60000; // fetch again after 15 min
+        try {
+            this.calMem = JSON.parse(fs.readFileSync(this.calFile, 'utf8')) || {};
         } catch {
             // first start
         }
@@ -230,6 +240,8 @@ class SmartView extends utils.Adapter {
                 appliances: () => this.appStatus(),
                 waste: () => this.wasteInfo(),
                 wasteRefresh: () => this.refreshWaste(true),
+                calendar: () => this.calendarInfo(),
+                calendarRefresh: () => this.refreshCalendars(true),
                 appAck: key => this.appAck(key),
                 colors: () => this.colorLights().status(),
                 pending: () => this.switchCtl().status(),
@@ -297,6 +309,8 @@ class SmartView extends utils.Adapter {
             // waste calendars: fetch again every few hours, reminder the evening before
             this.refreshWaste().catch(err => this.log.warn(`Müllkalender: ${err.message}`));
             this.checkWaste();
+            // family calendars: every 15 min (and the past days drop out after midnight)
+            this.refreshCalendars().catch(err => this.log.warn(`Kalender: ${err.message}`));
         }, 30000);
         // radio tiles: cover data points for WiiM rooms (also for tiles saved before this version)
         this.addCovers().catch(err => this.log.warn(`Cover: ${err.message}`));
@@ -552,6 +566,7 @@ class SmartView extends utils.Adapter {
         this.checkGates();
         this.checkAppliances(true);
         this.refreshWaste().catch(err => this.log.warn(`Müllkalender: ${err.message}`));
+        this.refreshCalendars().catch(err => this.log.warn(`Kalender: ${err.message}`));
         this.checkAlarmPush(true);
         this.colorLights().update(this.colorTiles());
         this.switchCtl().update(this.ctlTiles());
@@ -2408,7 +2423,7 @@ class SmartView extends utils.Adapter {
         return `${(err && err.message) || 'Fehler'}${detail ? ` (${detail})` : ''}${host ? ` - ${host}` : ''}`;
     }
 
-    async fetchCalendar(url) {
+    async fetchCalendar(url, maxChars = 5e6) {
         let res;
         try {
             res = await fetch(url, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'ioBroker.smartview', Accept: 'text/calendar, */*' } });
@@ -2422,7 +2437,7 @@ class SmartView extends utils.Adapter {
         if (!/BEGIN:VCALENDAR/i.test(text)) {
             throw new Error('Die Adresse liefert keinen Kalender (iCal)');
         }
-        return text.slice(0, 5e6);
+        return text.slice(0, maxChars);
     }
 
     /** fetch the calendars of the waste tiles: new / changed links at once, the others every `wasteEvery` */
@@ -2543,6 +2558,144 @@ class SmartView extends utils.Adapter {
         }
         if (this.server && this.server.wasteChanged) {
             this.server.wasteChanged(this.wasteInfo());
+        }
+    }
+
+    // ---------------- family calendars of the overview tiles (iCal) ----------------
+
+    calendarTiles() {
+        const out = [];
+        for (const page of this.store.layout.pages) {
+            for (const tile of page.tiles) {
+                if (tile.type === 'overview' && Array.isArray(tile.calSources) && tile.calSources.length) {
+                    out.push({ key: `${page.id}/${tile.id}`, page: page.id, tile });
+                }
+            }
+        }
+        return out;
+    }
+
+    /** range of the stored occurrences: yesterday (events running into today) to 6 weeks ahead (31 days in the sheet) */
+    calRange(now = new Date()) {
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        return { from: today.getTime() - 86400000, to: new Date(today.getFullYear(), today.getMonth(), today.getDate() + 45).getTime() };
+    }
+
+    /**
+     * fetch the calendars of the overview tiles: new / changed links at once, the others every `calEvery`; the same link
+     * in two tiles is fetched once. One event in two calendars (invited both) is listed once with both colours.
+     */
+    async refreshCalendars(force = false) {
+        if (this.calBusy) {
+            return;
+        }
+        this.calBusy = true;
+        try {
+            const now = Date.now();
+            const { from, to } = this.calRange(new Date(now));
+            const keys = new Set();
+            const cache = new Map();
+            let changed = false;
+            for (const { key, tile } of this.calendarTiles()) {
+                keys.add(key);
+                const sig = JSON.stringify(tile.calSources.map(x => x.url));
+                const m = this.calMem[key] || (this.calMem[key] = { events: [], updated: 0 });
+                if (!force && m.sig === sig && now - (m.tried || 0) < this.calEvery) {
+                    continue;
+                }
+                const fresh = m.sig !== sig;
+                Object.assign(m, { sig, tried: now });
+                changed = true;
+                const byId = new Map();
+                const errors = [];
+                for (const [i, src] of tile.calSources.entries()) {
+                    try {
+                        if (!cache.has(src.url)) {
+                            cache.set(src.url, Calendar.parse(await this.fetchCalendar(src.url, 20e6), from, to));
+                        }
+                        for (const ev of cache.get(src.url)) {
+                            const id = `${ev.u}|${ev.a ? ev.d : ev.s}|${ev.u ? '' : ev.t}`;
+                            const have = byId.get(id);
+                            if (have) {
+                                if (!have.c.includes(i)) {
+                                    have.c.push(i);
+                                }
+                                continue;
+                            }
+                            const { u, ...rest } = ev;
+                            byId.set(id, { ...rest, c: [i] });
+                        }
+                    } catch (err) {
+                        errors.push({ i, text: `${src.label || `Kalender ${i + 1}`}: ${err.name === 'TimeoutError' ? 'keine Antwort' : err.message}` });
+                    }
+                }
+                m.error = errors.map(x => x.text).join('; ');
+                if (errors.length && !fresh && m.events.length && errors.length === tile.calSources.length) {
+                    // keep the dates we have (network gone for a while)
+                    this.log.warn(`Kalender ${tile.label || key}: ${m.error} - alte Termine bleiben`);
+                    continue;
+                }
+                // one calendar failed: its dates from the last time stay, the others are new
+                if (!fresh) {
+                    const have = new Set([...byId.values()].map(e => `${e.a ? e.d : e.s}|${e.t}`));
+                    for (const { i } of errors) {
+                        for (const e of m.events || []) {
+                            if (e.c.includes(i) && !have.has(`${e.a ? e.d : e.s}|${e.t}`)) {
+                                byId.set(`old|${i}|${e.a ? e.d : e.s}|${e.t}`, { ...e, c: [i] });
+                            }
+                        }
+                    }
+                }
+                m.events = [...byId.values()]
+                    .sort((a, b) => (a.a ? new Date(`${a.d}T00:00`).getTime() : a.s) - (b.a ? new Date(`${b.d}T00:00`).getTime() : b.s))
+                    .slice(0, 3000);
+                m.updated = now;
+                if (errors.length) {
+                    this.log.warn(`Kalender ${tile.label || key}: ${m.error}`);
+                } else {
+                    this.log.info(`Kalender ${tile.label || key}: ${m.events.length} Termine geladen`);
+                }
+            }
+            for (const k of Object.keys(this.calMem)) {
+                if (!keys.has(k)) {
+                    delete this.calMem[k];
+                    changed = true;
+                }
+            }
+            if (changed) {
+                this.saveCalendars();
+            }
+        } finally {
+            this.calBusy = false;
+        }
+    }
+
+    /** for the page: {'page/tile': {events (not ended before today), updated, error}} */
+    calendarInfo() {
+        const today = Calendar.localKey(new Date());
+        const midnight = new Date();
+        midnight.setHours(0, 0, 0, 0);
+        const out = {};
+        for (const [k, m] of Object.entries(this.calMem)) {
+            out[k] = {
+                events: (m.events || []).filter(e => (e.a ? e.de >= today : Math.max(e.s, e.e || e.s) >= midnight.getTime())),
+                updated: m.updated || 0,
+                error: m.error || '',
+            };
+        }
+        return out;
+    }
+
+    saveCalendars() {
+        try {
+            const tmp = `${this.calFile}.tmp`;
+            fs.writeFileSync(tmp, JSON.stringify(this.calMem));
+            fs.renameSync(tmp, this.calFile);
+        } catch (err) {
+            this.log.warn(`calendar.json: ${err.message}`);
+        }
+        if (this.server && this.server.calendarChanged) {
+            this.server.calendarChanged(this.calendarInfo());
         }
     }
 

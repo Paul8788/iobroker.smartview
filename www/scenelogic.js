@@ -225,7 +225,7 @@
     });
   }
 
-  const api = { plan, ids, isLight, typed, truthy, alarmArmed };
+  const api = { plan, ids, isLight, isOn, typed, truthy, alarmArmed };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SceneLogic = api;
 })(this);

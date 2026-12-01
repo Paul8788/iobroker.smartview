@@ -491,6 +491,53 @@ pre.reccodes { user-select: all; background: var(--card, rgba(127,127,127,.12));
 .wbin i { width: 12px; height: 12px; border-radius: 50%; flex: none; border: 1px solid rgba(255, 255, 255, .35); }
 .wbin small { color: var(--muted); }
 .wasteerr { margin-top: 6px; font-size: 13px; color: var(--warn); }
+/* overview ("Übersicht"): status lines from other tiles, own values, family calendar */
+.tile.overview { grid-column: span 2; height: auto; overflow: visible; }
+.tile.overview.size-l { grid-column: 1 / -1; }
+.lrow.overview.htmlrow { display: block; }
+.ovdate { font-size: 14px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.ovlines { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.ovl { display: flex; align-items: flex-start; gap: 10px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, .04); border: 1px solid transparent; }
+.ovl .ovic { display: flex; flex: none; color: var(--muted); }
+.ovl .ovic .ic { width: 20px; height: 20px; }
+.ovl .ovt { min-width: 0; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ovl .ovt small { color: var(--muted); }
+.ovl.ok .ovic { color: var(--ok); }
+.ovl.on { background: rgba(245, 184, 61, .12); border-color: rgba(245, 184, 61, .45); }
+.ovl.on .ovic { color: var(--on); }
+.ovl.warn { background: rgba(240, 136, 62, .16); border-color: var(--warn); }
+.ovl.warn .ovic { color: var(--warn); }
+.ovl.bad { background: rgba(248, 81, 73, .16); border-color: var(--bad); }
+.ovl.bad .ovic, .ovl.bad b { color: var(--bad); }
+.ovl.muted { color: var(--muted); }
+.sheet .ovl .ovt { -webkit-line-clamp: unset; display: block; }
+.ovwins { margin-bottom: 8px; }
+.ovvals { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 2px 8px; font-weight: 600; }
+.ovvals small { font-weight: 400; color: var(--muted); }
+.clegend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); margin: 0 2px 6px; }
+.clegend span { display: inline-flex; align-items: center; gap: 6px; }
+.clegend i, .cdots i { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
+.calist { display: flex; flex-direction: column; gap: 4px; }
+.cday { display: flex; gap: 10px; align-items: baseline; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
+.cday.today { background: rgba(47, 129, 247, .12); border: 1px solid rgba(47, 129, 247, .45); }
+.cday .cdate { min-width: 5.6em; font-weight: 600; white-space: nowrap; }
+.cday.today .cdate { color: var(--accent); }
+.cevs { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.cev { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.cev .cdots { display: inline-flex; gap: 2px; flex: none; min-width: 22px; transform: translateY(-1px); }
+.cev .ctime { flex: none; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; min-width: 7em; }
+.cev .ctitle { min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.cev .ctitle small { color: var(--muted); }
+.cev.past { opacity: .45; }
+.sheet .cev .ctitle { display: block; }
+.ovsheethead { margin-bottom: 6px; }
+/* narrow tile / phone: the day above its events, so the titles keep the width */
+.calbox { container-type: inline-size; }
+@container (max-width: 470px) {
+  .cday { flex-direction: column; gap: 3px; }
+  .cday .cdate { min-width: 0; font-size: 14px; }
+}
+.calempty, .calmore { color: var(--muted); font-size: 14px; padding: 4px 2px; }
 .win.open.calm { background: var(--tileOn); border-color: var(--on); }
 .win.open.calm .wic { color: var(--on); }
 .win .wname { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -2042,3 +2042,114 @@ test('adapter: a new preset of sonos-radio (WiiM app) reaches the app without a 
     assert.equal(adapter.stateInfo(P).states[2], 'Spotify Chill');
     c.ws.close();
 });
+
+test('adapter: overview tile with family calendars (fetch, both colours, per-user view, secret links, one calendar down)', async t => {
+    const day = n => {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() + n);
+        return d;
+    };
+    const stamp = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+    const ymd = d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    const at = (n, h) => new Date(day(n).getTime() + h * 3600000);
+    const vevent = (uid, start, end, title, extra = []) => ['BEGIN:VEVENT', `UID:${uid}`, start, end, `SUMMARY:${title}`, ...extra, 'END:VEVENT'];
+    const ics = (...evs) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...evs.flat(), 'END:VCALENDAR'].join('\r\n');
+    let papaDown = false;
+    const server = http.createServer((req, res) => {
+        if (req.url === '/familie.ics') {
+            res.end(ics(
+                vevent('fb', `DTSTART:${stamp(at(1, 16))}`, `DTEND:${stamp(at(1, 17.5))}`, 'Fußball', ['RRULE:FREQ=WEEKLY;COUNT=3']),
+                vevent('eltern', `DTSTART:${stamp(at(2, 19))}`, `DTEND:${stamp(at(2, 20))}`, 'Elternabend'),
+                vevent('alt', `DTSTART:${stamp(at(-3, 9))}`, `DTEND:${stamp(at(-3, 10))}`, 'Vorbei'),
+            ));
+        } else if (req.url === '/papa.ics' && !papaDown) {
+            // the parents' evening is in Papa's calendar too (invited both) -> one entry, two colours
+            res.end(ics(
+                vevent('eltern', `DTSTART:${stamp(at(2, 19))}`, `DTEND:${stamp(at(2, 20))}`, 'Elternabend'),
+                vevent('urlaub', `DTSTART;VALUE=DATE:${ymd(day(3))}`, `DTEND;VALUE=DATE:${ymd(day(6))}`, 'Urlaub'),
+            ));
+        } else if (req.url === '/html') {
+            res.setHeader('Content-Type', 'text/html');
+            res.end('<html>Anmelden</html>');
+        } else {
+            res.writeHead(404);
+            res.end();
+        }
+    });
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    t.after(() => server.close());
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const { adapter, api, port } = await startAdapter(t);
+    const layout = {
+        pages: [
+            { id: 'start', name: 'Start', tiles: [{ id: 'l1', type: 'switch', label: 'Licht', state: 'knx.0.EG.Licht.Wohnzimmer' }] },
+            { id: 'fam', name: 'Familie', tiles: [{ id: 'ov', type: 'overview', label: 'Familie', calSources: [
+                { label: 'Familie', url: `${base}/familie.ics` },
+                { label: 'Papa', url: `${base}/papa.ics`, color: '#e76624' },
+            ] }] },
+        ],
+    };
+    assert.equal((await api('layout', { method: 'PUT', body: JSON.stringify(layout) })).status, 200);
+    await until(() => adapter.calendarInfo()['fam/ov'] && adapter.calendarInfo()['fam/ov'].updated);
+    let info = adapter.calendarInfo()['fam/ov'];
+    assert.equal(info.error, '');
+    assert.deepEqual(info.events.map(e => [e.t, e.c]), [['Fußball', [0]], ['Elternabend', [0, 1]], ['Urlaub', [1]], ['Fußball', [0]], ['Fußball', [0]]]);
+    const urlaub = info.events.find(e => e.t === 'Urlaub');
+    assert.equal(urlaub.a, true);
+    assert.equal(urlaub.de.replace(/-/g, ''), ymd(day(5)));
+    assert.ok(!info.events.some(e => e.u), 'uids stay in the adapter');
+    assert.ok(fs.existsSync(path.join(adapter.dataDir, 'calendar.json')));
+
+    // the page gets them with the init (admin: no users yet = everything)
+    const c = wsClient(`ws://127.0.0.1:${port}/ws`);
+    await c.open;
+    await until(() => c.msgs.some(m => m.type === 'init'));
+    assert.equal(c.msgs.find(m => m.type === 'init').calendar['fam/ov'].events.length, 5);
+
+    // Papa's calendar is down: its dates from before stay, the error is shown; a new fetch is pushed to the page
+    papaDown = true;
+    await adapter.refreshCalendars(true);
+    info = adapter.calendarInfo()['fam/ov'];
+    assert.match(info.error, /^Papa: HTTP 404/);
+    assert.ok(info.events.some(e => e.t === 'Urlaub'), 'old dates of the failing calendar are kept');
+    await until(() => c.msgs.some(m => m.type === 'calendar' && /Papa/.test(m.calendar['fam/ov'].error)));
+    c.ws.close();
+
+    // a login page instead of a calendar
+    await assert.rejects(adapter.fetchCalendar(`${base}/html`), /liefert keinen Kalender/);
+
+    // users: a guest of the start page sees neither the calendar nor its links; admins see the links
+    const first = await fetch(`http://127.0.0.1:${port}/api/users`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify([{ name: 'Andi', password: 'geheim1', admin: true }]) });
+    const adminCookie = first.headers.get('set-cookie').split(';')[0];
+    const admin = (p, opts = {}) => api(p, { ...opts, headers: { 'Content-Type': 'application/json', Cookie: adminCookie } });
+    const list = (await admin('users')).body.users;
+    await admin('users', { method: 'PUT', body: JSON.stringify([...list, { name: 'Gast', password: '4711', pages: ['start'] }, { name: 'Oma', password: '4711', pages: ['fam'] }]) });
+    const login = async name => (await fetch(`http://127.0.0.1:${port}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, password: '4711' }) })).headers.get('set-cookie').split(';')[0];
+    const guest = wsClient(`ws://127.0.0.1:${port}/ws`, { Cookie: await login('Gast') });
+    await guest.open;
+    await until(() => guest.msgs.some(m => m.type === 'init'));
+    assert.deepEqual(guest.msgs.find(m => m.type === 'init').calendar, {});
+    const omaCookie = await login('Oma');
+    const oma = wsClient(`ws://127.0.0.1:${port}/ws`, { Cookie: omaCookie });
+    await oma.open;
+    await until(() => oma.msgs.some(m => m.type === 'init'));
+    assert.ok(oma.msgs.find(m => m.type === 'init').calendar['fam/ov']);
+    const omaLayout = (await api('layout', { headers: { Cookie: omaCookie } })).body.layout;
+    assert.deepEqual(omaLayout.pages[0].tiles[0].calSources.map(s => [s.label, s.url, s.color]), [['Familie', '', undefined], ['Papa', '', '#e76624']]);
+    assert.equal((await admin('layout')).body.layout.pages[1].tiles[0].calSources[0].url, `${base}/familie.ics`);
+    // reload button: only who may switch (Oma may not)
+    papaDown = false;
+    oma.ws.send(JSON.stringify({ type: 'calRefresh' }));
+    await until(() => oma.msgs.some(m => m.type === 'error'));
+    // broadcast after a fetch: the guest still gets nothing of it
+    await adapter.refreshCalendars(true);
+    await until(() => oma.msgs.some(m => m.type === 'calendar' && m.calendar['fam/ov'].error === ''));
+    assert.ok(guest.msgs.filter(m => m.type === 'calendar').every(m => Object.keys(m.calendar).length === 0));
+    guest.ws.close();
+    oma.ws.close();
+
+    // tile removed -> its calendar is forgotten
+    await admin('layout', { method: 'PUT', body: JSON.stringify({ pages: [layout.pages[0]] }) });
+    await until(() => !adapter.calendarInfo()['fam/ov']);
+});

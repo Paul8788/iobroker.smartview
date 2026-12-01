@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.87.1",
+    "version": "0.88.0",
     "news": {
+      "0.88.0": {
+          "en": "New tile Overview / family calendar: date, open windows, lights on, alarm, appliances, waste, own values and the events of Google / iCloud / Outlook calendars (iCal links)",
+          "de": "Neue Kachel Übersicht / Familienkalender: Datum, offene Fenster, eingeschaltete Lichter, Alarm, Geräte, Müll, eigene Werte und die Termine aus Google-, iCloud- und Outlook-Kalendern (iCal-Links)"
+      },
       "0.87.1": {
         "en": "Data folder (tiles, users, push, certificates …) is now included in ioBroker backups (BackItUp, iob backup) and restored with them",
         "de": "Datenordner (Kacheln, Benutzer, Push, Zertifikate …) wird jetzt bei ioBroker-Backups (BackItUp, iob backup) mitgesichert und mit ihnen wiederhergestellt"

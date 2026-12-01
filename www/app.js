@@ -121,7 +121,7 @@ function boolTexts(role) {
   return null;
 }
 
-const DEFAULT_ICON = { chart: 'chart', waste: 'trash', firedet: 'smokedet', car: 'car', robot: 'vacuum', color: 'bulb', appliances: 'washer', fire: 'fire', arrive: 'arrive', leave: 'leave', contact: 'contact', climate: 'dehum', radio: 'music', alarm: 'shield', wallbox: 'charger', planview: 'map', gate: 'gate', energy: 'energy', windows: 'window', html: 'grid', page: 'home', multi: 'gauge', switch: 'bulb', dimmer: 'bulb', blind: 'blind', value: 'gauge', button: 'scene', thermostat: 'thermometer', camera: 'cctv', link: 'link', heading: 'info' };
+const DEFAULT_ICON = { overview: 'calendar', chart: 'chart', waste: 'trash', firedet: 'smokedet', car: 'car', robot: 'vacuum', color: 'bulb', appliances: 'washer', fire: 'fire', arrive: 'arrive', leave: 'leave', contact: 'contact', climate: 'dehum', radio: 'music', alarm: 'shield', wallbox: 'charger', planview: 'map', gate: 'gate', energy: 'energy', windows: 'window', html: 'grid', page: 'home', multi: 'gauge', switch: 'bulb', dimmer: 'bulb', blind: 'blind', value: 'gauge', button: 'scene', thermostat: 'thermometer', camera: 'cctv', link: 'link', heading: 'info' };
 
 function tileIcon(t) {
   // a link in edit mode (raw layout) shows the symbol of its original
@@ -158,6 +158,7 @@ function tileIds(t) {
     .concat((t.sensors || []).flatMap(r => [r.humidity, r.temp]))
     .concat((t.windows || []).flatMap(w => [w.state, w.tilt]))
     .concat((t.devices || []).flatMap(d => [d.state, d.remain]))
+    .concat(t.type === 'overview' ? overviewIds(t) : [])
     .filter(Boolean);
 }
 
@@ -1089,6 +1090,273 @@ function refreshWaste() {
   }
 }
 
+// ---------------- overview ("Übersicht"): what the other tiles know + family calendars ----------------
+
+/** a part of the overview is shown unless it was switched off in the tile dialog */
+function ovOn(t, key) {
+  return t[key] !== false;
+}
+
+/** tiles of these types, each once (a link shows its original, which may be on the layout too) */
+function ovTiles(types) {
+  const seen = new Set();
+  const out = [];
+  for (const p of layout() ? layout().pages : []) {
+    for (const x of p.tiles) {
+      if (!types.includes(x.type)) continue;
+      const key = x._ref || p.id + '/' + x.id;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(x);
+    }
+  }
+  return out;
+}
+
+/** chosen in the dialog: tile ids (of the original for links); null = no choice */
+function ovPick(list) {
+  return Array.isArray(list) && list.length ? new Set(list) : null;
+}
+
+function ovPicked(pick, x) {
+  return pick.has(x.id) || Boolean(x._ref && pick.has(x._ref.split('/')[1]));
+}
+
+/** window rows of the windows / contact tiles; without a choice every windows tile with window words + every contact */
+function ovWindowRows(t) {
+  const pick = ovPick(t.winTiles);
+  const rows = [];
+  const seen = new Set();
+  const add = (w, label) => {
+    if (!w.state && !w.tilt) return;
+    const k = [w.state, w.tilt, w.logic || 'tilt', w.map || '', w.invert ? 1 : 0, w.invert2 ? 1 : 0].join('|');
+    if (seen.has(k)) return; // the same contact in a window overview and as a symbol on the plan
+    seen.add(k);
+    rows.push({ ...w, label: label || w.label });
+  };
+  for (const x of ovTiles(['windows', 'contact'])) {
+    // a window overview with own words (e.g. "an" / "aus") shows lights or else, not windows
+    if (pick ? !ovPicked(pick, x) : x.type === 'windows' && (x.wordOpen || x.wordTilt || x.wordClosed)) continue;
+    if (x.type === 'windows') for (const w of x.windows || []) add(w);
+    else add({ state: x.state, tilt: x.tilt, invert: x.invert, invert2: x.invert2, logic: x.logic, map: x.map }, x.label);
+  }
+  return rows;
+}
+
+function ovWindows(t) {
+  const rows = ovWindowRows(t);
+  if (!rows.length) return null;
+  const entries = WinLogic.entries(WinLogic.states({ windows: rows }, st));
+  const by = s => entries.filter(e => e.status === s).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  return { entries, open: by('open'), tilt: by('tilt'), known: entries.some(e => e.status !== 'unknown') };
+}
+
+/** lights that are on (same choice as "Haus verlassen": symbol / layer Licht, or the ticked tiles) */
+function ovLights(t) {
+  const pick = ovPick(t.lightTiles);
+  const seen = new Set();
+  const on = [];
+  let n = 0;
+  for (const x of ovTiles(['switch', 'dimmer', 'color'])) {
+    if (pick ? !ovPicked(pick, x) : !SceneLogic.isLight(x) || tileEntries(x)) continue;
+    const k = x.status || x.state || x.switchState || x.bright;
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    n++;
+    if (SceneLogic.isOn(st, x)) on.push(x.label || 'Licht');
+  }
+  return n ? { on, n } : null;
+}
+
+/** every alarm area: {label, info} */
+function ovAlarm() {
+  const out = [];
+  for (const x of ovTiles(['alarm'])) {
+    const areas = alarmAreas(x);
+    for (const a of areas || [x]) {
+      const c = areas ? { ...x, ...a } : x;
+      if (!c.status) continue;
+      out.push({ label: areas ? a.label : x.label || 'Alarmanlage', info: alarmInfo(c) });
+    }
+  }
+  return out;
+}
+
+/** running / finished household appliances */
+function ovApps() {
+  return ovTiles(['appliances']).flatMap(x => appEntries(x).filter(e => e.status === 'run' || e.status === 'done'));
+}
+
+/** waste collected today or tomorrow (all waste tiles together): {date, titles} or null */
+function ovWaste() {
+  const today = WasteLogic.dayKey(new Date());
+  let first = null;
+  for (const x of ovTiles(['waste'])) {
+    const d = wasteData(x);
+    const day = WasteLogic.days(d ? d.entries : [], today, 2, x.hide)[0];
+    if (!day) continue;
+    if (!first || day.date < first.date) first = { date: day.date, titles: [] };
+    if (day.date === first.date) first.titles.push(...day.items.map(i => i.title).filter(x => !first.titles.includes(x)));
+  }
+  return first ? { ...first, text: WasteLogic.dayText(first.date, today) } : null;
+}
+
+/** data points of the tiles the overview shows (the tile is redrawn when one of them changes) */
+function overviewIds(t) {
+  const types = [];
+  if (ovOn(t, 'ovWindows')) types.push('windows', 'contact');
+  if (ovOn(t, 'ovLights')) types.push('switch', 'dimmer', 'color');
+  if (ovOn(t, 'ovAlarm')) types.push('alarm');
+  if (ovOn(t, 'ovApps')) types.push('appliances');
+  return ovTiles(types).flatMap(x => tileIds(x));
+}
+
+function calData(t) {
+  const key = t._ref || (tilePage(t) + '/' + t.id);
+  return (SV.cal || {})[key] || null;
+}
+
+/** colour of a calendar: own choice, else the chart colours in order */
+function calColor(t, i) {
+  const src = (t.calSources || [])[i];
+  return (src && src.color) || 'var(--c' + ((i % 8) + 1) + ')';
+}
+
+function calDots(t, ev) {
+  return '<span class="cdots">' + (ev.c && ev.c.length ? ev.c : [0]).map(i => '<i style="background:' + esc(calColor(t, i)) + '" title="' + esc(((t.calSources || [])[i] || {}).label || '') + '"></i>').join('') + '</span>';
+}
+
+/** names of the calendars with their colours (only with two or more) */
+function calLegend(t) {
+  const list = t.calSources || [];
+  if (list.length < 2) return '';
+  return '<div class="clegend">' + list.map((s, i) => '<span><i style="background:' + esc(calColor(t, i)) + '"></i>' + esc(s.label || 'Kalender ' + (i + 1)) + '</span>').join('') + '</div>';
+}
+
+/** the family calendar as a day list; on the tile at most `cap` events, in the sheet 31 days incl. the past ones of today */
+function calHtml(t, full) {
+  if (!(t.calSources || []).length) return '';
+  const d = calData(t);
+  const now = Date.now();
+  const today = CalLogic.dayKey(now);
+  const nDays = full ? 31 : t.calDays || 7;
+  const days = CalLogic.days(d ? d.events : [], now, nDays, t.hide, { past: full });
+  const cap = full ? Infinity : 12;
+  let shown = 0;
+  let more = 0;
+  const html = [];
+  for (const day of days) {
+    const items = [];
+    for (const it of day.items) {
+      if (shown >= cap) {
+        more++;
+        continue;
+      }
+      shown++;
+      items.push('<div class="cev' + (it.past ? ' past' : '') + (it.allDay ? ' allday' : '') + '">' + calDots(t, it.ev) +
+        '<span class="ctime">' + esc(it.time) + '</span><span class="ctitle">' + esc(it.ev.t) +
+        ([it.note, it.ev.l].filter(Boolean).length ? ' <small>' + esc([it.note, it.ev.l].filter(Boolean).join(' · ')) + '</small>' : '') + '</span></div>');
+    }
+    if (items.length) {
+      html.push('<div class="cday' + (day.date === today ? ' today' : day.date === CalLogic.addDays(today, 1) ? ' tomorrow' : '') + '">' +
+        '<span class="cdate">' + esc(CalLogic.dayText(day.date, today)) + '</span><div class="cevs">' + items.join('') + '</div></div>');
+    }
+  }
+  const empty = !d ? 'Kalender wird geladen …' : d.error && !d.events.length ? '' : nDays === 1 ? 'Heute keine Termine mehr' : 'Keine Termine in den nächsten ' + nDays + ' Tagen';
+  return '<div class="calbox">' + calLegend(t) +
+    (html.length ? '<div class="calist">' + html.join('') + '</div>' : empty ? '<div class="calempty">' + esc(empty) + '</div>' : '') +
+    (more ? '<div class="calmore">+ ' + more + (more === 1 ? ' weiterer Termin' : ' weitere Termine') + ' – antippen</div>' : '') +
+    (d && d.error ? '<div class="wasteerr">⚠ ' + esc(d.error) + '</div>' : '') +
+    (full ? '<p class="hint">' + (d && d.updated ? 'Kalender geladen ' + (since(d.updated) === 'gerade eben' ? 'gerade eben' : 'vor ' + since(d.updated)) + ' – alle 15 Minuten neu' : 'Noch nicht geladen') + '</p>' : '') +
+    '</div>';
+}
+
+function ovLine(cls, ic, html) {
+  return '<div class="ovl' + (cls ? ' ' + cls : '') + '"><span class="ovic">' + icon(ic) + '</span><span class="ovt">' + html + '</span></div>';
+}
+
+/** tile / sheet content; `full` = sheet (windows with "seit", calendar 31 days) */
+function overviewHtml(t, full) {
+  const lines = [];
+  let winRows = '';
+  if (ovOn(t, 'ovWindows')) {
+    const w = ovWindows(t);
+    const names = list => list.map(e => esc(e.label) + (full && e.detail ? ' <small>(' + esc(e.detail) + ')</small>' : '')).join(', ');
+    if (w && (w.open.length || w.tilt.length)) {
+      if (!full) {
+        lines.push(ovLine(w.open.length ? 'bad' : 'warn', w.open.length ? 'win-open' : 'win-tilt',
+          (w.open.length ? '<b>Offen:</b> ' + names(w.open) : '') + (w.tilt.length ? (w.open.length ? ' · ' : '') + '<b>Gekippt:</b> ' + names(w.tilt) : '')));
+      } else {
+        winRows = '<div class="wlist ovwins">' + w.open.concat(w.tilt).map(e => '<div class="win ' + e.status + '"><span class="wic">' + icon('win-' + e.status) + '</span>' +
+          '<span class="wname">' + esc(e.label) + (e.detail ? '<small class="wdetail">' + esc(e.detail) + '</small>' : '') + '</span>' +
+          '<span class="wst">' + esc(WinLogic.TEXT[e.status]) + (e.ts ? ' <small>seit ' + since(e.ts) + '</small>' : '') + '</span></div>').join('') + '</div>';
+      }
+    } else if (w && w.known) {
+      lines.push(ovLine('ok', 'win-closed', 'Alle Fenster geschlossen'));
+    } else if (w) {
+      lines.push(ovLine('muted', 'window', 'Fenster: kein Zustand bekannt'));
+    }
+  }
+  if (ovOn(t, 'ovLights')) {
+    const l = ovLights(t);
+    if (l && l.on.length) lines.push(ovLine('on', 'bulb', '<b>' + l.on.length + (l.on.length === 1 ? ' Licht an:' : ' Lichter an:') + '</b> ' + l.on.map(esc).join(', ')));
+    else if (l) lines.push(ovLine('muted', 'bulb', 'Alle Lichter aus'));
+  }
+  if (ovOn(t, 'ovAlarm')) {
+    for (const a of ovAlarm()) {
+      const i = a.info;
+      const cls = i.alarm ? 'bad' : i.mode === 'armed' || i.mode === 'home' ? 'ok' : '';
+      lines.push(ovLine(cls, 'shield', '<b>' + esc(a.label) + ':</b> ' + (i.alarm ? 'ALARM' + (i.triggered ? ' – ' + esc(i.triggered) : '') : esc(i.text))));
+    }
+  }
+  if (ovOn(t, 'ovApps')) {
+    for (const e of ovApps()) {
+      const detail = e.status === 'run' ? (e.remain ? 'noch ' + appClock(e.remain) : '') : e.since ? 'seit ' + since(e.since) : '';
+      lines.push(ovLine(e.status === 'done' ? 'warn' : 'on', e.d.icon || 'washer', '<b>' + esc(e.d.label || 'Gerät') + '</b> ' + (e.status === 'done' ? 'fertig' : 'läuft') + (detail ? ' <small>' + esc(detail) + '</small>' : '')));
+    }
+  }
+  if (ovOn(t, 'ovWaste')) {
+    const w = ovWaste();
+    if (w) lines.push(ovLine('on', 'trash', '<b>' + esc(w.text) + ':</b> ' + w.titles.map(esc).join(', ')));
+  }
+  const vals = (t.rows || []).filter(r => r.state).map(r => {
+    const f = fmt({ decimals: r.decimals, unit: r.unit }, r.state);
+    return '<span class="ovv"><small>' + esc(r.label) + '</small> ' + esc(f.text) + (f.unit ? ' ' + esc(f.unit) : '') + '</span>';
+  });
+  // the sheet has its own heading with the name: there only the date
+  const date = ovOn(t, 'ovDate') ? '<span class="ovdate">' + esc(CalLogic.longDate(new Date())) + '</span>' : '';
+  const head = full ? (date ? '<div class="whead ovsheethead">' + date + '</div>' : '') :
+    '<div class="whead">' + tileIc(t) + '<span class="grow">' + esc(t.label || 'Übersicht') + '</span>' + date + '</div>';
+  return head + winRows +
+    (lines.length ? '<div class="ovlines">' + lines.join('') + '</div>' : '') +
+    (vals.length ? '<div class="ovvals">' + vals.join('') + '</div>' : '') +
+    calHtml(t, full);
+}
+
+/** short text for floor plan markers: open windows, else the next event */
+function overviewShort(t) {
+  const w = ovOn(t, 'ovWindows') ? ovWindows(t) : null;
+  if (w && (w.open.length || w.tilt.length)) return (w.open.length + w.tilt.length) + ' offen';
+  const d = calData(t);
+  const n = d ? CalLogic.next(d.events, Date.now(), t.hide) : null;
+  return n ? (n.date === CalLogic.dayKey(Date.now()) ? '' : CalLogic.dayText(n.date, CalLogic.dayKey(Date.now())) + ' ') + n.time.split('–')[0] + ' ' + n.ev.t : '';
+}
+
+/** calendars, appliance statuses or waste dates changed (or the minute / day): redraw the overview tiles and sheet */
+function refreshOverview() {
+  for (const el of document.querySelectorAll('.tile.overview, .lrow.overview, .marker.overview')) {
+    const t = findTile(el.dataset.page, el.dataset.tile);
+    if (!t) continue;
+    if (el.classList.contains('lrow')) fillRow(el, t);
+    else if (el.classList.contains('marker')) fillMarker(el, t);
+    else fillTile(el, t);
+  }
+  if (SV.sheet && SV.sheet.tile && SV.sheet.tile.type === 'overview') {
+    const box = document.querySelector('.sheet .winsheet');
+    if (box) box.innerHTML = overviewHtml(SV.sheet.tile, true);
+  }
+}
+
 // ---------------- household appliances ----------------
 
 /** status of each device: from the adapter (it remembers "Fertig"), else what the data point says right now */
@@ -1279,7 +1547,9 @@ function tileState(t, pageId) {
 }
 
 function missingIds(t) {
-  return [...new Set(tileIds(t).filter(id => st(id) && st(id).missing))];
+  // the overview shows other tiles' data points - only its own values count here
+  const ids = t.type === 'overview' ? (t.rows || []).map(r => r.state).filter(Boolean) : tileIds(t);
+  return [...new Set(ids.filter(id => st(id) && st(id).missing))];
 }
 
 function missing(t) {
@@ -1957,7 +2227,7 @@ function freeSpan(t, cols) {
 }
 
 /** tile types whose height follows their content (unless a height is set) */
-const AUTO_H = ['html', 'windows', 'appliances', 'waste', 'energy', 'planview', 'chart'];
+const AUTO_H = ['html', 'windows', 'appliances', 'waste', 'overview', 'energy', 'planview', 'chart'];
 
 /** Columns/rows of a tile element; fixed height for normal tiles, minimum height for content tiles. */
 function sizeTile(el, t, w, h, withRow) {
@@ -2349,6 +2619,10 @@ function fillRow(el, t) {
       el.classList.add('htmlrow');
       el.innerHTML = wasteHtml(t, el.dataset.page);
       return;
+    case 'overview':
+      el.classList.add('htmlrow');
+      el.innerHTML = overviewHtml(t, false);
+      return;
     case 'html':
       el.classList.add('htmlrow');
       el.innerHTML = (t.label ? '<div class="hlabel">' + esc(t.label) + '</div>' : '') + '<div class="htmlhost"></div>' + warnMark(t);
@@ -2507,7 +2781,7 @@ function tileTap(t) {
     if (t.target) location.hash = encodeURIComponent(t.target);
     return;
   }
-  if (t.type === 'multi' || t.type === 'energy' || t.type === 'waste' || t.type === 'chart') return openSheet(t);
+  if (t.type === 'multi' || t.type === 'energy' || t.type === 'waste' || t.type === 'overview' || t.type === 'chart') return openSheet(t);
   // plan tile: a tap beside the symbols opens the plan page only with the tick "openPlan"
   if (t.type === 'planview') {
     if (t.target && t.openPlan) location.hash = encodeURIComponent(t.target);
@@ -2706,6 +2980,9 @@ function fillTile(el, t) {
     case 'waste':
       html = wasteHtml(t, el.dataset.page);
       break;
+    case 'overview':
+      html = overviewHtml(t, false);
+      break;
     case 'multi': {
       const rows = t.rows || [];
       if (rows.length === 1) {
@@ -2838,6 +3115,10 @@ function bindControls(el, t) {
       else if (a === 'on') t.type === 'switch' ? send(t.state, !t.invert) : t.switchState ? send(t.switchState, true) : send(t.state, lastLevel(t));
       else if (a === 'off') t.type === 'switch' ? send(t.state, Boolean(t.invert)) : t.switchState ? send(t.switchState, false) : (rememberLevel(t, dimLevel(t)), send(t.state, 0));
       else if (a === 'press') press(t);
+      else if (a === 'calref') {
+        if (SV.ws && SV.ws.readyState === 1) SV.ws.send(JSON.stringify({ type: 'calRefresh' }));
+        toast('Kalender werden neu geladen …');
+      }
       else if (a === 'wasteref') {
         if (SV.ws && SV.ws.readyState === 1) SV.ws.send(JSON.stringify({ type: 'wasteRefresh' }));
         toast('Kalender wird geladen …');
@@ -3250,6 +3531,8 @@ function fillMarker(el, t) {
   else if (t.type === 'windows') {
     const n = windowStates(t).filter(w => w.status !== 'closed' && w.status !== 'unknown').length;
     v = n ? n + ' ' + WinLogic.words(t).open : '';
+  } else if (t.type === 'overview') {
+    v = overviewShort(t);
   } else if (t.type === 'waste') {
     const d = wasteData(t);
     const today = WasteLogic.dayKey(new Date());
@@ -3667,6 +3950,9 @@ function fillSheet(sh, t) {
     body = '<div class="winsheet">' + windowsHtml(t) + '</div>';
   } else if (t.type === 'appliances') {
     body = '<div class="winsheet">' + appliancesHtml(t, tilePage(t)) + '</div>';
+  } else if (t.type === 'overview') {
+    body = '<div class="winsheet">' + overviewHtml(t, true) + '</div>' +
+      ((t.calSources || []).length && !(SV.me && SV.me.control === false) ? '<div class="row"><button type="button" data-a="calref">Kalender jetzt neu laden</button></div>' : '');
   } else if (t.type === 'waste') {
     body = '<div class="winsheet">' + wasteHtml(t, tilePage(t), true) + '</div>' +
       (SV.me && SV.me.control === false ? '' : '<div class="row"><button type="button" data-a="wasteref">Kalender jetzt neu laden</button></div>');
@@ -4050,9 +4336,14 @@ function connect() {
     if (msg.type === 'apps') {
       SV.apps = msg.apps || {};
       refreshApps();
+      refreshOverview();
     } else if (msg.type === 'waste') {
       SV.waste = msg.waste || {};
       refreshWaste();
+      refreshOverview();
+    } else if (msg.type === 'calendar') {
+      SV.cal = msg.calendar || {};
+      refreshOverview();
     } else if (msg.type === 'pushlog') {
       if (typeof Meldungen !== 'undefined') Meldungen.load();
     } else if (msg.type === 'pending') {
@@ -4070,6 +4361,7 @@ function connect() {
       setDnd(msg.dnd);
       SV.apps = msg.apps || {};
       SV.waste = msg.waste || {};
+      SV.cal = msg.calendar || {};
       SV.colors = msg.colors || {};
       SV.web = msg.web || null;
       SV.pending = msg.pending || {};
@@ -4206,12 +4498,12 @@ async function start() {
   setInterval(() => SV.locks && Object.values(SV.locks).some(l => l.until) && refreshLocked(), 1000);
   // window overview: keep the "seit …" times current
   setInterval(() => {
-    for (const el of document.querySelectorAll('.tile.windows, .lrow.windows, .tile.appliances, .lrow.appliances')) {
+    for (const el of document.querySelectorAll('.tile.windows, .lrow.windows, .tile.appliances, .lrow.appliances, .tile.overview, .lrow.overview')) {
       const t = findTile(el.dataset.page, el.dataset.tile);
       if (t) (el.classList.contains('lrow') ? fillRow : fillTile)(el, t);
     }
   }, 30000);
-  // waste tiles: "Morgen" becomes "Heute" at midnight
+  // waste tiles: "Morgen" becomes "Heute" at midnight (overview tiles are redrawn every 30 s above)
   setInterval(refreshWaste, 600000);
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
   try {
