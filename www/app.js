@@ -152,7 +152,7 @@ function tileIds(t) {
     .concat([t, ...(t.areas || [])].flatMap(a => (Array.isArray(a.detectors) ? a.detectors : []).flatMap(d => [d.open, d.deact])))
     .concat(['bright', 'rgb', 'red', 'green', 'blue', 'white', 'battery', 'connected', 'lat', 'lon', 'track', 'mapImage', 'confirmable', 'dirty', 'soc', 'range', 'charging', 'power', 'plugged', 'locked', 'mileage', 'updated', 'climate', 'charge'].map(k => t[k]))
     .concat(t.type === 'robot' ? (t.zones || []).map(z => z.state) : [])
-    .concat(['ready', 'openText', 'alarmText', 'station', 'playing', 'volume', 'title', 'group', 'online', 'tilt', 'target', 'temp', 'fan', 'preAlarm', 'faultText', 'disabledText', 'lastMsg', 'connection', 'fault', 'disabled'].map(k => t[k]))
+    .concat(['ready', 'openText', 'alarmText', 'station', 'playing', 'volume', 'title', 'group', 'online', 'cover', 'tilt', 'target', 'temp', 'fan', 'preAlarm', 'faultText', 'disabledText', 'lastMsg', 'connection', 'fault', 'disabled'].map(k => t[k]))
     .concat(t.type === 'fire' ? (t.detectors || []).flatMap(d => [d.state, d.alarm, d.fault, d.off, d.mode]) : [])
     .concat((t.rooms || []).flatMap(r => RADIO_KEYS.map(k => r[k])))
     .concat((t.sensors || []).flatMap(r => [r.humidity, r.temp]))
@@ -1425,7 +1425,51 @@ function alarmCur(t) {
   return out;
 }
 
-const RADIO_KEYS = ['station', 'playing', 'volume', 'title', 'group', 'online', 'preset', 'control'];
+const RADIO_KEYS = ['station', 'playing', 'volume', 'title', 'group', 'online', 'preset', 'control', 'cover'];
+
+/** key of a cover address for ?v= - the same as coverKey() in lib/wiimcover.js (the server keeps the picture only then) */
+function coverKey(url) {
+  let h = 5381;
+  const s = String(url || '');
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
+/** cover pictures that did not load (not asked again until the app reloads) */
+const badCovers = new Set();
+
+/** picture address of the room's album cover through SmartView (WiiM: main.js fillCovers / coverStates), '' = none */
+function radioCover(c) {
+  if (!c.cover || !radioPlaying(c)) return '';
+  const u = String(val(c.cover) || '');
+  if (!/^https?:\/\//i.test(u)) return '';
+  const src = 'api/cover?id=' + encodeURIComponent(c.cover) + '&v=' + coverKey(u);
+  return badCovers.has(src) ? '' : src;
+}
+
+/**
+ * After a re-render: the cover picture that is already shown stays (no flicker); a picture that fails is dropped -
+ * the tile / sheet then looks as without a cover.
+ */
+function keepCover(root, old) {
+  const nu = root.querySelector('img.rcov');
+  if (old && nu && old.getAttribute('src') === nu.getAttribute('src') && old.complete && old.naturalWidth) nu.replaceWith(old);
+  root.querySelectorAll('img.rcov').forEach(img => {
+    if (img.dataset.bound) return;
+    img.dataset.bound = '1';
+    img.addEventListener('error', () => {
+      badCovers.add(img.getAttribute('src'));
+      const box = img.closest('.rcoverbig');
+      if (box) return box.remove();
+      const tile = img.closest('.tile');
+      if (tile) {
+        tile.classList.remove('hascover');
+        tile.querySelectorAll('.rshade').forEach(x => x.remove());
+      }
+      img.remove();
+    });
+  });
+}
 
 /** [{label, station, …}] - the tile's own fields are room 1; null without more rooms */
 function radioRooms(t) {
@@ -2430,6 +2474,7 @@ function fillTile(el, t) {
   const label = '<div class="lbl">' + esc(t.label || '') + '</div>';
   const ic = '<span class="tic">' + tileIc(t) + '</span>';
   let html = '';
+  let hasCover = false;
   switch (t.type) {
     case 'heading':
       html = esc(t.label);
@@ -2528,7 +2573,10 @@ function fillTile(el, t) {
       const c = radioCur(t);
       const title = radioPlaying(c) && c.title ? String(val(c.title) || '') : '';
       const vol = c.volume ? fmt({ decimals: 0, unit: '%' }, c.volume) : null;
-      html = '<div class="row1">' + ic + '<span class="tval">' + esc(vol && vol.text !== '–' && radioPlaying(c) ? vol.text + ' %' : '') + '</span></div>' +
+      const cov = radioCover(c);
+      // album cover as the tile's picture, darkened towards the text
+      hasCover = Boolean(cov);
+      html = (cov ? '<img class="rcov rbg" src="' + esc(cov) + '" alt=""><span class="rshade"></span>' : '') + '<div class="row1">' + ic + '<span class="tval">' + esc(vol && vol.text !== '–' && radioPlaying(c) ? vol.text + ' %' : '') + '</span></div>' +
         '<div class="big">' + esc(radioText(c)) + '</div>' + (title ? '<div class="tsub">' + esc(title) + '</div>' : '') + (c._circs ? circSwitcher(c) : label);
       break;
     }
@@ -2598,7 +2646,10 @@ function fillTile(el, t) {
   html += warnMark(t);
   if (t.pin) html += '<span class="pinmark" title="mit PIN geschützt">' + icon('lock') + '</span>';
   if (t.type === 'switch' || t.type === 'dimmer' || t.type === 'blind') html += pendHtml(t);
+  el.classList.toggle('hascover', hasCover);
+  const oldCover = el.querySelector('img.rcov');
   el.innerHTML = html;
+  keepCover(el, oldCover);
   if (t.type === 'appliances') fitApps(el);
   if (t.type === 'html') renderHtml(el.querySelector('.htmlhost'), val(t.state));
   bindControls(el, t);
@@ -3481,7 +3532,9 @@ function fillSheet(sh, t) {
     if (c.group && val(c.group)) info.push(['Zusammen mit', esc(String(val(c.group)))]);
     if (c.online && val(c.online) === false) info.push(['Lautsprecher', '<span class="bad">nicht erreichbar</span>']);
     const vol = Math.round(Number(val(c.volume)) || 0);
-    body = circSwitcher(c, true) + '<div class="bigval">' + esc(radioText(c)) + '</div>' +
+    const cov = radioCover(c);
+    body = circSwitcher(c, true) + (cov ? '<div class="rcoverbig"><img class="rcov" src="' + esc(cov) + '" alt="Cover"></div>' : '') +
+      '<div class="bigval">' + esc(radioText(c)) + '</div>' +
       '<div class="row modes radiost">' + radioStations(c).map(n => '<button type="button" data-a="rplay" data-v="' + esc(n) + '"' + (n === cur ? ' class="primary"' : '') + '>' + esc(n) + '</button>').join('') + '</div>' +
       radioPresets(c) +
       (c.playing ? '<div class="row"><button type="button" data-a="rstop"' + (cur ? '' : ' disabled') + '>' + icon('stop') + 'Stopp</button></div>' : '') +
@@ -3550,7 +3603,9 @@ function fillSheet(sh, t) {
   const hist = sh.querySelector('.histbox');
   // a map page in a frame must not reload with every status change
   const frame = sh.querySelector('iframe.robframe');
+  const oldCover = sh.querySelector('img.rcov');
   sh.innerHTML = '<h3>' + tileIc(t) + '<span class="grow">' + esc(t.label || '') + '</span><button type="button" class="iconbtn" data-close aria-label="Schließen">' + icon('close') + '</button></h3>' + body;
+  keepCover(sh, oldCover);
   const slot = sh.querySelector('iframe.robframe');
   if (frame && slot && frame.dataset.src === slot.dataset.src) slot.replaceWith(frame);
   const hslot = sh.querySelector('.histslot');

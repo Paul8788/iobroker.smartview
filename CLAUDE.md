@@ -810,6 +810,18 @@ switches/buttons on them.
   (others cleared when the room changes, fillRadio refills) + roomLabel, rest = `rooms` (old entries' fields kept). Editor
   `radioManual()` moves the hand fields (station .. Weitere Räume help) into `.radiomanual`, hidden while an instance is chosen.
   Adapter test + Playwright (sv/radio-inst.js: new tile -> instance preselected, manual fields hidden, save -> 2 rooms).
+- 0.84.0: WiiM album covers on the radio tile. `lib/wiimcover.js`: `getMetaInfo` -> metaData.albumArtURI (`coverOf`, hex and
+  "un_known" handled), https first then http (`wiimJson`), `CoverImages` (download through redirects, jpeg/png/gif/webp by
+  magic bytes only - no SVG, last 24 kept, one download for parallel asks), `WiimCovers` (asks 1.5 s + 5 s after station /
+  playing / title / preset change and every 15 s while playing; stopped = ''; unreachable keeps the picture). Layout: radio
+  state `cover` (r) for tile + rooms, `coverIds()`. main: `fillCovers()` (in fillDetectors and at start `addCovers()`),
+  `wiimHostOf()` from `system.adapter.sonos-radio.N` native.wiim (room id = slug(name) or slug(name)_wiim like
+  sonos-radio; no name -> getStatusEx DeviceName, null = unknown -> keep), data points `smartview.N.covers.sonos-radio_N_<room>`
+  (role media.cover), `coverStates()` in resubscribe (drops unused, feeds WiimCovers). server `/api/cover?id=&v=` only for
+  cover ids of radio tiles the user sees; v = `coverKey(url)` (same in app.js) -> cacheable, else no-store. app.js: cover as
+  tile background (`.hascover`, `.rbg` + `.rshade` with z-index -1 in an isolated tile) and big in the sheet; `keepCover()`
+  keeps the shown <img> over re-renders, failed pictures are dropped. Unit + adapter tests, Playwright with a fake WiiM.
+  Not yet with a real WiiM.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

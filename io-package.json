@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.83.0",
+    "version": "0.84.0",
     "news": {
+      "0.84.0": {
+        "en": "Radio tile: album cover of WiiM rooms (asked from the WiiM, picture through SmartView)",
+        "de": "Webradio-Kachel: Albumcover bei WiiM-Räumen (vom WiiM geholt, Bild über SmartView)"
+      },
       "0.83.0": {
         "en": "Radio tile: choose the sonos-radio instance - all its rooms (Sonos and WiiM) are filled in when saving",
         "de": "Webradio-Kachel: sonos-radio-Instanz wählen – alle Räume (Sonos und WiiM) kommen beim Übernehmen von selbst"
@@ -893,6 +897,17 @@
         "read": true,
         "write": false,
         "def": ""
+      },
+      "native": {}
+    },
+    {
+      "_id": "covers",
+      "type": "channel",
+      "common": {
+        "name": {
+          "en": "Album covers (radio tile)",
+          "de": "Albumcover (Webradio-Kachel)"
+        }
       },
       "native": {}
     }

@@ -1919,3 +1919,100 @@ test('adapter: radio tile with a sonos-radio instance gets all its rooms when sa
     assert.deepEqual(tile.rooms.map(r => [r.label, r.station, r.volume]), [['Küche', `${I}.rooms.kueche.station`, `${I}.rooms.kueche.volume`], ['Terrasse', `${I}.rooms.terrasse.station`, `${I}.rooms.terrasse.volume`]]);
     assert.equal(tile.rooms[1].preset, `${I}.rooms.terrasse.preset`, 'WiiM presets filled too');
 });
+
+/** Fake WiiM (LinkPlay HTTP API, plain http) with a cover picture */
+async function fakeWiim(name) {
+    const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46]);
+    const w = { asked: [], cover: '' };
+    const server = http.createServer((req, res) => {
+        const u = new URL(req.url, 'http://x');
+        if (u.pathname === '/httpapi.asp') {
+            const cmd = u.searchParams.get('command');
+            w.asked.push(cmd);
+            res.writeHead(200, { 'Content-Type': 'text/html' });
+            res.end(JSON.stringify(cmd === 'getStatusEx' ? { DeviceName: name, uuid: 'x' } : { metaData: { title: 'Song', albumArtURI: w.cover || 'un_known' } }));
+            return;
+        }
+        if (u.pathname === '/art/1.jpg') {
+            res.writeHead(302, { Location: '/art/real-1.jpg' });
+            res.end();
+            return;
+        }
+        if (u.pathname === '/art/real-1.jpg') {
+            res.writeHead(200, { 'Content-Type': 'image/jpeg' });
+            res.end(JPEG);
+            return;
+        }
+        res.writeHead(404);
+        res.end();
+    });
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    w.server = server;
+    w.host = `127.0.0.1:${server.address().port}`;
+    w.base = `http://${w.host}`;
+    w.JPEG = JPEG;
+    return w;
+}
+
+function sonosRadioRooms(a, I, wiimHost) {
+    a.objects[`system.adapter.${I}`] = { type: 'instance', common: {}, native: { wiim: [{ name: '', host: wiimHost }] } };
+    for (const [id, name] of [['kueche', 'Küche'], ['wiim_wohnzimmer', 'WiiM Wohnzimmer']]) {
+        a.objects[`${I}.rooms.${id}`] = { type: 'channel', common: { name } };
+        for (const k of ['station', 'playing', 'volume', 'title', 'group', 'online']) {
+            a.add(`${I}.rooms.${id}.${k}`, { name: k, type: k === 'playing' || k === 'online' ? 'boolean' : k === 'volume' ? 'number' : 'string', write: true }, k === 'playing' ? false : '');
+        }
+    }
+    a.coverTiming = { delay: 20, again: 80, every: 100000 };
+}
+
+test('adapter: WiiM room of a radio tile gets its album cover, the picture comes through /api/cover', async t => {
+    const I = 'sonos-radio.0';
+    const wiim = await fakeWiim('WiiM Wohnzimmer');
+    t.after(() => wiim.server.close());
+    const { adapter, api, base } = await startAdapter(t, {}, a => sonosRadioRooms(a, I, wiim.host));
+    const layout = { pages: [{ id: 'a', name: 'A', tiles: [{ id: 'r', type: 'radio', label: 'Radio', radioSrc: I }] }] };
+    const tile = (await api('layout', { method: 'PUT', body: JSON.stringify(layout) })).body.pages[0].tiles[0];
+    const C = 'smartview.0.covers.sonos-radio_0_wiim_wohnzimmer';
+    assert.equal(tile.roomLabel, 'Küche');
+    assert.equal(tile.cover, undefined, 'Sonos / unknown room: no cover');
+    assert.equal(tile.rooms[0].cover, C, 'WiiM without a name in sonos-radio found by its device name');
+    assert.equal(adapter.objects[C].common.role, 'media.cover');
+    assert.ok(wiim.asked.includes('getStatusEx'));
+
+    // plays: SmartView asks the WiiM and writes the cover address
+    wiim.cover = `${wiim.base}/art/1.jpg`;
+    adapter.change(`${I}.rooms.wiim_wohnzimmer.playing`, true);
+    await until(() => adapter.foreign[C] && adapter.foreign[C].val === wiim.cover);
+    const { coverKey } = require('../lib/wiimcover');
+    let res = await fetch(`${base}api/cover?id=${encodeURIComponent(C)}&v=${coverKey(wiim.cover)}`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'image/jpeg');
+    assert.match(res.headers.get('cache-control'), /max-age/);
+    assert.deepEqual(Buffer.from(await res.arrayBuffer()), wiim.JPEG);
+    res = await fetch(`${base}api/cover?id=${encodeURIComponent(C)}&v=old`);
+    assert.equal(res.headers.get('cache-control'), 'no-store', 'an old key is not kept by the browser');
+    res = await fetch(`${base}api/cover?id=${encodeURIComponent(`${I}.rooms.kueche.title`)}`);
+    assert.equal(res.status, 403, 'only cover data points of radio tiles');
+
+    // stopped: no cover
+    adapter.change(`${I}.rooms.wiim_wohnzimmer.playing`, false);
+    await until(() => adapter.foreign[C].val === '');
+    res = await fetch(`${base}api/cover?id=${encodeURIComponent(C)}`);
+    assert.equal(res.status, 404);
+});
+
+test('adapter: radio tile saved before covers existed gets the cover data point at start', async t => {
+    const I = 'sonos-radio.0';
+    const wiim = await fakeWiim('WiiM Wohnzimmer');
+    t.after(() => wiim.server.close());
+    const old = { pages: [{ id: 'a', name: 'A', tiles: [{ id: 'r', type: 'radio', label: 'Radio', station: `${I}.rooms.wiim_wohnzimmer.station`, playing: `${I}.rooms.wiim_wohnzimmer.playing` }] }] };
+    const { adapter } = await startAdapter(t, {}, a => {
+        sonosRadioRooms(a, I, wiim.host);
+        a.objects[`system.adapter.${I}`].native.wiim = [{ name: 'WiiM Wohnzimmer', host: wiim.host }];
+        fs.writeFileSync(path.join(a.dataDir, 'layout.json'), JSON.stringify(old));
+    });
+    const C = 'smartview.0.covers.sonos-radio_0_wiim_wohnzimmer';
+    await until(() => adapter.store.layout.pages[0].tiles[0].cover === C);
+    assert.ok(adapter.subs.has(C), 'cover data point subscribed');
+    assert.ok(!wiim.asked.includes('getStatusEx'), 'name from the settings - the WiiM is not asked');
+});

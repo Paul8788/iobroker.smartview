@@ -17,6 +17,7 @@ const { IntercomProxy, baseFromUrl } = require('./lib/intercom');
 const { UserStore } = require('./lib/users');
 const { Timers } = require('./lib/timers');
 const { Funnel } = require('./lib/funnel');
+const { slug, coverKey, wiimName, CoverImages, WiimCovers } = require('./lib/wiimcover');
 const { RelayClient, newKey: newRelayKey } = require('./lib/relay');
 const WinLogic = require('./www/winlogic');
 const SceneLogic = require('./www/scenelogic');
@@ -194,6 +195,7 @@ class SmartView extends utils.Adapter {
                 stateValues: ids => this.stateValues(ids),
                 cameras: () => this.cameras(),
                 cameraUrl: (id, kind) => this.cameraUrl(id, kind),
+                coverImage: id => this.coverImage(id),
                 webBase: () => this.webBase(),
                 layoutChanged: async () => {
                     await this.webBase().catch(() => '');
@@ -290,6 +292,8 @@ class SmartView extends utils.Adapter {
             this.refreshWaste().catch(err => this.log.warn(`Müllkalender: ${err.message}`));
             this.checkWaste();
         }, 30000);
+        // radio tiles: cover data points for WiiM rooms (also for tiles saved before this version)
+        this.addCovers().catch(err => this.log.warn(`Cover: ${err.message}`));
     }
 
     /** Certificate collection (acme adapter) from system.certificates; null if missing/expired. */
@@ -537,6 +541,8 @@ class SmartView extends utils.Adapter {
         this.colorLights().update(this.colorTiles());
         this.switchCtl().update(this.ctlTiles());
         await this.sceneStates().catch(err => this.log.warn(`Szenen-Datenpunkte: ${err.message}`));
+        // WiiM covers: asking a WiiM without a name for its name may take a moment - not waited for
+        this.coverStates().catch(err => this.log.warn(`Cover: ${err.message}`));
         this.checkDnd(); // the time window may have changed
     }
 
@@ -1042,6 +1048,9 @@ class SmartView extends utils.Adapter {
         this.liveStates.set(id, state ? { val: state.val, ack: state.ack, ts: state.ts, lc: state.lc } : null);
         if (this.server) {
             this.server.stateChanged(id, this.stateInfo(id));
+        }
+        if (this.covers) {
+            this.covers.changed(id);
         }
         const prev = this.pushPrev.get(id);
         const val = state ? state.val : null;
@@ -1710,8 +1719,8 @@ class SmartView extends utils.Adapter {
             this.log.warn(`Radio "${t.label || t.id}": ${inst} hat noch keine Räume - läuft die Instanz und findet sie die Lautsprecher?`);
             return;
         }
-        const keys = ['station', 'playing', 'volume', 'title', 'group', 'online', 'preset', 'control'];
-        // the tile's own fields = first room (fillRadio / the WiiM block fill the rest)
+        const keys = ['station', 'playing', 'volume', 'title', 'group', 'online', 'preset', 'control', 'cover'];
+        // the tile's own fields = first room (fillRadio / the WiiM block / fillCovers fill the rest)
         if (t.station !== rooms[0].station) {
             for (const k of keys) {
                 delete t[k];
@@ -1721,6 +1730,187 @@ class SmartView extends utils.Adapter {
         t.roomLabel = rooms[0].label;
         const old = new Map((Array.isArray(t.rooms) ? t.rooms : []).map(r => [r && r.station, r]));
         t.rooms = rooms.slice(1).map(r => ({ ...(old.get(r.station) || {}), label: r.label, station: r.station }));
+    }
+
+    // ---------------- album covers of WiiM rooms (radio tile) ----------------
+
+    /** cover data point of a sonos-radio room ('' for anything else) */
+    coverIdOf(station) {
+        const m = /^sonos-radio\.(\d+)\.rooms\.([^.]+)\.station$/.exec(String(station || ''));
+        return m ? `${this.namespace}.covers.sonos-radio_${m[1]}_${m[2]}` : '';
+    }
+
+    /** name of a WiiM as it reports it (kept once known) - '' when it does not answer */
+    async wiimNameOf(host) {
+        this.wiimNames = this.wiimNames || new Map();
+        if (!this.wiimNames.has(host)) {
+            const n = await wiimName(host, { timeout: 2500 }).catch(() => '');
+            if (!n) {
+                return '';
+            }
+            this.wiimNames.set(host, n);
+        }
+        return this.wiimNames.get(host);
+    }
+
+    /**
+     * WiiM address of a sonos-radio room, from the WiiM list in the instance settings (name + address). sonos-radio makes
+     * the room id from the name (or the device name, when no name is set): slug(name), or slug(name)_wiim when a Sonos
+     * room has that id already. Returns the address, '' = no WiiM room, null = not known now (a WiiM without a name in
+     * the settings did not answer).
+     */
+    async wiimHostOf(station) {
+        const m = /^(sonos-radio\.\d+)\.rooms\.([^.]+)\.station$/.exec(String(station || ''));
+        if (!m) {
+            return '';
+        }
+        const [, inst, room] = m;
+        const io = await this.getForeignObjectAsync(`system.adapter.${inst}`).catch(() => null);
+        const list = (io && io.native && Array.isArray(io.native.wiim) ? io.native.wiim : [])
+            .map(w => ({ name: String((w && w.name) || '').trim(), host: String((w && w.host) || '').trim() }))
+            .filter(w => w.host);
+        let unknown = false;
+        for (const w of list) {
+            const n = w.name || (await this.wiimNameOf(w.host));
+            if (!n) {
+                unknown = true;
+                continue;
+            }
+            const s = slug(n) || slug(w.host);
+            if (room === `${s}_wiim`) {
+                return w.host;
+            }
+            if (room === s && !(await this.getForeignObjectAsync(`${inst}.rooms.${s}_wiim`).catch(() => null))) {
+                return w.host;
+            }
+        }
+        return unknown ? null : '';
+    }
+
+    async coverObject(id, station) {
+        const m = /^(sonos-radio\.\d+\.rooms\.[^.]+)\.station$/.exec(String(station || ''));
+        const ch = m ? await this.getForeignObjectAsync(m[1]).catch(() => null) : null;
+        const n = ch && ch.common && ch.common.name;
+        const room = (typeof n === 'object' && n ? n.de || n.en || Object.values(n)[0] : n) || id.split('.').pop();
+        await this.extendForeignObjectAsync(`${this.namespace}.covers`, { type: 'channel', common: { name: 'Cover (Webradio)' }, native: {} });
+        await this.extendForeignObjectAsync(id, {
+            type: 'state',
+            common: { name: `Cover ${room}`, desc: 'Adresse des Albumcovers, das der WiiM gerade zeigt (leer = keins)', type: 'string', role: 'media.cover', read: true, write: false, def: '' },
+            native: {},
+        });
+    }
+
+    /**
+     * Radio tiles: WiiM rooms of sonos-radio get the cover data point `cover` (smartview.N.covers.<room>), other rooms lose
+     * it. A room whose WiiM is not known right now keeps what it has. Returns whether something changed.
+     */
+    async fillCovers(layout) {
+        let changed = false;
+        for (const p of (layout && Array.isArray(layout.pages) ? layout.pages : [])) {
+            for (const t of (p && Array.isArray(p.tiles) ? p.tiles : [])) {
+                if (!t || t.type !== 'radio') {
+                    continue;
+                }
+                for (const r of [t, ...(Array.isArray(t.rooms) ? t.rooms : [])]) {
+                    const id = this.coverIdOf(r.station);
+                    const host = id ? await this.wiimHostOf(r.station) : '';
+                    if (host === null) {
+                        if (r.cover && r.cover !== id) {
+                            delete r.cover;
+                            changed = true;
+                        }
+                        continue;
+                    }
+                    if (host) {
+                        await this.coverObject(id, r.station);
+                        if (r.cover !== id) {
+                            r.cover = id;
+                            changed = true;
+                        }
+                    } else if (r.cover) {
+                        delete r.cover;
+                        changed = true;
+                    }
+                }
+            }
+        }
+        return changed;
+    }
+
+    /** At start: radio tiles saved before there were covers (or while a WiiM was off) get theirs without opening the editor. */
+    async addCovers() {
+        const layout = JSON.parse(JSON.stringify(this.store.layout));
+        if (!(await this.fillCovers(layout))) {
+            return;
+        }
+        this.store.save(layout);
+        this.log.info('Webradio: Cover-Datenpunkte für die WiiM-Räume eingetragen');
+        if (this.server) {
+            this.server._broadcast({ type: 'layout' });
+        }
+        await this.resubscribe();
+    }
+
+    /** Cover data points of the layout: the ones no tile uses any more are removed; the WiiM rooms are watched. */
+    coverStates() {
+        // one after another: a run with an older layout must not remove data points a newer one just created
+        this.coverChain = (this.coverChain || Promise.resolve()).catch(() => {}).then(() => this._coverStates());
+        return this.coverChain;
+    }
+
+    async _coverStates() {
+        const rooms = new Map();
+        for (const p of this.store.layout.pages) {
+            for (const t of p.tiles) {
+                if (t.type !== 'radio') {
+                    continue;
+                }
+                for (const r of [t, ...(t.rooms || [])]) {
+                    if (r.cover && r.cover === this.coverIdOf(r.station)) {
+                        rooms.set(r.cover, r);
+                    }
+                }
+            }
+        }
+        const have = await this.getForeignObjectsAsync(`${this.namespace}.covers.*`, 'state').catch(() => ({}));
+        for (const id of Object.keys(have || {})) {
+            if (!rooms.has(id)) {
+                await this.delForeignObjectAsync(id).catch(() => {});
+            }
+        }
+        const watch = [];
+        for (const [cover, r] of rooms) {
+            if (!have || !have[cover]) {
+                await this.coverObject(cover, r.station);
+            }
+            const host = await this.wiimHostOf(r.station);
+            if (host) {
+                watch.push({ cover, host, playing: r.playing, watch: [r.station, r.playing, r.title, r.preset] });
+            }
+        }
+        if (!this.covers) {
+            this.covers = new WiimCovers({
+                write: (id, url) => this.setForeignStateAsync(id, url, true),
+                value: id => {
+                    const st = this.liveStates.get(id);
+                    return st ? st.val : undefined;
+                },
+                log: this.log,
+                ...(this.coverTiming || {}),
+            });
+        }
+        this.covers.update(watch);
+    }
+
+    /** picture of a cover data point for /api/cover -> {type, body, key (of the address now)} or null */
+    async coverImage(id) {
+        const st = this.liveStates.get(id);
+        const url = st && typeof st.val === 'string' ? st.val.trim() : '';
+        if (!/^https?:\/\//i.test(url)) {
+            return null;
+        }
+        this.coverPics = this.coverPics || new CoverImages();
+        return { ...(await this.coverPics.image(url)), key: coverKey(url) };
     }
 
     /**
@@ -1792,6 +1982,8 @@ class SmartView extends utils.Adapter {
                             }
                         }
                     }
+                    // WiiM rooms: album cover (asked from the WiiM by SmartView)
+                    await this.fillCovers({ pages: [{ tiles: [t] }] });
                     continue;
                 }
                 if (!t || t.type !== 'alarm') {
@@ -2958,6 +3150,9 @@ class SmartView extends utils.Adapter {
             }
             if (this.timers) {
                 this.timers.stop();
+            }
+            if (this.covers) {
+                this.covers.stop();
             }
             if (this.server) {
                 await this.server.close();
