@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.85.1",
+    "version": "0.86.0",
     "news": {
+      "0.86.0": {
+        "en": "Radio tile: own names for presets and stations (\"Liked Songs=Paul\"), shown only in SmartView",
+        "de": "Webradio-Kachel: eigene Namen für Voreinstellungen und Sender („Liked Songs=Paul“), nur für die Anzeige in SmartView"
+      },
       "0.85.1": {
         "en": "Radio tile: new presets (e.g. Spotify playlists from the WiiM app) and stations appear without restarting SmartView",
         "de": "Webradio-Kachel: neue Voreinstellungen (z. B. Spotify-Playlists aus der WiiM-App) und Sender erscheinen ohne Neustart von SmartView"

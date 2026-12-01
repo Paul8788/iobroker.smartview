@@ -1542,11 +1542,22 @@ function radioPlaying(c) {
   return Boolean(c.playing && truthy(val(c.playing)));
 }
 
+/** own names of the tile ("Liked Songs=Paul; Chill Mix=Abends"): the name SmartView shows for a preset / station */
+function radioName(c, name) {
+  const n = String(name == null ? '' : name);
+  const key = n.trim().toLowerCase();
+  for (const part of String(c.presetNames || '').split(/[;\n]/)) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim().toLowerCase() === key && part.slice(i + 1).trim()) return part.slice(i + 1).trim();
+  }
+  return n;
+}
+
 /** "Ö3" while playing, else "Aus" ("–" without a value) */
 function radioText(c) {
   const s = st(c.station);
   if (c.online && val(c.online) === false) return 'offline';
-  if (radioPlaying(c)) return String(val(c.station) || 'Spielt');
+  if (radioPlaying(c)) return radioName(c, String(val(c.station) || 'Spielt'));
   return s && !s.missing && s.val !== undefined ? 'Aus' : '–';
 }
 
@@ -1565,7 +1576,7 @@ function radioPresets(c) {
   if (list.length) {
     const cur = radioPlaying(c) ? String(val(c.preset)) : '';
     html += '<p class="muted" style="text-align:center;margin:10px 0 0">Favoriten &amp; Playlists</p><div class="row modes radiost">' +
-      list.map(([k, name]) => '<button type="button" data-a="rpreset" data-v="' + esc(k) + '"' + (k === cur ? ' class="primary"' : '') + '>' + esc(String(name)) + '</button>').join('') + '</div>';
+      list.map(([k, name]) => '<button type="button" data-a="rpreset" data-v="' + esc(k) + '"' + (k === cur ? ' class="primary"' : '') + '>' + esc(radioName(c, name)) + '</button>').join('') + '</div>';
   }
   if (c.control) {
     const playing = radioPlaying(c);
@@ -3600,7 +3611,7 @@ function fillSheet(sh, t) {
     const cov = radioCover(c);
     body = circSwitcher(c, true) + (cov ? '<div class="rcoverbig"><img class="rcov" src="' + esc(cov) + '" alt="Cover"></div>' : '') +
       '<div class="bigval">' + esc(radioText(c)) + '</div>' +
-      '<div class="row modes radiost">' + radioStations(c).map(n => '<button type="button" data-a="rplay" data-v="' + esc(n) + '"' + (n === cur ? ' class="primary"' : '') + '>' + esc(n) + '</button>').join('') + '</div>' +
+      '<div class="row modes radiost">' + radioStations(c).map(n => '<button type="button" data-a="rplay" data-v="' + esc(n) + '"' + (n === cur ? ' class="primary"' : '') + '>' + esc(radioName(c, n)) + '</button>').join('') + '</div>' +
       radioPresets(c) +
       (c.playing ? '<div class="row"><button type="button" data-a="rstop"' + (cur ? '' : ' disabled') + '>' + icon('stop') + 'Stopp</button></div>' : '') +
       (c.volume ? '<div class="row"><button type="button" data-a="rvol" data-v="-1" aria-label="leiser">' + icon('minus') + '</button><span class="bigval sm">' + vol + ' %</span><button type="button" data-a="rvol" data-v="1" aria-label="lauter">' + icon('plus') + '</button></div>' : '') +

@@ -545,6 +545,10 @@ sonos-radio (ohne Namen dort fragt es den WiiM nach seinem Gerätenamen). Nicht 
 Stream-Adressen fehlt es oft; dann sieht die Kachel aus wie bisher. Bestehende Radio-Kacheln bekommen das Cover beim
 nächsten Start von SmartView von selbst.
 
+**Eigene Namen:** Im Kachel-Dialog unter „Eigene Namen“ lassen sich Voreinstellungen und Sender für die Anzeige umbenennen,
+z. B. `Liked Songs=Paul; Chill Mix=Abends`. Das gilt für die Knöpfe im Bedienfenster und den Namen auf der Kachel; abgespielt
+wird weiter dieselbe Voreinstellung bzw. derselbe Sender. Groß-/Kleinschreibung spielt keine Rolle.
+
 **Tasten auf der großen Kachel:** Ist die Webradio-Kachel groß (Größe „groß“ oder 2 Zeilen hoch), liegen die wichtigsten
 Tasten direkt auf der Kachel: **⏮ / ■ bzw. ▶ / ⏭** (zurück / weiter nur bei WiiM-Räumen) und **− Lautstärke +**. Mit Cover
 steht das Bild links, Sender und Titel rechts daneben. **▶** startet in diesem Raum wieder, was zuletzt lief – die

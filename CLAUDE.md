@@ -836,6 +836,10 @@ switches/buttons on them.
   main `watchLists()` (in resubscribe) subscribes the objects of radio station + preset data points (`listIds`);
   `onObjectChange` refreshes their meta (`metaFrom()`) and pushes stateInfo to the app. sonos-radio itself reads WiiM
   presets only every 10 min (restart of its instance = at once). Adapter test (objectChange -> ws state with new states).
+- 0.86.0: owner wanted "Paul" instead of the WiiM preset "Liked Songs" (WiiM app renaming is unreliable for Liked Songs) ->
+  radio option `presetNames` ("Name=Anzeige; …", editor text field after "Weitere Räume", visible with an instance too).
+  app.js `radioName(c, name)` (case-insensitive) for preset buttons, station buttons (data-v stays the real name) and
+  `radioText()`. Per tile. Unit test + Playwright (scratch demo3.js: tile "Paul", button "Paul" sends preset 2).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

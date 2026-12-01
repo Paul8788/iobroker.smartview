@@ -140,3 +140,8 @@ test('layout: radio cover data point kept read only for the tile and its rooms',
     assert.ok(!tileWriteIds(t).includes('smartview.0.covers.sonos-radio_0_wz'));
     assert.deepEqual(coverIds(l).sort(), ['smartview.0.covers.sonos-radio_0_bad', 'smartview.0.covers.sonos-radio_0_wz']);
 });
+
+test('layout: own names of a radio tile are kept', () => {
+    const l = cleanLayout({ pages: [{ id: 'a', name: 'A', tiles: [{ id: 'r', type: 'radio', station: 'sonos-radio.0.rooms.wz.station', presetNames: 'Liked Songs=Paul; Chill Mix=Abends' }] }] });
+    assert.equal(l.pages[0].tiles[0].presetNames, 'Liked Songs=Paul; Chill Mix=Abends');
+});
