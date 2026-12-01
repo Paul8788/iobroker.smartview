@@ -1447,28 +1447,78 @@ function radioCover(c) {
   return badCovers.has(src) ? '' : src;
 }
 
+/** cover <img> elements before a re-render (keepCover puts them back if the new HTML shows the same pictures) */
+function coverImgs(root) {
+  return root ? [...root.querySelectorAll('img.rcov')] : [];
+}
+
 /**
- * After a re-render: the cover picture that is already shown stays (no flicker); a picture that fails is dropped -
- * the tile / sheet then looks as without a cover.
+ * After a re-render: cover pictures that are already shown stay (no flicker). A picture that fails is not asked again;
+ * `redraw` then draws the tile / sheet without it.
  */
-function keepCover(root, old) {
-  const nu = root.querySelector('img.rcov');
-  if (old && nu && old.getAttribute('src') === nu.getAttribute('src') && old.complete && old.naturalWidth) nu.replaceWith(old);
+function keepCover(root, olds, redraw) {
+  for (const nu of root.querySelectorAll('img.rcov')) {
+    const i = olds.findIndex(o => o.className === nu.className && o.getAttribute('src') === nu.getAttribute('src') && o.complete && o.naturalWidth);
+    if (i >= 0) nu.replaceWith(olds.splice(i, 1)[0]);
+  }
   root.querySelectorAll('img.rcov').forEach(img => {
     if (img.dataset.bound) return;
     img.dataset.bound = '1';
     img.addEventListener('error', () => {
-      badCovers.add(img.getAttribute('src'));
-      const box = img.closest('.rcoverbig');
-      if (box) return box.remove();
-      const tile = img.closest('.tile');
-      if (tile) {
-        tile.classList.remove('hascover');
-        tile.querySelectorAll('.rshade').forEach(x => x.remove());
-      }
-      img.remove();
+      const src = img.getAttribute('src');
+      if (badCovers.has(src)) return;
+      badCovers.add(src);
+      if (redraw) redraw();
     });
   });
+}
+
+/** what played last per room (key: the room's station data point) - so ▶ on the tile starts it again */
+function radioLast() {
+  if (!SV.radioLast) {
+    try {
+      SV.radioLast = JSON.parse(localStorage.getItem('sv.radioLast') || '{}') || {};
+    } catch (e) {
+      SV.radioLast = {};
+    }
+  }
+  return SV.radioLast;
+}
+
+/** while a room plays: remember its preset (WiiM app / Sonos favorite) or its station of the sonos-radio list */
+function radioRemember(c) {
+  if (!c.station || !radioPlaying(c)) return;
+  const p = c.preset ? Number(val(c.preset)) || 0 : 0;
+  const name = String(val(c.station) || '');
+  const now = p > 0 ? { preset: p } : radioStations(c).includes(name) ? { station: name } : null;
+  const all = radioLast();
+  if (!now || JSON.stringify(all[c.station]) === JSON.stringify(now)) return;
+  all[c.station] = now;
+  try {
+    localStorage.setItem('sv.radioLast', JSON.stringify(all));
+  } catch (e) {
+    // private mode: kept until the page reloads
+  }
+}
+
+/** ▶ on the tile: the last preset / station of this room again; else sonos-radio's own (last station or the first one) */
+function radioStart(c) {
+  const last = radioLast()[c.station];
+  if (last && last.preset && c.preset) return send(c.preset, last.preset);
+  if (last && last.station && radioStations(c).includes(last.station)) return send(c.station, last.station);
+  send(c.playing, true);
+}
+
+/** buttons on a big radio tile: ⏮ ■/▶ ⏭ (prev / next only with the control data point, e.g. WiiM) and − volume + */
+function radioTileCtl(c) {
+  const btn = (a, v, ic, lbl) => '<button type="button" data-a="' + a + '"' + (v === undefined ? '' : ' data-v="' + v + '"') + ' aria-label="' + lbl + '">' + icon(ic) + '</button>';
+  const play = [];
+  if (c.control) play.push(btn('rctl', 'prev', 'prev', 'zurück'));
+  if (c.playing) play.push(radioPlaying(c) ? btn('rstop', undefined, 'stop', 'Stopp') : btn('rstart', undefined, 'play', 'Start'));
+  if (c.control) play.push(btn('rctl', 'next', 'next', 'weiter'));
+  const vol = c.volume ? [btn('rvol', -1, 'minus', 'leiser'), '<span class="rvolv">' + Math.round(Number(val(c.volume)) || 0) + ' %</span>', btn('rvol', 1, 'plus', 'lauter')] : [];
+  if (!play.length && !vol.length) return '';
+  return '<div class="ctl rctlrow"><div class="rgrp">' + play.join('') + '</div>' + (vol.length ? '<div class="rgrp">' + vol.join('') + '</div>' : '') + '</div>';
 }
 
 /** [{label, station, …}] - the tile's own fields are room 1; null without more rooms */
@@ -2571,13 +2621,25 @@ function fillTile(el, t) {
     }
     case 'radio': {
       const c = radioCur(t);
+      radioRemember(c);
       const title = radioPlaying(c) && c.title ? String(val(c.title) || '') : '';
       const vol = c.volume ? fmt({ decimals: 0, unit: '%' }, c.volume) : null;
+      const big = t.size === 'l' || (t.sh || 0) >= 2;
+      const ctl = big ? radioTileCtl(c) : '';
       const cov = radioCover(c);
-      // album cover as the tile's picture, darkened towards the text
+      const sub = title ? '<div class="tsub">' + esc(title) + '</div>' : '';
+      const foot = c._circs ? circSwitcher(c) : label;
+      // album cover: blurred behind everything (nothing cut off), sharp and whole in front
       hasCover = Boolean(cov);
-      html = (cov ? '<img class="rcov rbg" src="' + esc(cov) + '" alt=""><span class="rshade"></span>' : '') + '<div class="row1">' + ic + '<span class="tval">' + esc(vol && vol.text !== '–' && radioPlaying(c) ? vol.text + ' %' : '') + '</span></div>' +
-        '<div class="big">' + esc(radioText(c)) + '</div>' + (title ? '<div class="tsub">' + esc(title) + '</div>' : '') + (c._circs ? circSwitcher(c) : label);
+      const bg = cov ? '<img class="rcov rbg" src="' + esc(cov) + '" alt=""><span class="rshade"></span>' : '';
+      if (cov && big) {
+        html = bg + '<div class="rnow"><img class="rcov rart" src="' + esc(cov) + '" alt="Cover"><div class="rtxt"><div class="big">' + esc(radioText(c)) + '</div>' + sub + '</div></div>' + foot + ctl;
+      } else {
+        const icx = cov ? '<span class="tic"><img class="rcov rthumb" src="' + esc(cov) + '" alt="Cover"></span>' : ic;
+        // a big tile shows the volume between − and + (not twice)
+        html = bg + '<div class="row1">' + icx + '<span class="tval">' + esc(!ctl && vol && vol.text !== '–' && radioPlaying(c) ? vol.text + ' %' : '') + '</span></div>' +
+          '<div class="big">' + esc(radioText(c)) + '</div>' + sub + foot + ctl;
+      }
       break;
     }
     case 'wallbox': {
@@ -2647,9 +2709,10 @@ function fillTile(el, t) {
   if (t.pin) html += '<span class="pinmark" title="mit PIN geschützt">' + icon('lock') + '</span>';
   if (t.type === 'switch' || t.type === 'dimmer' || t.type === 'blind') html += pendHtml(t);
   el.classList.toggle('hascover', hasCover);
-  const oldCover = el.querySelector('img.rcov');
+  el.classList.toggle('radiobig', t.type === 'radio' && (t.size === 'l' || (t.sh || 0) >= 2));
+  const oldCovers = coverImgs(el);
   el.innerHTML = html;
-  keepCover(el, oldCover);
+  keepCover(el, oldCovers, () => fillTile(el, t));
   if (t.type === 'appliances') fitApps(el);
   if (t.type === 'html') renderHtml(el.querySelector('.htmlhost'), val(t.state));
   bindControls(el, t);
@@ -2795,6 +2858,7 @@ function bindControls(el, t) {
       else if (a === 'clfan') climSend(t, 'fan', b.dataset.v);
       else if (a === 'rplay') send(radioCur(t).station, b.dataset.v);
       else if (a === 'rstop') send(radioCur(t).playing, false);
+      else if (a === 'rstart') radioStart(radioCur(t));
       else if (a === 'rpreset') send(radioCur(t).preset, Number(b.dataset.v));
       else if (a === 'rctl') send(radioCur(t).control, b.dataset.v);
       else if (a === 'rvol') radioVolStep(radioCur(t), Number(b.dataset.v));
@@ -3526,6 +3590,7 @@ function fillSheet(sh, t) {
       (info.length ? '<div class="mrows sheetrows">' + info.map(([k, v]) => '<div class="mrow"><span>' + k + '</span><b>' + v + '</b></div>').join('') + '</div>' : '');
   } else if (t.type === 'radio') {
     const c = radioCur(t);
+    radioRemember(c);
     const cur = radioPlaying(c) ? String(val(c.station) || '') : '';
     const info = [];
     if (cur && c.title && val(c.title)) info.push(['Titel', esc(String(val(c.title)))]);
@@ -3603,9 +3668,9 @@ function fillSheet(sh, t) {
   const hist = sh.querySelector('.histbox');
   // a map page in a frame must not reload with every status change
   const frame = sh.querySelector('iframe.robframe');
-  const oldCover = sh.querySelector('img.rcov');
+  const oldCovers = coverImgs(sh);
   sh.innerHTML = '<h3>' + tileIc(t) + '<span class="grow">' + esc(t.label || '') + '</span><button type="button" class="iconbtn" data-close aria-label="Schließen">' + icon('close') + '</button></h3>' + body;
-  keepCover(sh, oldCover);
+  keepCover(sh, oldCovers, () => fillSheet(sh, t));
   const slot = sh.querySelector('iframe.robframe');
   if (frame && slot && frame.dataset.src === slot.dataset.src) slot.replaceWith(frame);
   const hslot = sh.querySelector('.histslot');

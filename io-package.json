@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.84.0",
+    "version": "0.85.0",
     "news": {
+      "0.85.0": {
+        "en": "Radio tile: cover whole on a blurred background; big tile with buttons (prev / start-stop / next, volume)",
+        "de": "Webradio-Kachel: Cover vollständig vor unscharfem Hintergrund; große Kachel mit Tasten (zurück / Start-Stopp / weiter, Lautstärke)"
+      },
       "0.84.0": {
         "en": "Radio tile: album cover of WiiM rooms (asked from the WiiM, picture through SmartView)",
         "de": "Webradio-Kachel: Albumcover bei WiiM-Räumen (vom WiiM geholt, Bild über SmartView)"

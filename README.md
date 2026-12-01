@@ -66,7 +66,7 @@ ausschalten.
 | Mehrere Werte | bis zu 8 Datenpunkte mit Bezeichnung (z. B. Helligkeit Ost/West, 3 Temperaturfühler) | antippen = groß anzeigen |
 | Fensterübersicht | pro Fenster Name, Magnetkontakt (true = offen), optional Kipp-Kontakt und „umgekehrt“ | geschlossen (grün) / gekippt (orange) / offen (rot) mit „seit …“; oben die Anzahl offener Fenster |
 | HTML-Anzeige | Datenpunkt mit HTML-Text, z. B. eine Tabelle aus einem Skript (wie das VIS-Widget „Basic HTML“; dort steht er als `{datenpunkt}`) | aktualisiert sich live; Bilder des web-Adapters (VIS-Symbole) werden über SmartView geladen; Größe „groß“ = volle Breite |
-| Webradio | Sender-Datenpunkt eines Raums aus sonos-radio (Rest ergänzt sich), optional weitere Räume | antippen = Senderknöpfe, Stopp, Lautstärke; bei WiiM mit Albumcover (siehe unten) |
+| Webradio | Sender-Datenpunkt eines Raums aus sonos-radio (Rest ergänzt sich), optional weitere Räume | antippen = Senderknöpfe, Stopp, Lautstärke; bei WiiM mit Albumcover; groß: Tasten auf der Kachel (siehe unten) |
 | Fensterkontakt | Kontakt (true = offen), optional zweiter / Kipp-Kontakt | rot = offen, orange = gekippt; im Lageplan optional nur sichtbar, wenn nicht zu |
 | Luftentfeuchter / Klimagerät | Ein/Aus, optional Sollwert, Ist-Feuchte / -Temperatur, Betriebsart, Lüfter, Störung / Tank voll | antippen = Ein/Aus, Soll − / +, Betriebsart, Lüfter, Zeitschaltuhr |
 | Haus verlassen | – (nutzt die anderen Kacheln) | antippen = Übersicht + offene Fenster, „Haus verlassen“ schaltet (siehe unten) |
@@ -537,12 +537,19 @@ Wer nur einzelne Räume will: Instanz auf „keine“ stellen und den **Sender-D
 Gruppen (mehrere Räume gleichzeitig) stellt man weiter auf der Radio-Seite von sonos-radio zusammen (Link-Kachel).
 
 **Albumcover (WiiM):** Bei WiiM-Räumen holt SmartView das Cover des laufenden Titels selbst vom WiiM (Befehl
-`getMetaInfo` der WiiM-HTTP-API) und zeigt es als Bild der Kachel und groß im Bedienfenster. Die Cover-Adresse steht
+`getMetaInfo` der WiiM-HTTP-API) und zeigt es vollständig vor einem unscharfen, abgedunkelten Hintergrund aus demselben
+Bild (so wird auch ein Senderlogo nicht abgeschnitten) und groß im Bedienfenster. Die Cover-Adresse steht
 zusätzlich im Datenpunkt `smartview.0.covers.<Raum>` (z. B. für VIS). Das Bild lädt die App über SmartView, damit es auch am
 iPhone (HTTPS) erscheint. Welcher WiiM zu welchem Raum gehört, liest SmartView aus der WiiM-Liste in den Einstellungen von
 sonos-radio (ohne Namen dort fragt es den WiiM nach seinem Gerätenamen). Nicht jede Quelle liefert ein Cover – bei reinen
 Stream-Adressen fehlt es oft; dann sieht die Kachel aus wie bisher. Bestehende Radio-Kacheln bekommen das Cover beim
 nächsten Start von SmartView von selbst.
+
+**Tasten auf der großen Kachel:** Ist die Webradio-Kachel groß (Größe „groß“ oder 2 Zeilen hoch), liegen die wichtigsten
+Tasten direkt auf der Kachel: **⏮ / ■ bzw. ▶ / ⏭** (zurück / weiter nur bei WiiM-Räumen) und **− Lautstärke +**. Mit Cover
+steht das Bild links, Sender und Titel rechts daneben. **▶** startet in diesem Raum wieder, was zuletzt lief – die
+Voreinstellung der WiiM-App bzw. den Sender aus der Liste (merkt sich jedes Gerät selbst); weiß das Gerät das nicht, spielt
+sonos-radio seinen zuletzt gespielten Sender (oder den ersten der Liste).
 
 **Favoriten & Playlists** (sonos-radio 0.5.0+): Das Fenster der Kachel zeigt zusätzlich die **„Meine Sonos“-Favoriten und
 Sonos-Playlists** (bei WiiM die **Voreinstellungen der WiiM-App**) als Knöpfe und **⏮ / Pause / ⏭**. Bei schon vorhandenen

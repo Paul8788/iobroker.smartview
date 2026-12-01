@@ -825,6 +825,13 @@ switches/buttons on them.
   tile background (`.hascover`, `.rbg` + `.rshade` with z-index -1 in an isolated tile) and big in the sheet; `keepCover()`
   keeps the shown <img> over re-renders, failed pictures are dropped. Unit + adapter tests, Playwright with a fake WiiM.
   Not yet with a real WiiM.
+- 0.85.0: owner (real WiiM: station logo cut off on a wide tile) -> cover blurred behind (`.rbg` filter blur + scale) and
+  whole in front: small tile = `.rthumb` instead of the icon, big tile (size l or sh >= 2, class `radiobig`) = `.rnow`
+  (`.rart` square via container units cqw/cqh, object-fit contain, drop-shadow) + `.rtxt`. Big tile buttons
+  `radioTileCtl()`: rctl prev/next (with control), rstop / new `rstart`, rvol − value +. `rstart` -> `radioStart()`: last
+  preset / list station of the room from `radioRemember()` (localStorage sv.radioLast, key = station data point), else
+  playing=true (sonos-radio resume: last station or the first). `keepCover(root, olds, redraw)` keeps every shown cover
+  <img> by class + src; a failing picture -> badCovers + redraw. Icons prev / next. Playwright (scratch demo2.js).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.
