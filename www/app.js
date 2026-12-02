@@ -152,6 +152,7 @@ function tileIds(t) {
     .concat([t, ...(t.areas || [])].flatMap(a => (Array.isArray(a.detectors) ? a.detectors : []).flatMap(d => [d.open, d.deact])))
     .concat(['bright', 'rgb', 'red', 'green', 'blue', 'white', 'battery', 'connected', 'lat', 'lon', 'track', 'mapImage', 'confirmable', 'dirty', 'soc', 'range', 'charging', 'power', 'plugged', 'locked', 'mileage', 'updated', 'climate', 'charge'].map(k => t[k]))
     .concat(t.type === 'robot' ? (t.zones || []).map(z => z.state) : [])
+    .concat(t.type === 'blind' ? [t.slat, t.slatStatus] : [])
     .concat(['ready', 'openText', 'alarmText', 'station', 'playing', 'volume', 'title', 'group', 'online', 'cover', 'tilt', 'target', 'temp', 'fan', 'preAlarm', 'faultText', 'disabledText', 'lastMsg', 'connection', 'fault', 'disabled'].map(k => t[k]))
     .concat(t.type === 'fire' ? (t.detectors || []).flatMap(d => [d.state, d.alarm, d.fault, d.off, d.mode]) : [])
     .concat((t.rooms || []).flatMap(r => RADIO_KEYS.map(k => r[k])))
@@ -322,6 +323,24 @@ function blindText(t) {
 /** Words for the blind buttons (awning: retract / extend). */
 function blindWords(t) {
   return t.kind === 'awning' ? ['Einfahren', 'Ausfahren'] : ['Auf', 'Ab'];
+}
+
+/** Slats as percent open (100 = horizontal); KNX DPT 5.001: 0 % = open, 100 % = closed, "Lamellen-Prozent umdrehen" swaps it. */
+function slatOpen(t) {
+  const p = Math.max(0, Math.min(100, toNum(val(t.slatStatus || t.slat))));
+  return t.slatInvert ? p : 100 - p;
+}
+
+function slatText(t) {
+  const s = st(t.slatStatus || t.slat);
+  if (!s || s.missing || s.val === null || s.val === undefined || s.val === '') return '–';
+  const o = Math.round(slatOpen(t));
+  return o >= 99 ? 'Offen' : o <= 1 ? 'Zu' : o + ' % offen';
+}
+
+function slatWrite(t, openPercent) {
+  if (blindBlocked(t) || !t.slat) return;
+  send(t.slat, t.slatInvert ? openPercent : 100 - openPercent);
 }
 
 // ---------------- wind/rain lock (set by the adapter, sent as {type:'locks'}) ----------------
@@ -3191,6 +3210,11 @@ function bindControls(el, t) {
     r.addEventListener('click', e => e.stopPropagation());
     r.addEventListener('input', () => {
       if (r.dataset.kind === 'bright') return;
+      if (r.dataset.kind === 'slat') {
+        const so = el.querySelector('[data-out-slat]');
+        if (so) so.textContent = r.value + ' % offen';
+        return;
+      }
       if (out) out.textContent = r.dataset.kind === 'blind' ? r.value + ' % offen' : r.value + ' %';
     });
     r.addEventListener('change', () => {
@@ -3198,6 +3222,7 @@ function bindControls(el, t) {
       if (SV.editing) return;
       const v = Number(r.value);
       if (r.dataset.kind === 'blind') blindWrite(t, v);
+      else if (r.dataset.kind === 'slat') slatWrite(t, v);
       else if (r.dataset.kind === 'bright') send(t.bright, Math.max(1, v));
       else {
         rememberLevel(t, v);
@@ -3806,6 +3831,8 @@ function fillSheet(sh, t) {
     const w = blindWords(t);
     body = '<div class="bigval" data-out>' + blindText(t) + '</div>' +
       (blindLock(t) ? '' : '<input type="range" data-kind="blind" min="0" max="100" step="5" value="' + Math.round(blindOpen(t)) + '">') +
+      (t.slat && !blindLock(t) ? '<div class="slatlbl">Lamellen <b data-out-slat>' + slatText(t) + '</b></div>' +
+        '<input type="range" data-kind="slat" min="0" max="100" step="5" value="' + Math.round(slatOpen(t)) + '">' : '') +
       '<div class="row"><button type="button" data-a="up">' + icon('up') + w[0] + '</button>' +
       (t.stop ? '<button type="button" data-a="stop">' + icon('stop') + 'Stopp</button>' : '') +
       '<button type="button" data-a="down">' + icon('down') + w[1] + '</button></div>';

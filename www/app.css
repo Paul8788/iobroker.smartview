@@ -271,6 +271,8 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 
 .sheet .row { display: flex; gap: 10px; margin: 10px 0; }
 .sheet .row button { flex: 1; padding: 14px 0; display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 16px; border-radius: 14px; }
 .sheet input[type=range] { width: 100%; height: 44px; }
+.sheet .slatlbl { display: flex; justify-content: space-between; margin: 10px 2px 0; color: var(--muted, inherit); font-size: 15px; }
+.sheet .slatlbl b { color: var(--fg); font-variant-numeric: tabular-nums; }
 .sheet input[type=range]::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; }
 .sheet input[type=range]::-webkit-slider-thumb { width: 36px; height: 36px; margin-top: -11px; }
 @media (max-width: 699px) {

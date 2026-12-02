@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.88.0",
+    "version": "0.89.0",
     "news": {
+      "0.89.0": {
+        "en": "Blind tile: optional slat position in % (venetian blinds, KNX DPT 5.001) with feedback - second slider \"Lamellen\" in the sheet",
+        "de": "Rollladen-Kachel: optional Lamellen-Position in % (Raffstore / Jalousie, KNX DPT 5.001) mit Rückmeldung – zweiter Schieber „Lamellen“ im Bedienfenster"
+      },
       "0.88.0": {
           "en": "New tile Overview / family calendar: date, open windows, lights on, alarm, appliances, waste, own values and the events of Google / iCloud / Outlook calendars (iCal links)",
           "de": "Neue Kachel Übersicht / Familienkalender: Datum, offene Fenster, eingeschaltete Lichter, Alarm, Geräte, Müll, eigene Werte und die Termine aus Google-, iCloud- und Outlook-Kalendern (iCal-Links)"

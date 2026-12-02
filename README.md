@@ -63,7 +63,7 @@ ausschalten.
 | Dimmer | Helligkeit 0–100, optional Ein/Aus, Rückmeldung | antippen = ein/aus, Schieberegler |
 | Saug- / Mähroboter | jede Marke: Zustand, Akku, Fehler, Tasten; Vorlagen für dreame, husqvarna-automower und roomba (iRobot) | antippen = Start / Pause / Heim, Bereiche, Karte (siehe unten) |
 | Farblicht / RGBW | Ein/Aus, Helligkeit, Farbe (z. B. Shelly RGBW), optional KNX-Taster | antippen = Farben, Farbwechsel, Helligkeit (siehe unten) |
-| Rollladen | Position, optional Stopp, Rückmeldung; „100 % = geschlossen“ für KNX | ▲ ■ ▼, antippen = Schieberegler |
+| Rollladen | Position, optional Stopp, Rückmeldung; „100 % = geschlossen“ für KNX; bei Raffstore / Jalousie optional Lamellen-Position + Rückmeldung | ▲ ■ ▼, antippen = Schieberegler (Behang, Lamellen) |
 | Anzeige | beliebiger Wert mit Einheit, Texte (`true=Offen;false=Zu`), rot hervorheben | antippen = Details |
 | Taste | schreibt einen festen Wert (Szene, Tor-Impuls), optional mit Rückfrage | antippen |
 | Heizung / Raumregler | Sollwert, optional: Rückmeldung Sollwert, Raumtemperatur, Luftfeuchte, Betriebsart + Rückmeldung, Heizt/Stellgröße, Fenster | antippen = − / +, Betriebsart umschalten |

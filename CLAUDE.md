@@ -870,8 +870,15 @@ switches/buttons on them.
   for missingIds), `refreshOverview()` on calendar / apps / waste messages and every 30 s. CSS: `.calbox` is a size
   container - below 470 px the day label stands above its events. Icon `calendar`. Unit tests (test/calendar.test.js,
   three time zones) + adapter test + Playwright (scratchpad sv/ov-demo.js: desktop, phone, sheet, editor, live change).
-  Not yet with the owner's real calendars: the family uses Google Calendar and iCloud (guide also covers Outlook);
-  the owner's firewall must let the ioBroker host reach calendar.google.com and the pNN-caldav.icloud.com host of the link.
+  In use with the owner's real calendars since 2.12.2026 (Google Calendar + iCloud, owner: "termine stimmen"); the
+  ioBroker host must reach calendar.google.com and the pNN-caldav.icloud.com host of the link.
+- 0.89.0: owner wants to set the position of his KNX venetian blinds (Raffstores) in % and the slat angle -> blind fields
+  `slat` (w, slat position %, KNX DPT 5.001: 0 = open/horizontal, 100 = closed), `slatStatus` (r) and tick `slatInvert`
+  (swaps it). app.js `slatOpen()` / `slatText()` / `slatWrite()` (blocked like the blind by wind/rain lock), second range
+  `data-kind="slat"` with label `.slatlbl` in the blind sheet only when `slat` is set; tile text unchanged; tileIds adds
+  slat + slatStatus for blinds. Not in entries, lite view, HomeKit or wind/rain protection. Owner's openknx has per blind
+  only `Rollo_X_fahren` / `_stop` (1 bit) + `Rollo_STAT.STAT_X_Behang` / `_Lamelle` (%); absolute positions only for the
+  groups `Zentral_Funktionen.Position_Rollo_SÜD|OST|WEST` (+ `_Lamelle`) - per blind % needs new group addresses in ETS.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

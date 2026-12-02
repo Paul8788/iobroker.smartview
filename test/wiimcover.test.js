@@ -151,3 +151,23 @@ test('layout: radio tile can hide the station list', () => {
     assert.equal(l.pages[0].tiles[0].hideStations, true);
     assert.equal(l.pages[0].tiles[1].hideStations, undefined);
 });
+
+test('layout: blind tile with slat position (Lamellen) - kept, read and writable', () => {
+    const K = 'openknx.0.Wohnhaus.';
+    const l = cleanLayout({ pages: [{ id: 'a', name: 'A', tiles: [
+        { id: 'b', type: 'blind', state: K + 'Pos', stop: K + 'Stop', status: K + 'PosStat', slat: K + 'Lam', slatStatus: K + 'LamStat', slatInvert: true },
+        { id: 'c', type: 'blind', state: K + 'Fahren', slat: '   ', slatInvert: false },
+    ] }] });
+    const [b, c] = l.pages[0].tiles;
+    assert.equal(b.slat, K + 'Lam');
+    assert.equal(b.slatStatus, K + 'LamStat');
+    assert.equal(b.slatInvert, true);
+    assert.equal(c.slat, undefined);
+    assert.notEqual(c.slatInvert, true);
+    const ids = stateIds(l);
+    assert.ok(ids.read.includes(K + 'Lam') && ids.read.includes(K + 'LamStat'));
+    assert.ok(ids.write.includes(K + 'Lam') && !ids.write.includes(K + 'LamStat'));
+    const w = tileWriteIds(b);
+    assert.ok(w.includes(K + 'Lam'));
+    assert.ok(!w.includes(K + 'LamStat'));
+});
