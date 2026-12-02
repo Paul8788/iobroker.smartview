@@ -21,6 +21,7 @@ const TYPE_LABELS = {
   windows: 'Fensterübersicht (offen / gekippt / zu)',
   appliances: 'Haushaltsgeräte (Waschmaschine, Trockner … – Aus / Läuft / Fertig)',
   waste: 'Müllabfuhr (Kalender aus der Müll App / iCal)',
+  weather: 'Wetter & PV-Prognose (Vorhersage für 7 Tage)',
   overview: 'Übersicht / Familienkalender (offene Fenster, Licht, Termine …)',
   heading: 'Überschrift',
   energy: 'Energiefluss (PV, Netz, Batterie – Adapter energie)',
@@ -229,6 +230,19 @@ const TYPE_FIELDS = {
     ['notify', 'Erinnerung am Vorabend (Push / Telegram / WhatsApp)', 'check', 'z. B. „Morgen: Restmüll, Bio“ – nur wenn am nächsten Tag etwas abgeholt wird.'],
     ['notifyTime', 'Uhrzeit der Erinnerung', 'text', 'Standard 19:00'],
     ['channels', 'Mitteilung senden an', 'channels'],
+  ],
+  weather: [
+    ['planes', 'PV-Anlage (Dachflächen, optional)', 'pvplanes'],
+    ['pvToday', 'PV-Ertrag heute (optional)', 'state-r', 'Tageszähler in kWh oder Wh, z. B. foxesscloud.0.report.day.generation – steht neben der Prognose („6,9 / 8,2 kWh“) und wird für den Vergleich Prognose ↔ tatsächlich gebraucht.'],
+    ['pvPower', 'PV-Leistung jetzt (optional)', 'state-r', 'kW oder W, z. B. foxesscloud.0.pvPower'],
+    ['pvLearn', 'Prognose an die echten Erträge anpassen (lernt mit)', 'check', 'Braucht „PV-Ertrag heute“. SmartView vergleicht jeden Tag Prognose und Ertrag und rechnet ab 3 Tagen mit dem typischen Verhältnis der letzten 14 Tage. Tage mit viel zu wenig Ertrag (Schnee auf den Modulen, Störung) zählen nicht.'],
+    ['pvFactor', 'Anlagen-Faktor in % (optional)', 'number', 'Standard 85: Verluste von Wechselrichter, Kabeln, Verschmutzung. Liefert die Anlage dauerhaft mehr oder weniger als vorhergesagt, hier anpassen (oder den Haken oben setzen).'],
+    ['pvMax', 'Wechselrichter höchstens (kW, optional)', 'number', 'z. B. 10 – mehr gibt der Wechselrichter nicht ab, auch wenn die Module mehr liefern könnten.'],
+    ['temp', 'Eigene Außentemperatur (optional)', 'state-r', 'z. B. die Wetterstation am Dach – wird groß angezeigt statt der Temperatur aus der Vorhersage.'],
+    ['wind', 'Eigener Wind (optional)', 'state-r', 'm/s wird in km/h umgerechnet.'],
+    ['wxDays', 'Tage auf der Kachel', 'number', 'Standard 7 (heute + 6 Tage), 3 bis 7. Antippen zeigt alle Tage, den Verlauf der nächsten Stunden und die PV-Details.'],
+    ['lat', 'Breitengrad (optional)', 'text', 'Leer = Standort aus den ioBroker-Systemeinstellungen (Admin → ⚙ System → Breite / Länge), z. B. 46.62'],
+    ['lon', 'Längengrad (optional)', 'text', 'z. B. 14.31'],
   ],
   overview: [
     ['calSources', 'Familienkalender', 'calsrc'],
@@ -1779,6 +1793,85 @@ const Editor = (() => {
     return { type: 'custom', get: () => read().filter(r => r.url) };
   }
 
+  /** Roof planes of the PV plant for the forecast: name, kWp, tilt, direction (azimuth: south 0, east −90, west 90). */
+  function pvPlanesField(box, rows) {
+    const wrap = document.createElement('div');
+    wrap.className = 'rules';
+    const guide = document.createElement('details');
+    guide.className = 'guide';
+    guide.open = !rows.length;
+    guide.innerHTML = '<summary>So trägst du die PV-Anlage ein</summary>' +
+      '<p>Für jede <b>Dachfläche</b> (Module in die gleiche Richtung) eine Zeile – z. B. „Süd/Ost“ und „Süd/West“ wie die zwei Strings am Wechselrichter.</p><ol>' +
+      '<li><b>kWp</b>: Leistung der Module dieser Fläche (Anzahl × Watt pro Modul ÷ 1000, z. B. 14 × 430 W = 6,02 kWp). Steht im Angebot oder auf dem Datenblatt.</li>' +
+      '<li><b>Neigung</b>: 0° = flach liegend, 90° = an der Wand. Ein übliches Ziegeldach hat 25–45°.</li>' +
+      '<li><b>Richtung</b>, in die die Module schauen: Süd = 0, Südwest = 45, West = 90, Südost = −45, Ost = −90, Nord = 180. Genauer geht es mit einer Karten-App (Satellitenbild) oder einem Kompass.</li></ol>' +
+      '<p>Die Vorhersage kommt von <b>Open-Meteo</b> (kostenlos, ohne Anmeldung): Sonneneinstrahlung auf die geneigte Fläche + Temperatur der Module. Der ioBroker muss <code>api.open-meteo.com</code> erreichen dürfen (Firewall). Ohne Dachflächen zeigt die Kachel nur das Wetter.</p>';
+    box.appendChild(guide);
+    field(box, 'Dachflächen', wrap);
+    const list = rows.map(r => ({ ...r }));
+    let rowInputs = [];
+    const read = () => rowInputs.map(x => ({ label: x.label.value.trim(), kwp: x.kwp.value === '' ? '' : Number(x.kwp.value), tilt: x.tilt.value === '' ? '' : Number(x.tilt.value), azimuth: Number(x.azimuth.value) }));
+    const DIRS = [['180', 'Nord (180)'], ['-135', 'Nordost (−135)'], ['-90', 'Ost (−90)'], ['-68', 'Ost-Südost (−68)'], ['-45', 'Südost (−45)'], ['-23', 'Süd-Südost (−23)'], ['0', 'Süd (0)'], ['23', 'Süd-Südwest (23)'], ['45', 'Südwest (45)'], ['68', 'West-Südwest (68)'], ['90', 'West (90)'], ['135', 'Nordwest (135)']];
+    function draw() {
+      wrap.textContent = '';
+      rowInputs = [];
+      list.forEach((r, i) => {
+        const b = document.createElement('div');
+        b.className = 'rule';
+        const x = {};
+        x.label = field(b, 'Name (optional)', textInput(r.label));
+        x.label.placeholder = 'z. B. Süd/Ost';
+        x.kwp = field(b, 'Leistung (kWp)', textInput(r.kwp, 'number'));
+        x.kwp.placeholder = 'z. B. 6,02';
+        x.tilt = field(b, 'Neigung (Grad)', textInput(r.tilt === undefined ? 30 : r.tilt, 'number'));
+        // direction: the usual ones to choose, an exact value stays as it is
+        const az = r.azimuth === undefined || r.azimuth === '' ? 0 : Number(r.azimuth);
+        const opts = DIRS.some(d => Number(d[0]) === az) ? DIRS : DIRS.concat([[String(az), 'eigener Wert (' + az + ')']]).sort((p, q) => Number(p[0]) - Number(q[0]));
+        x.azimuth = field(b, 'Richtung der Module', select(opts, String(az)), 'Genauer Wert (z. B. −38): unten bei „Richtung genau“ eintragen.');
+        const exact = field(b, 'Richtung genau (Grad, optional)', textInput('', 'number'));
+        exact.placeholder = 'Süd 0, Ost −90, West 90';
+        exact.addEventListener('change', () => {
+          if (exact.value === '' || !Number.isFinite(Number(exact.value))) return;
+          const v = Math.max(-180, Math.min(180, Math.round(Number(exact.value))));
+          const cur = read();
+          cur[i].azimuth = v;
+          list.splice(0, list.length, ...cur);
+          draw();
+        });
+        const tools = document.createElement('div');
+        tools.className = 'buttons';
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'danger';
+        del.textContent = 'Fläche entfernen';
+        del.onclick = () => {
+          const cur = read();
+          cur.splice(i, 1);
+          list.splice(0, list.length, ...cur);
+          draw();
+        };
+        tools.appendChild(del);
+        b.appendChild(tools);
+        rowInputs.push(x);
+        wrap.appendChild(b);
+      });
+      if (list.length < 6) {
+        const add = document.createElement('button');
+        add.type = 'button';
+        add.textContent = '+ Dachfläche';
+        add.onclick = () => {
+          const cur = read();
+          cur.push({ label: '', kwp: '', tilt: 30, azimuth: 0 });
+          list.splice(0, list.length, ...cur);
+          draw();
+        };
+        wrap.appendChild(add);
+      }
+    }
+    draw();
+    return { type: 'custom', get: () => read().filter(r => Number(r.kwp) > 0) };
+  }
+
   /** Family calendars of an overview tile: name, iCal link, colour (Google / iCloud / Outlook guide). */
   function calSourcesField(box, rows) {
     const wrap = document.createElement('div');
@@ -2124,6 +2217,7 @@ const Editor = (() => {
         else if (kind === 'sensors') inputs[key] = sensorsField(body, t[key] || []);
         else if (kind === 'wastesrc') inputs[key] = wasteSourcesField(body, t[key] && t[key].length ? t[key] : [{ label: '', url: '' }]);
         else if (kind === 'calsrc') inputs[key] = calSourcesField(body, t[key] && t[key].length ? t[key] : [{ label: '', url: '' }]);
+        else if (kind === 'pvplanes') inputs[key] = pvPlanesField(body, t[key] || []);
         else if (kind === 'statelist') inputs[key] = stateListField(body, label, help, t[key] || []);
         else if (kind === 'robotmap') {
           const r = robotMapField(body, t);

@@ -125,13 +125,14 @@ const ChartView = (() => {
   /**
    * @param {HTMLElement} box
    * @param {object} data answer of /api/history
-   * @param {object} [opts] {compact: true on tiles (lower, fewer labels), yMin, yMax, height (px for all panels)}
+   * @param {object} [opts] {compact: true on tiles (lower, fewer labels), yMin, yMax, height (px for all panels),
+   *   noLast: legend without the newest value (forecasts: the last point is the end of the range, not "now")}
    */
   function draw(box, data, opts) {
     opts = opts || {};
     box._chart = { data, opts };
     box.classList.add('chartv');
-    const series = (data.series || []).map((s, i) => ({ ...s, color: 'var(--c' + ((i % 8) + 1) + ')' }));
+    const series = (data.series || []).map((s, i) => ({ ...s, color: s.color || 'var(--c' + ((i % 8) + 1) + ')' }));
     if (!series.length) {
       box.innerHTML = '<p class="muted">Kein Datenpunkt gewählt.</p>';
       return;
@@ -250,7 +251,7 @@ const ChartView = (() => {
     // legend for 2+ data points: colour + name + newest value (identity never by colour alone)
     const last = s => (s.points.length ? s.points[s.points.length - 1][1] : null);
     const legend = series.length > 1
-      ? '<div class="chlegend">' + series.map(s => '<span><i style="background:' + s.color + '"></i>' + esc(s.label) + ' <b>' + esc(fmtVal(last(s), s)) + '</b></span>').join('') + '</div>'
+      ? '<div class="chlegend">' + series.map(s => '<span><i style="background:' + s.color + '"></i>' + esc(s.label) + (opts.noLast ? '' : ' <b>' + esc(fmtVal(last(s), s)) + '</b>') + '</span>').join('') + '</div>'
       : '';
     // hints: not recorded / nothing in the time range / errors
     const notes = [];

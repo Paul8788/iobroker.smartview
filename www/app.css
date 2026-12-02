@@ -454,6 +454,109 @@ pre.reccodes { user-select: all; background: var(--card, rgba(127,127,127,.12));
 .tile.windows, .tile.appliances { grid-column: 1 / -1; height: auto; overflow: visible; }
 .tile.appliances.size-w { grid-column: span 2; }
 .tile.waste { grid-column: span 2; height: auto; overflow: visible; }
+/* weather + PV forecast: a strip over the whole width (now | days | PV), taller = next 24 hours below */
+.tile.weather { grid-column: 1 / -1; padding: 10px 14px; gap: 8px; container-type: inline-size; }
+.tile.weather.size-l { grid-row: span 2; height: calc(2 * var(--th) + var(--gap)); }
+.lrow.weather.htmlrow { display: block; container-type: inline-size; }
+.wx { flex: 1 1 auto; min-height: 0; display: flex; gap: 14px; align-items: stretch; }
+.tile.weather.wxtall .wx { flex: 0 0 auto; height: calc(var(--th) - 22px); }
+.wxwait { display: flex; align-items: center; gap: 10px; color: var(--muted); margin: auto 0; }
+.wxnow { flex: 0 0 auto; width: 200px; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.wxnowtop { display: flex; align-items: center; gap: 8px; }
+.wxi { width: 38px; height: 38px; flex: none; display: block; overflow: visible; }
+.wxi.big { width: 56px; height: 56px; }
+.wxi.huge { width: 84px; height: 84px; }
+.wxtemp { font-size: 34px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wxtemp small { font-size: 16px; font-weight: 500; color: var(--muted); margin-left: 3px; }
+.wxtxt { margin-top: 5px; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wxsub { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wxdays { flex: 1 1 auto; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(62px, 1fr); gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.wxdays::-webkit-scrollbar, .wxhours::-webkit-scrollbar { display: none; }
+.wxday { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 3px 2px; border-radius: 12px; font-variant-numeric: tabular-nums; }
+.wxday.today { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.wxday .wd { font-size: 13px; font-weight: 600; color: var(--muted); }
+.wxday.today .wd { color: var(--fg); }
+.wxday .wt { font-size: 14px; white-space: nowrap; }
+.wxday .wt b { font-weight: 700; }
+.wxday .wt span { color: var(--muted); margin-left: 5px; }
+.wxday .wr, .wxday .wpv, .wxhour .wr, .wxhour .wpv { min-height: 14px; display: flex; align-items: center; gap: 2px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.wxday .wpv, .wxhour .wpv { color: var(--on); }
+.wxday .wpv small { margin-left: 2px; font-size: 10px; }
+.wxs { width: 11px; height: 11px; flex: none; }
+.wxs.drop { fill: #4aa3ff; }
+.wxs.flake { fill: none; stroke: #8ec5f5; stroke-width: 1.4; stroke-linecap: round; }
+.wxs.panel { width: 13px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; }
+.wxpv { flex: 0 0 215px; min-width: 0; border-left: 1px solid var(--line); padding-left: 14px; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+.wxpv .pvh { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.wxpv .pvh .wxs { color: var(--on); }
+.wxpv .pvbig { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wxpv .pvbig small { font-size: 13px; font-weight: 500; color: var(--muted); }
+.wxpv .pvbar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.wxpv .pvbar i { display: block; height: 100%; border-radius: 3px; background: var(--on); }
+.wxpv .pvline { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wxpv .pvline b { color: var(--fg); font-weight: 600; }
+.wxhours { flex: 1 1 auto; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(46px, 1fr); gap: 2px; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--line); padding-top: 6px; }
+.wxhour { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.wxhour .wh { font-size: 12px; color: var(--muted); }
+.wxhour .wxi { width: 30px; height: 30px; }
+.wxhour .wht { font-size: 14px; font-weight: 600; }
+.wxerr { font-size: 12px; color: var(--warn); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container (max-width: 860px) { .wxpv { display: none; } }
+@container (max-width: 520px) {
+  .wxnow { width: 112px; }
+  .wxi.big { width: 40px; height: 40px; }
+  .wxtemp { font-size: 25px; }
+  .wxtemp small { display: none; }
+  .wxsub { display: none; }
+  .wxtxt { font-size: 13px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .wxdays { grid-auto-columns: minmax(54px, 1fr); }
+  .wxday .wpv small { display: none; }
+}
+/* weather symbols (www/weatherlogic.js): sun, moon, clouds, rain, snow, fog, lightning */
+.wxi .s { fill: #f5b83d; }
+.wxi .sr line { stroke: #f5b83d; stroke-width: 3; stroke-linecap: round; }
+.wxi .m { fill: #d5dbe3; }
+.wxi .c { fill: #c3cad3; }
+.wxi .k { fill: #8d97a3; }
+.wxi .r line { stroke: #4aa3ff; stroke-width: 3; stroke-linecap: round; }
+.wxi .n circle { fill: #dff0ff; }
+.wxi .f line { stroke: #aab3be; stroke-width: 3.5; stroke-linecap: round; }
+.wxi .b { fill: #f5b83d; }
+html[data-theme="light"] .wxi .m { fill: #9aa6b6; }
+html[data-theme="light"] .wxi .c { fill: #cdd3da; }
+html[data-theme="light"] .wxi .k { fill: #8a94a0; }
+html[data-theme="light"] .wxi .n circle { fill: #7db8ec; }
+html[data-theme="light"] .wxi .f line { stroke: #9aa5b1; }
+@media (prefers-color-scheme: light) {
+  html[data-theme="auto"] .wxi .m { fill: #9aa6b6; }
+  html[data-theme="auto"] .wxi .c { fill: #cdd3da; }
+  html[data-theme="auto"] .wxi .k { fill: #8a94a0; }
+  html[data-theme="auto"] .wxi .n circle { fill: #7db8ec; }
+  html[data-theme="auto"] .wxi .f line { stroke: #9aa5b1; }
+}
+/* weather sheet */
+.sheet.wxsheet { width: min(760px, 100%); }
+.wxdays.more, .wxhours.more { -webkit-mask-image: linear-gradient(to right, #000 82%, transparent); mask-image: linear-gradient(to right, #000 82%, transparent); }
+.wxsheet .wxsnow { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+.wxsheet .wxsnow .wxtemp { font-size: 44px; }
+.wxsheet .wxsnow .wxtxt { font-size: 17px; white-space: normal; }
+.wxsheet .wxrows { margin: 4px 0 14px; }
+.wxsheet .wxrows .mrow { font-size: 16px; padding: 7px 0; }
+.wxsheet .wxchart { margin: 6px 0 14px; }
+.wxsheet .wxh { display: flex; align-items: center; gap: 8px; margin: 16px 0 4px; font-size: 16px; }
+.wxsheet .wxh .wxs { width: 18px; height: 16px; color: var(--on); }
+.wxtablebox { overflow-x: auto; margin: 4px 0 10px; }
+.wxtable { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.wxtable th { text-align: left; font-weight: 500; font-size: 12.5px; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.wxtable td { padding: 6px; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+.wxtable .num { text-align: right; }
+.wxtable td small { display: block; font-size: 11.5px; color: var(--muted); }
+.wxtable td .wxs { margin-right: 2px; vertical-align: -1px; }
+.wxtable .wtd b { display: block; }
+.wxtable .wti { display: flex; align-items: center; gap: 8px; white-space: normal; min-width: 150px; }
+.wxtable .wti .wxi { width: 34px; height: 34px; }
+.wxtable .wpvc { color: var(--on); font-weight: 600; }
+.wxsheet .wxsrc a { color: inherit; }
 .tile.waste.size-l { grid-column: 1 / -1; }
 .lrow.waste.htmlrow { display: block; }
 .tile.appliances.size-l { grid-row: auto; height: auto; }

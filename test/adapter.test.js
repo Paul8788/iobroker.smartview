@@ -1666,6 +1666,124 @@ test('adapter: waste calendar tile (fetch iCal, reminder once the evening before
     assert.equal(sent[0][3], 'waste-start/m');
 });
 
+test('adapter: weather + PV forecast tile (Open-Meteo, data points forecast.*, real yield, learning, errors)', async t => {
+    const { answer } = require('./fake-openmeteo');
+    const H = 3600000;
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const off = -start.getTimezoneOffset() * 60;
+    const asked = [];
+    let fail = false;
+    // sunny from 10 to 15 h every day: plane with tilt 30 gets 400 W/m², the others 200
+    const om = http.createServer((req, res) => {
+        const q = new URL(req.url, 'http://x').searchParams;
+        asked.push(q);
+        if (fail) {
+            res.writeHead(500, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: true, reason: 'Wartung' }));
+            return;
+        }
+        const v = q.get('tilt') === '30' ? 400 : 200;
+        const gti = q.get('tilt') ? tm => (new Date(tm).getHours() >= 11 && new Date(tm).getHours() <= 15 ? v : 0) : undefined;
+        const a = answer({ start: start.getTime(), days: Number(q.get('forecast_days')), off, temp: () => 10, gti, current: q.has('current') });
+        if (!q.has('current')) {
+            delete a.daily;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(a));
+    });
+    await new Promise(r => om.listen(0, '127.0.0.1', r));
+    t.after(() => om.close());
+    const { adapter, api, port } = await startAdapter(t, {}, a => {
+        a.objects['system.config'] = { type: 'config', common: { latitude: 48.21, longitude: 16.37 } };
+        a.weatherBase = `http://127.0.0.1:${om.address().port}/v1/forecast`;
+        a.add('fox.0.day', { name: 'PV heute', type: 'number', role: 'value.energy', unit: 'kWh' }, 3.2);
+        a.add('fox.0.pv', { name: 'PV', type: 'number', role: 'value.power', unit: 'W' }, 2100);
+    });
+    const tile = { id: 'w', type: 'weather', label: 'Wetter', pvToday: 'fox.0.day', pvPower: 'fox.0.pv', pvLearn: true,
+        planes: [{ label: 'Süd/Ost', kwp: 6, tilt: 30, azimuth: -45 }, { label: 'Süd/West', kwp: 4, tilt: 25, azimuth: 45 }] };
+    const saved = await api('layout', { method: 'PUT', body: JSON.stringify({ pages: [{ id: 'start', name: 'Start', free: true, cols: 12, tiles: [tile] }] }) });
+    assert.equal(saved.status, 200);
+    await until(() => adapter.weatherInfo()['start/w'] && adapter.weatherInfo()['start/w'].updated);
+    let info = adapter.weatherInfo()['start/w'];
+    assert.equal(info.error, '');
+    assert.equal(asked.length, 2, 'weather + plane 1 in one request, plane 2 in a second');
+    assert.equal(asked[0].get('latitude'), '48.21');
+    assert.equal(asked[0].get('tilt'), '30');
+    assert.equal(asked[0].get('azimuth'), '-45');
+    assert.equal(asked[1].get('tilt'), '25');
+    assert.equal(info.data.days.length, 7);
+    assert.equal(info.data.pv, true);
+    // 5 sunny hours: 6 kWp at 400 W/m² + 4 kWp at 200 W/m², cells 10 + 12 / 10 + 6 °C, plant factor 85 %
+    const hour = (6 * 0.4 * (1 - 0.0037 * (22 - 25)) + 4 * 0.2 * (1 - 0.0037 * (16 - 25))) * 0.85;
+    assert.ok(Math.abs(info.data.days[0].pv - 5 * hour) < 0.05, `today ${info.data.days[0].pv}`);
+    assert.equal(info.learn.days, 0, 'nothing learned yet');
+
+    // data points for the header / scripts
+    await until(() => adapter.foreign['smartview.0.forecast.pvTomorrow'] && adapter.foreign['smartview.0.forecast.pvTomorrow'].val > 0);
+    assert.equal(adapter.foreign['smartview.0.forecast.pvToday'].val, info.data.days[0].pv);
+    assert.equal(adapter.objects['smartview.0.forecast.pvToday'].common.unit, 'kWh');
+    assert.match(adapter.foreign['smartview.0.forecast.today'].val, /^Bedeckt 5° \/ −3°$/);
+    assert.match(adapter.foreign['smartview.0.forecast.tomorrow'].val, /^Leichter Regen /);
+
+    // the page gets the forecast with the init
+    const c = wsClient(`ws://127.0.0.1:${port}/ws`);
+    await c.open;
+    await until(() => c.msgs.some(m => m.type === 'init'));
+    assert.equal(c.msgs.find(m => m.type === 'init').weather['start/w'].data.days.length, 7);
+    c.ws.close();
+
+    // real yield of today: highest value of the day (the counter goes back to 0 at midnight), only values changed today
+    adapter.checkWeather();
+    const today = adapter.wxToday(adapter.wxMem['start/w']);
+    assert.equal(adapter.wxMem['start/w'].hist[today].act, 3.2);
+    assert.equal(adapter.wxMem['start/w'].hist[today].fc, info.data.days[0].pvRaw);
+    adapter.change('fox.0.day', 4.1);
+    await until(() => adapter.liveStates.get('fox.0.day').val === 4.1);
+    adapter.checkWeather();
+    assert.equal(adapter.wxMem['start/w'].hist[today].act, 4.1);
+    adapter.change('fox.0.day', 0.5);
+    await until(() => adapter.liveStates.get('fox.0.day').val === 0.5);
+    adapter.checkWeather();
+    assert.equal(adapter.wxMem['start/w'].hist[today].act, 4.1);
+    // yesterday's counter still standing after midnight is not taken for today
+    const m = adapter.wxMem['start/w'];
+    delete m.hist[today].act;
+    adapter.liveStates.set('fox.0.day', { val: 7.7, ack: true, ts: Date.now(), lc: Date.now() - 30 * H });
+    adapter.checkWeather();
+    assert.equal(m.hist[today].act, undefined);
+
+    // learning: three earlier days with 80 % of the forecast -> today's forecast x 0.8
+    const day = k => adapter.wxToday(m, Date.now() - k * 24 * H);
+    for (const k of [1, 2, 3]) {
+        m.hist[day(k)] = { fc: 10, act: 8, sig: m.pvSig };
+    }
+    await adapter.refreshWeather(true);
+    info = adapter.weatherInfo()['start/w'];
+    assert.deepEqual(info.learn, { factor: 0.8, days: 3 });
+    assert.ok(Math.abs(info.data.days[0].pv - 0.8 * info.data.days[0].pvRaw) < 0.02);
+    assert.equal(info.hist.length, 4);
+
+    // Open-Meteo down: the last forecast stays, the error is shown
+    fail = true;
+    await adapter.refreshWeather(true);
+    info = adapter.weatherInfo()['start/w'];
+    assert.match(info.error, /Open-Meteo: HTTP 500: Wartung/);
+    assert.equal(info.data.days.length, 7);
+    fail = false;
+
+    // other settings are fetched at once (no 30 min wait); without a location there is an error instead of a request
+    const n = asked.length;
+    tile.planes = [{ label: 'Dach', kwp: 9.5, tilt: 30, azimuth: 0 }];
+    await api('layout', { method: 'PUT', body: JSON.stringify({ pages: [{ id: 'start', name: 'Start', tiles: [tile] }] }) });
+    await until(() => asked.length === n + 1 && adapter.weatherInfo()['start/w'].error === '');
+    assert.equal(asked[n].get('azimuth'), '0');
+    adapter.timers.location = null;
+    await adapter.refreshWeather(true);
+    assert.match(adapter.weatherInfo()['start/w'].error, /Kein Standort/);
+    assert.ok(fs.existsSync(adapter.weatherFile), 'weather.json in the data folder (backup)');
+});
+
 test('adapter: livecam detection -> list "Meldungen" with photo, push only when chosen', async t => {
     const { adapter, api, pushed, base } = await startAdapter(t, {}, a => {
         a.detPhotoWait = 50;

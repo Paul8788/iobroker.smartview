@@ -121,7 +121,7 @@ function boolTexts(role) {
   return null;
 }
 
-const DEFAULT_ICON = { overview: 'calendar', chart: 'chart', waste: 'trash', firedet: 'smokedet', car: 'car', robot: 'vacuum', color: 'bulb', appliances: 'washer', fire: 'fire', arrive: 'arrive', leave: 'leave', contact: 'contact', climate: 'dehum', radio: 'music', alarm: 'shield', wallbox: 'charger', planview: 'map', gate: 'gate', energy: 'energy', windows: 'window', html: 'grid', page: 'home', multi: 'gauge', switch: 'bulb', dimmer: 'bulb', blind: 'blind', value: 'gauge', button: 'scene', thermostat: 'thermometer', camera: 'cctv', link: 'link', heading: 'info' };
+const DEFAULT_ICON = { weather: 'sun', overview: 'calendar', chart: 'chart', waste: 'trash', firedet: 'smokedet', car: 'car', robot: 'vacuum', color: 'bulb', appliances: 'washer', fire: 'fire', arrive: 'arrive', leave: 'leave', contact: 'contact', climate: 'dehum', radio: 'music', alarm: 'shield', wallbox: 'charger', planview: 'map', gate: 'gate', energy: 'energy', windows: 'window', html: 'grid', page: 'home', multi: 'gauge', switch: 'bulb', dimmer: 'bulb', blind: 'blind', value: 'gauge', button: 'scene', thermostat: 'thermometer', camera: 'cctv', link: 'link', heading: 'info' };
 
 function tileIcon(t) {
   // a link in edit mode (raw layout) shows the symbol of its original
@@ -153,6 +153,7 @@ function tileIds(t) {
     .concat(['bright', 'rgb', 'red', 'green', 'blue', 'white', 'battery', 'connected', 'lat', 'lon', 'track', 'mapImage', 'confirmable', 'dirty', 'soc', 'range', 'charging', 'power', 'plugged', 'locked', 'mileage', 'updated', 'climate', 'charge'].map(k => t[k]))
     .concat(t.type === 'robot' ? (t.zones || []).map(z => z.state) : [])
     .concat(t.type === 'blind' ? [t.slat, t.slatStatus] : [])
+    .concat(t.type === 'weather' ? [t.wind, t.pvToday, t.pvPower] : [])
     .concat(['ready', 'openText', 'alarmText', 'station', 'playing', 'volume', 'title', 'group', 'online', 'cover', 'tilt', 'target', 'temp', 'fan', 'preAlarm', 'faultText', 'disabledText', 'lastMsg', 'connection', 'fault', 'disabled'].map(k => t[k]))
     .concat(t.type === 'fire' ? (t.detectors || []).flatMap(d => [d.state, d.alarm, d.fault, d.off, d.mode]) : [])
     .concat((t.rooms || []).flatMap(r => RADIO_KEYS.map(k => r[k])))
@@ -1106,6 +1107,280 @@ function refreshWaste() {
   if (SV.sheet && SV.sheet.tile && SV.sheet.tile.type === 'waste') {
     const box = document.querySelector('.sheet .winsheet');
     if (box) box.innerHTML = wasteHtml(SV.sheet.tile, tilePage(SV.sheet.tile), true);
+  }
+}
+
+// ---------------- weather + PV forecast (Open-Meteo, fetched by the adapter) ----------------
+
+function wxInfo(t, pageId) {
+  const key = t._ref || ((tilePage(t) || pageId) + '/' + t.id);
+  return (SV.wx || {})[key] || null;
+}
+
+/** own data point as number: energy in kWh / power in kW (Wh, W divided by 1000), wind in km/h; null if none */
+function wxOwn(id, kind) {
+  const s = st(id);
+  if (!s || s.missing || s.val === null || s.val === undefined || s.val === '' || typeof s.val === 'boolean') return null;
+  const v = Number(s.val);
+  if (!Number.isFinite(v)) return null;
+  const u = String(s.unit || '').trim();
+  if (kind === 'energy' && u === 'Wh') return v / 1000;
+  if (kind === 'power' && u === 'W') return v / 1000;
+  if (kind === 'wind') return u === 'm/s' ? v * 3.6 : u === 'kn' ? v * 1.852 : u === 'mph' ? v * 1.609 : v;
+  return v;
+}
+
+/** "−5,5" (1 decimal, real minus sign) */
+function wxTemp(v) {
+  return v === null || v === undefined ? '–' : WeatherLogic.fmt(v, 1).replace('-', '−');
+}
+
+const WX_DROP = '<svg class="wxs drop" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1C4.2 3.8 2.6 5.8 2.6 7.7a3.4 3.4 0 0 0 6.8 0C9.4 5.8 7.8 3.8 6 1z"/></svg>';
+const WX_FLAKE = '<svg class="wxs flake" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M1.7 3.5l8.6 5M1.7 8.5l8.6-5"/></svg>';
+const WX_PANEL = '<svg class="wxs panel" viewBox="0 0 14 12" aria-hidden="true"><path d="M3.2 1.5h7.6l1.9 6.5H1.3z M2.3 4.7h9.4M7 1.5v6.5M7 8v2.5M4.5 10.8h5"/></svg>';
+
+/** precipitation of a day: snow in cm, else rain in mm (nothing below 0.1 mm) */
+function wxPrecip(x) {
+  if (x.snow >= 0.5) return WX_FLAKE + WeatherLogic.fmt(x.snow, x.snow < 10 ? 1 : 0) + ' cm';
+  if (x.pr >= 0.1) return WX_DROP + WeatherLogic.fmt(x.pr, x.pr < 10 ? 1 : 0) + ' mm';
+  return '';
+}
+
+/** values for "now": own sensors win over the forecast */
+function wxNow(t, d) {
+  const n = d.now || {};
+  const ownT = t.temp ? wxOwn(t.temp) : null;
+  const ownW = t.wind ? wxOwn(t.wind, 'wind') : null;
+  // the forecast of "now" is at most 15 min old when it was fetched; after hours without a new fetch use the hour
+  const h = (d.hours || []).find(x => x.t - 3600000 <= Date.now() && Date.now() < x.t);
+  const old = Date.now() - (n.t || 0) > 2 * 3600000 && h;
+  return {
+    temp: ownT !== null ? ownT : old ? h.temp : n.temp,
+    ownTemp: ownT !== null,
+    model: old ? h.temp : n.temp,
+    wind: ownW !== null ? ownW : old ? h.wind : n.wind,
+    ownWind: ownW !== null,
+    code: old ? h.code : n.code,
+    day: old ? h.day : n.day,
+    feels: old ? null : n.feels,
+  };
+}
+
+/** PV numbers of today: forecast (whole day / rest / now), real yield / power when set, tomorrow */
+function wxPv(t, d) {
+  const now = Date.now();
+  const i = WeatherLogic.dayIndex(d.days, now);
+  const today = i >= 0 ? d.days[i] : null;
+  const tomorrow = i >= 0 ? d.days[i + 1] || null : null;
+  const end = tomorrow ? tomorrow.t : now;
+  return {
+    today: today ? today.pv : null,
+    tomorrow: tomorrow ? tomorrow.pv : null,
+    rest: WeatherLogic.pvRest(d.hours, now, end),
+    now: WeatherLogic.pvNow(d.hours, now),
+    act: t.pvToday ? wxOwn(t.pvToday, 'energy') : null,
+    power: t.pvPower ? wxOwn(t.pvPower, 'power') : null,
+    i,
+  };
+}
+
+/** tile: now | days (+ PV kWh) | PV today; taller tiles get the next 24 hours below */
+function weatherHtml(t, pageId) {
+  const w = wxInfo(t, pageId);
+  const d = w && w.data;
+  if (!d) {
+    return '<div class="wxwait">' + tileIc(t) + '<span>' + esc(w && w.error ? '⚠ ' + w.error : (t.label ? t.label + ': ' : '') + 'Vorhersage wird geladen …') + '</span></div>';
+  }
+  const now = Date.now();
+  const n = wxNow(t, d);
+  const inf = WeatherLogic.info(n.code, n.day);
+  const sub = [];
+  if (n.feels !== null && n.feels !== undefined && Math.abs(n.feels - n.temp) >= 1) sub.push('gefühlt ' + WeatherLogic.deg(n.feels));
+  if (n.wind !== null && n.wind !== undefined) sub.push('Wind ' + WeatherLogic.fmt(n.wind, 0) + ' km/h');
+  const nowBox = '<div class="wxnow">' +
+    '<div class="wxnowtop">' + WeatherLogic.svg(n.code, n.day, 'big') + '<div class="wxtemp">' + esc(wxTemp(n.temp)) + '<small>°C</small></div></div>' +
+    '<div class="wxtxt">' + esc((t.label ? t.label + ' · ' : '') + inf.text) + '</div>' +
+    (sub.length ? '<div class="wxsub">' + esc(sub.join(' · ')) + '</div>' : '') + '</div>';
+  const i0 = Math.max(0, WeatherLogic.dayIndex(d.days, now));
+  const days = d.days.slice(i0, i0 + (t.wxDays || 7));
+  const dayBox = '<div class="wxdays">' + days.map((x, k) => '<div class="wxday' + (k === 0 ? ' today' : '') + '">' +
+    '<div class="wd">' + esc(WeatherLogic.dayLabel(x.t, now)) + '</div>' + WeatherLogic.svg(x.code, 1) +
+    '<div class="wt"><b>' + WeatherLogic.deg(x.max) + '</b><span>' + WeatherLogic.deg(x.min) + '</span></div>' +
+    '<div class="wr">' + wxPrecip(x) + '</div>' +
+    (d.pv ? '<div class="wpv">' + WX_PANEL + WeatherLogic.fmt(x.pv) + '<small>kWh</small></div>' : '') + '</div>').join('') + '</div>';
+  let pvBox = '';
+  if (d.pv) {
+    const p = wxPv(t, d);
+    const big = p.act !== null ? WeatherLogic.fmt(p.act) + '<small> / </small>' + WeatherLogic.fmt(p.today) : WeatherLogic.fmt(p.today);
+    const pct = p.act !== null && p.today > 0 ? Math.max(0, Math.min(100, (p.act / p.today) * 100)) : null;
+    const line = [];
+    if (p.rest !== null && p.rest >= 0.05) line.push('noch <b>' + WeatherLogic.fmt(p.rest) + '</b> kWh');
+    if (p.power !== null && p.power >= 0.05) line.push('jetzt <b>' + WeatherLogic.fmt(p.power, p.power < 10 ? 1 : 0) + '</b> kW');
+    else if (p.power === null && p.now !== null && p.now >= 0.05) line.push('jetzt ~<b>' + WeatherLogic.fmt(p.now, p.now < 10 ? 1 : 0) + '</b> kW');
+    pvBox = '<div class="wxpv"><div class="pvh">' + WX_PANEL + 'PV heute' + (p.act !== null ? ' (Ist / Prognose)' : ' (Prognose)') + '</div>' +
+      '<div class="pvbig">' + big + '<small> kWh</small></div>' +
+      (pct !== null ? '<div class="pvbar"><i style="width:' + pct.toFixed(0) + '%"></i></div>' : '') +
+      (line.length ? '<div class="pvline">' + line.join(' · ') + '</div>' : '') +
+      '<div class="pvline">morgen <b>' + WeatherLogic.fmt(p.tomorrow) + '</b> kWh</div></div>';
+  }
+  let hoursBox = '';
+  if (wxTall(t)) {
+    const from = Math.floor(now / 3600000) * 3600000 + 3600000;
+    const list = (d.hours || []).filter(h => h.t >= from).slice(0, 24);
+    hoursBox = '<div class="wxhours">' + list.map(h => '<div class="wxhour">' +
+      '<div class="wh">' + new Date(h.t).getHours() + '</div>' + WeatherLogic.svg(h.code, h.day) +
+      '<div class="wht">' + WeatherLogic.deg(h.temp) + '</div>' +
+      '<div class="wr">' + (h.pr >= 0.1 ? WX_DROP + WeatherLogic.fmt(h.pr, 1) : h.pp >= 30 ? h.pp + ' %' : '') + '</div>' +
+      (d.pv ? '<div class="wpv">' + (h.pv >= 0.05 ? WeatherLogic.fmt(h.pv, 1) : '') + '</div>' : '') + '</div>').join('') + '</div>';
+  }
+  return '<div class="wx">' + nowBox + dayBox + pvBox + '</div>' + hoursBox +
+    (w.error ? '<div class="wxerr" title="' + esc(w.error) + '">⚠ ' + esc(w.error) + '</div>' : '');
+}
+
+/** days / hours that do not fit: faded edge on the right until scrolled to the end (swipe sideways) */
+function wxFade(el) {
+  for (const box of el.querySelectorAll('.wxdays, .wxhours')) {
+    const upd = () => box.classList.toggle('more', box.scrollWidth - box.clientWidth - box.scrollLeft > 4);
+    upd();
+    box.onscroll = upd;
+  }
+}
+
+/** two rows or more: the hours below */
+function wxTall(t) {
+  return (t.sh || (t.size === 'l' ? 2 : 1)) >= 2;
+}
+
+/** short text for list rows / plan symbols: "−3° Nebel" */
+function weatherShort(t) {
+  const w = wxInfo(t);
+  if (!w || !w.data) return '';
+  const n = wxNow(t, w.data);
+  return WeatherLogic.deg(n.temp) + ' ' + WeatherLogic.info(n.code, n.day).text;
+}
+
+/** chart of the sheet: 6 h back, 42 h ahead (temperature, precipitation, PV) - values of an hour drawn in its middle */
+function wxChartData(d) {
+  const H = 3600000;
+  const from = Math.floor(Date.now() / H) * H - 6 * H;
+  const to = from + 48 * H;
+  const hs = (d.hours || []).filter(h => h.t - H >= from && h.t - H <= to);
+  // colours by meaning: temperature orange, rain blue, PV amber
+  const series = [{ label: 'Temperatur', unit: '°C', decimals: 1, recorded: true, color: 'var(--c2)', points: hs.filter(h => h.temp !== null).map(h => [h.t, h.temp]) }];
+  series.push({ label: 'Niederschlag', unit: 'mm', decimals: 1, recorded: true, color: 'var(--c1)', points: hs.filter(h => h.pr !== null).map(h => [h.t - H / 2, h.pr]) });
+  if (d.pv) series.push({ label: 'PV-Prognose', unit: 'kW', decimals: 2, recorded: true, color: 'var(--c4)', points: hs.filter(h => h.pv !== null).map(h => [h.t - H / 2, h.pv]) });
+  return { instance: 'Open-Meteo', hours: 48, from, to, series };
+}
+
+/** sheet: now in detail, 48 h chart, 7 days, PV (planes, learning, forecast vs. real), source */
+function weatherSheet(sh, t) {
+  const w = wxInfo(t);
+  const d = w && w.data;
+  const oldChart = sh.querySelector('.wxchart');
+  const sameData = oldChart && sh._wxAt === (w && w.updated);
+  let body = '';
+  if (!d) {
+    body = '<p class="hint">' + esc(w && w.error ? '⚠ ' + w.error : 'Die Vorhersage wird geladen …') + '</p>';
+  } else {
+    const now = Date.now();
+    const n = wxNow(t, d);
+    const i0 = Math.max(0, WeatherLogic.dayIndex(d.days, now));
+    const today = d.days[i0] || {};
+    const rows = [];
+    if (n.ownTemp) rows.push(['Vorhersage für jetzt', wxTemp(n.model) + ' °C']);
+    if (n.feels !== null && n.feels !== undefined) rows.push(['Gefühlt', wxTemp(n.feels) + ' °C']);
+    if (d.now.hum !== null && d.now.hum !== undefined) rows.push(['Luftfeuchte', WeatherLogic.fmt(d.now.hum, 0) + ' %']);
+    if (n.wind !== null && n.wind !== undefined) rows.push(['Wind', WeatherLogic.fmt(n.wind, 0) + ' km/h' + (d.now.gust ? ', Böen ' + WeatherLogic.fmt(d.now.gust, 0) : '') + (d.now.dir !== null && d.now.dir !== undefined ? ' aus ' + WeatherLogic.windDir(d.now.dir) : '')]);
+    if (d.now.cloud !== null && d.now.cloud !== undefined) rows.push(['Bewölkung', WeatherLogic.fmt(d.now.cloud, 0) + ' %']);
+    if (today.rise && today.set) rows.push(['Sonne heute', '↑ ' + new Date(today.rise).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + '  ↓ ' + new Date(today.set).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })]);
+    body += '<div class="wxsnow">' + WeatherLogic.svg(n.code, n.day, 'huge') + '<div><div class="wxtemp">' + esc(wxTemp(n.temp)) + '<small>°C</small></div>' +
+      '<div class="wxtxt">' + esc(WeatherLogic.info(n.code, n.day).text) + (n.ownTemp ? ' <small class="muted">· Temperatur vom eigenen Fühler</small>' : '') + '</div></div></div>' +
+      '<div class="mrows sheetrows wxrows">' + rows.map(r => '<div class="mrow"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join('') + '</div>' +
+      '<div class="wxchart"></div>';
+    // days
+    const tr = d.days.slice(i0).map(x => '<tr>' +
+      '<td class="wtd"><b>' + esc(WeatherLogic.dayLabel(x.t, now, true)) + '</b><small>' + esc(new Date(x.t).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' })) + '</small></td>' +
+      '<td class="wti">' + WeatherLogic.svg(x.code, 1) + '<span>' + esc(WeatherLogic.info(x.code, 1).text) + '</span></td>' +
+      '<td class="num"><b>' + WeatherLogic.deg(x.max) + '</b> <span class="muted">' + WeatherLogic.deg(x.min) + '</span></td>' +
+      (d.pv ? '<td class="num wpvc">' + WeatherLogic.fmt(x.pv) + ' kWh</td>' : '') +
+      '<td class="num">' + (wxPrecip(x) || '–') + (x.pp !== null && x.pp > 0 ? '<small>' + x.pp + ' %</small>' : '') + '</td>' +
+      '<td class="num">' + (x.sun !== null ? WeatherLogic.fmt(x.sun, 1) + ' h' : '–') + '</td>' +
+      '<td class="num">' + (x.wind !== null ? WeatherLogic.fmt(x.wind, 0) + (x.gust ? '<small>Böen ' + WeatherLogic.fmt(x.gust, 0) + '</small>' : '') : '–') + '</td></tr>').join('');
+    body += '<div class="wxtablebox"><table class="wxtable"><thead><tr><th>Tag</th><th>Wetter</th><th class="num">°C</th>' + (d.pv ? '<th class="num">PV</th>' : '') +
+      '<th class="num">Niederschlag</th><th class="num">Sonne</th><th class="num">Wind km/h</th></tr></thead><tbody>' + tr + '</tbody></table></div>';
+    if (d.pv) {
+      const p = wxPv(t, d);
+      const pv = [];
+      pv.push(['Heute (ganzer Tag)', WeatherLogic.fmt(p.today) + ' kWh']);
+      if (p.act !== null) pv.push(['Heute bisher erzeugt', WeatherLogic.fmt(p.act) + ' kWh']);
+      // rest / power only while the sun can still do something (no rows of zeros at night)
+      if (p.rest !== null && p.rest >= 0.05) pv.push(['Heute noch zu erwarten', WeatherLogic.fmt(p.rest) + ' kWh']);
+      if (p.now !== null && p.now >= 0.005) pv.push(['Leistung jetzt (Prognose)', WeatherLogic.fmt(p.now, 2) + ' kW']);
+      if (p.power !== null && (p.power >= 0.005 || (p.now !== null && p.now >= 0.005))) pv.push(['Leistung jetzt (gemessen)', WeatherLogic.fmt(p.power, 2) + ' kW']);
+      pv.push(['Morgen', WeatherLogic.fmt(p.tomorrow) + ' kWh']);
+      const planes = t.planes || [];
+      if (planes.length > 1 && today.pvp) {
+        planes.forEach((pl, k) => {
+          const tm = d.days[i0 + 1];
+          pv.push([(pl.label || 'Fläche ' + (k + 1)) + ' (' + WeatherLogic.fmt(pl.kwp) + ' kWp)', 'heute ' + WeatherLogic.fmt(today.pvp[k]) + ' · morgen ' + WeatherLogic.fmt(tm && tm.pvp ? tm.pvp[k] : null) + ' kWh']);
+        });
+      }
+      if (t.pvLearn) {
+        const l = w.learn || { factor: 1, days: 0 };
+        pv.push(['An echte Erträge angepasst', l.days >= 3 ? '× ' + WeatherLogic.fmt(l.factor, 2) + ' (aus ' + l.days + ' Tagen)' : 'lernt noch (' + l.days + ' von 3 Tagen)']);
+      }
+      body += '<h4 class="wxh">' + WX_PANEL + ' PV-Prognose</h4><div class="mrows sheetrows wxrows">' + pv.map(r => '<div class="mrow"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join('') + '</div>';
+      // forecast vs. real yield of the last days (needs "PV-Ertrag heute")
+      // today only once the sun has set (before that the yield is not complete)
+      const done = !(today.set && now < today.set);
+      const todayKey = today.d;
+      const past = (w.hist || []).filter(h => h.act !== undefined && h.act !== null && h.fc !== undefined && h.fc !== null && (done || h.d !== todayKey)).slice(-7).reverse();
+      if (past.length) {
+        body += '<div class="wxtablebox"><table class="wxtable wxcmp"><thead><tr><th>Tag</th><th class="num">Prognose' + (t.pvLearn ? ' (ohne Anpassung)' : '') + '</th><th class="num">Tatsächlich</th><th class="num">Abweichung</th></tr></thead><tbody>' +
+          past.map(h => {
+            const [y, m, dd] = h.d.split('-').map(Number);
+            const dev = h.fc > 0 ? Math.round(((h.act - h.fc) / h.fc) * 100) : null;
+            return '<tr><td>' + esc(WeatherLogic.dayLabel(new Date(y, m - 1, dd).getTime(), now, true)) + ' <small>' + dd + '.' + m + '.</small></td><td class="num">' + WeatherLogic.fmt(h.fc) + ' kWh</td><td class="num">' + WeatherLogic.fmt(h.act) + ' kWh</td><td class="num">' + (dev === null ? '–' : (dev > 0 ? '+' : dev < 0 ? '−' : '') + Math.abs(dev) + ' %') + '</td></tr>';
+          }).join('') + '</tbody></table></div><p class="hint">Tatsächlich = höchster Wert von „PV-Ertrag heute“ an diesem Tag. Schnee auf den Modulen kennt die Vorhersage nicht – solche Tage zählen beim Anpassen nicht.</p>';
+      }
+    }
+  }
+  body += '<p class="hint wxsrc">Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)' +
+    (w && w.updated ? ' · geladen ' + (since(w.updated) === 'gerade eben' ? 'gerade eben' : 'vor ' + since(w.updated)) : '') + '</p>' +
+    (w && w.error && d ? '<p class="wxerr">⚠ ' + esc(w.error) + '</p>' : '') +
+    (SV.me && SV.me.control === false ? '' : '<div class="row"><button type="button" data-a="wxref">Vorhersage jetzt neu laden</button></div>');
+  sh.classList.add('wxsheet');
+  sh.innerHTML = '<h3>' + tileIc(t) + '<span class="grow">' + esc(t.label || 'Wetter') + '</span><button type="button" class="iconbtn" data-close aria-label="Schließen">' + icon('close') + '</button></h3>' + body;
+  sh.querySelector('[data-close]').onclick = closeSheet;
+  const ref = sh.querySelector('[data-a="wxref"]');
+  if (ref) {
+    ref.onclick = () => {
+      if (SV.ws && SV.ws.readyState === 1) SV.ws.send(JSON.stringify({ type: 'weatherRefresh' }));
+      ref.disabled = true;
+      ref.textContent = 'Wird geladen …';
+    };
+  }
+  const box = sh.querySelector('.wxchart');
+  if (box && d) {
+    // the chart stays while the forecast is the same (own sensors change often)
+    if (sameData) box.replaceWith(oldChart);
+    else ChartView.draw(box, wxChartData(d), { height: d.pv ? 330 : 240, noLast: true });
+  }
+  sh._wxAt = w && w.updated;
+}
+
+/** adapter loaded the forecast again (or the hour changed): redraw */
+function refreshWx() {
+  for (const el of document.querySelectorAll('.tile.weather, .lrow.weather, .marker.weather')) {
+    const t = findTile(el.dataset.page, el.dataset.tile);
+    if (!t) continue;
+    if (el.classList.contains('lrow')) fillRow(el, t);
+    else if (el.classList.contains('marker')) fillMarker(el, t);
+    else fillTile(el, t);
+  }
+  if (SV.sheet && SV.sheet.tile && SV.sheet.tile.type === 'weather') {
+    const sh = document.querySelector('.sheet.wxsheet');
+    if (sh) weatherSheet(sh, SV.sheet.tile);
   }
 }
 
@@ -2236,6 +2511,7 @@ const autoRows = new WeakMap();
 /** Columns and rows a tile takes in the free grid. */
 function freeSpan(t, cols) {
   if (t.type === 'heading') return { w: cols, h: 1 };
+  if (t.type === 'weather') return { w: Math.min(t.sw || cols, cols), h: t.sh || (t.size === 'l' ? 2 : 1) };
   const s = AUTO_H.includes(t.type)
     ? { w: t.size === 'l' ? cols : t.type === 'planview' ? 3 : 2, h: autoRows.get(t) || 1 }
     : { w: t.size === 'w' || t.size === 'l' ? 2 : 1, h: t.size === 'l' ? 2 : 1 };
@@ -2638,6 +2914,11 @@ function fillRow(el, t) {
       el.classList.add('htmlrow');
       el.innerHTML = wasteHtml(t, el.dataset.page);
       return;
+    case 'weather':
+      el.classList.add('htmlrow');
+      el.innerHTML = weatherHtml(t, el.dataset.page);
+      requestAnimationFrame(() => wxFade(el));
+      return;
     case 'overview':
       el.classList.add('htmlrow');
       el.innerHTML = overviewHtml(t, false);
@@ -2800,7 +3081,7 @@ function tileTap(t) {
     if (t.target) location.hash = encodeURIComponent(t.target);
     return;
   }
-  if (t.type === 'multi' || t.type === 'energy' || t.type === 'waste' || t.type === 'overview' || t.type === 'chart') return openSheet(t);
+  if (t.type === 'multi' || t.type === 'energy' || t.type === 'waste' || t.type === 'overview' || t.type === 'chart' || t.type === 'weather') return openSheet(t);
   // plan tile: a tap beside the symbols opens the plan page only with the tick "openPlan"
   if (t.type === 'planview') {
     if (t.target && t.openPlan) location.hash = encodeURIComponent(t.target);
@@ -2998,6 +3279,11 @@ function fillTile(el, t) {
       break;
     case 'waste':
       html = wasteHtml(t, el.dataset.page);
+      break;
+    case 'weather':
+      el.classList.toggle('wxtall', wxTall(t));
+      html = weatherHtml(t, el.dataset.page);
+      requestAnimationFrame(() => wxFade(el));
       break;
     case 'overview':
       html = overviewHtml(t, false);
@@ -3558,6 +3844,8 @@ function fillMarker(el, t) {
     v = n ? n + ' ' + WinLogic.words(t).open : '';
   } else if (t.type === 'overview') {
     v = overviewShort(t);
+  } else if (t.type === 'weather') {
+    v = weatherShort(t);
   } else if (t.type === 'waste') {
     const d = wasteData(t);
     const today = WasteLogic.dayKey(new Date());
@@ -3809,6 +4097,7 @@ function closeSheet() {
 function fillSheet(sh, t) {
   if (t.type === 'energy') return energySheet(sh, t);
   if (t.type === 'chart') return chartSheet(sh, t);
+  if (t.type === 'weather') return weatherSheet(sh, t);
   let body = '';
   if (tileEntries(t)) {
     body = entriesSheet(t);
@@ -4371,6 +4660,9 @@ function connect() {
     } else if (msg.type === 'calendar') {
       SV.cal = msg.calendar || {};
       refreshOverview();
+    } else if (msg.type === 'weather') {
+      SV.wx = msg.weather || {};
+      refreshWx();
     } else if (msg.type === 'pushlog') {
       if (typeof Meldungen !== 'undefined') Meldungen.load();
     } else if (msg.type === 'pending') {
@@ -4388,6 +4680,7 @@ function connect() {
       setDnd(msg.dnd);
       SV.apps = msg.apps || {};
       SV.waste = msg.waste || {};
+      SV.wx = msg.weather || {};
       SV.cal = msg.calendar || {};
       SV.colors = msg.colors || {};
       SV.web = msg.web || null;
@@ -4532,6 +4825,8 @@ async function start() {
   }, 30000);
   // waste tiles: "Morgen" becomes "Heute" at midnight (overview tiles are redrawn every 30 s above)
   setInterval(refreshWaste, 600000);
+  // weather: PV "noch / jetzt", the running hour and the day move on without a new forecast
+  setInterval(refreshWx, 60000);
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
   try {
     await loadLayout();

@@ -886,6 +886,28 @@ switches/buttons on them.
   info log). Header items are plain data points, so `smartview.0.sun.today` goes in like any other value. Header values
   stay hidden on phones (< 700 px, as in the original). Tests: adapter.test.js (Vienna location / no location).
 - 0.90.1: owner asked for some space between the header values and the date -> `#hvals:not(:empty) { margin-right: 16px }`.
+- 0.91.0: owner asked for "sowas wie PV-Forecast" and a proper weather display at the very bottom of the start page over
+  the whole width -> tile `weather` {temp, wind, pvToday (kWh/Wh), pvPower (kW/W) (r); options lat, lon (empty = system.config),
+  planes [{label, kwp, tilt, azimuth (south 0, east -90, west 90)}] max 6, pvFactor (% , default 85), pvMax (kW AC), pvLearn,
+  wxDays 3-7}. Data from Open-Meteo (no key, CC BY 4.0, attribution in the sheet): `www/weatherlogic.js` (UMD) `urls()` = one
+  request with current/hourly/daily + global_tilted_irradiance of plane 1 (tilt/azimuth take ONE value per request - checked,
+  "Expected Float"), one more per plane; timezone=auto + timeformat=unixtime (daily time = local midnight). `normalize()`:
+  hourly GTI is the mean of the PRECEDING hour -> energy of (t-1h, t] goes to the day that hour starts in; `pvKw()` = kWp x
+  GTI/1000 x (1 - 0.0037 (Tcell - 25)), Tcell = air + 0.03 x GTI; x factor, clipped at pvMax; days carry pv (with the learned
+  multiplier), pvRaw (without) and pvp per plane; hours kept 72 h. `learnFactor()` = median real/raw of the last 14 days with
+  the same plant settings (pvSig), fc >= 1 kWh, ratio 0.25-2, >= 3 days, 0.5-1.5. main `refreshWeather()` (every
+  `weatherEvery` 30 min or on settings change, same URL once, keeps the last forecast on errors, `weatherBase` for tests),
+  weather.json (also hist {day: {fc raw, act, sig}} 40 days), `checkWeather()` every 30 s: act = highest pvToday value of the
+  day, only values whose lc is today (yesterday's counter may stand after midnight); states `forecast.pvToday/pvRest/
+  pvTomorrow/pvNow/today/tomorrow` from the first weather tile with data (written on change). Server init `weather` +
+  {type:'weather'} broadcast, ws `weatherRefresh` (control). app.js: `weatherHtml()` (now | days with PV kWh | PV today, tall =
+  next 24 h; own temp/wind win, m/s -> km/h), container queries (PV box hidden < 860 px, compact < 520 px), `wxFade()` mask
+  when the days scroll sideways, freeSpan default = all columns (1 row, size l 2), `weatherSheet()` (wide sheet 760 px:
+  details, ChartView 48 h with own colours - chartview.js now honours `s.color` and `opts.noLast` -, 7-day table, PV per
+  plane, learning, forecast vs. real after sunset), `refreshWx()` every 60 s. Editor `pvPlanesField()` (guide, direction
+  select + exact value). Unit tests test/weather.test.js (+ test/fake-openmeteo.js), adapter test with a fake Open-Meteo,
+  Playwright (scratchpad wx/ui.js, tile.js, sheetfull.js, editor.js). Real API answer format checked from the owner's
+  browser (2.12.2026); not yet running on the owner's ioBroker (firewall must allow api.open-meteo.com).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

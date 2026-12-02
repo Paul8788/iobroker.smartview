@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.90.1",
+    "version": "0.91.0",
     "news": {
+      "0.91.0": {
+        "en": "New tile \"Wetter & PV-Prognose\": weather now + 7 days over the whole width, PV forecast per roof plane (Open-Meteo), real yield vs. forecast, optional learning, data points forecast.*",
+        "de": "Neue Kachel „Wetter & PV-Prognose“: Wetter jetzt + 7 Tage über die ganze Breite, PV-Prognose je Dachfläche (Open-Meteo), Ertrag ↔ Prognose, optional lernend, Datenpunkte forecast.*"
+      },
       "0.90.1": {
         "en": "Header: more space between the values and the date / clock",
         "de": "Kopfzeile: mehr Abstand zwischen den Werten und Datum / Uhr"

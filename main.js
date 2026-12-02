@@ -24,6 +24,7 @@ const SceneLogic = require('./www/scenelogic');
 const RefLogic = require('./www/reflogic');
 const AppLogic = require('./www/applogic');
 const WasteLogic = require('./www/wastelogic');
+const WeatherLogic = require('./www/weatherlogic');
 const Calendar = require('./lib/calendar');
 const { ColorLights } = require('./lib/colorlight');
 const { SwitchCtl } = require('./lib/switchctl');
@@ -123,6 +124,15 @@ class SmartView extends utils.Adapter {
         this.wasteEvery = 6 * 3600000; // fetch again after 6 h
         try {
             this.wasteMem = JSON.parse(fs.readFileSync(this.wasteFile, 'utf8')) || {};
+        } catch {
+            // first start
+        }
+        // weather + PV forecast per weather tile (Open-Meteo): last answer, errors, PV yield of the last days (learning)
+        this.weatherFile = path.join(dir, 'weather.json');
+        this.wxMem = {};
+        this.weatherEvery = this.weatherEvery || 30 * 60000; // fetch again after 30 min
+        try {
+            this.wxMem = JSON.parse(fs.readFileSync(this.weatherFile, 'utf8')) || {};
         } catch {
             // first start
         }
@@ -250,6 +260,8 @@ class SmartView extends utils.Adapter {
                 wasteRefresh: () => this.refreshWaste(true),
                 calendar: () => this.calendarInfo(),
                 calendarRefresh: () => this.refreshCalendars(true),
+                weather: () => this.weatherInfo(),
+                weatherRefresh: () => this.refreshWeather(true),
                 appAck: key => this.appAck(key),
                 colors: () => this.colorLights().status(),
                 pending: () => this.switchCtl().status(),
@@ -319,6 +331,9 @@ class SmartView extends utils.Adapter {
             this.checkWaste();
             // family calendars: every 15 min (and the past days drop out after midnight)
             this.refreshCalendars().catch(err => this.log.warn(`Kalender: ${err.message}`));
+            // weather + PV forecast: every 30 min; the PV values "now" / "rest of today" and the real yield every 30 s
+            this.refreshWeather().catch(err => this.log.warn(`Wetter: ${err.message}`));
+            this.checkWeather();
         }, 30000);
         // radio tiles: cover data points for WiiM rooms (also for tiles saved before this version)
         this.addCovers().catch(err => this.log.warn(`Cover: ${err.message}`));
@@ -575,6 +590,7 @@ class SmartView extends utils.Adapter {
         this.checkAppliances(true);
         this.refreshWaste().catch(err => this.log.warn(`Müllkalender: ${err.message}`));
         this.refreshCalendars().catch(err => this.log.warn(`Kalender: ${err.message}`));
+        this.refreshWeather().catch(err => this.log.warn(`Wetter: ${err.message}`));
         this.checkAlarmPush(true);
         this.colorLights().update(this.colorTiles());
         this.switchCtl().update(this.ctlTiles());
@@ -2749,6 +2765,243 @@ class SmartView extends utils.Adapter {
         }
     }
 
+    // ---------------- weather + PV forecast (Open-Meteo) ----------------
+
+    weatherTiles() {
+        const out = [];
+        for (const page of this.store.layout.pages) {
+            for (const tile of page.tiles) {
+                if (tile.type === 'weather') {
+                    out.push({ key: `${page.id}/${tile.id}`, page: page.id, tile });
+                }
+            }
+        }
+        return out;
+    }
+
+    async fetchJson(url) {
+        let res;
+        try {
+            res = await fetch(url, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'ioBroker.smartview', Accept: 'application/json' } });
+        } catch (err) {
+            throw new Error(SmartView.netError(err, url));
+        }
+        const text = await res.text();
+        let json = null;
+        try {
+            json = JSON.parse(text);
+        } catch {
+            // not JSON
+        }
+        if (!res.ok || !json || json.error) {
+            throw new Error(`HTTP ${res.status}${json && json.reason ? `: ${json.reason}` : ''}`);
+        }
+        return json;
+    }
+
+    /** 'YYYY-MM-DD' at the location of the tile's data (else the host's local day) */
+    wxToday(m, now = Date.now()) {
+        const off = m && m.data && Number.isFinite(m.data.off) ? m.data.off : -new Date(now).getTimezoneOffset() * 60000;
+        return WeatherLogic.dayKeyAt(now, off);
+    }
+
+    /**
+     * fetch weather + PV forecast of the weather tiles: new / changed settings at once, the others every `weatherEvery`;
+     * the same address in two tiles is fetched once. A failing fetch keeps the last forecast (with the error shown).
+     */
+    async refreshWeather(force = false) {
+        if (this.wxBusy) {
+            return;
+        }
+        this.wxBusy = true;
+        try {
+            const now = Date.now();
+            const sys = this.timers && this.timers.location;
+            const keys = new Set();
+            const cache = new Map();
+            let changed = false;
+            for (const { key, tile } of this.weatherTiles()) {
+                keys.add(key);
+                const loc = WeatherLogic.location(tile, sys);
+                const planes = WeatherLogic.planes(tile);
+                // what changes the PV forecast itself: learning only compares days with the same plant settings
+                const pvSig = JSON.stringify([planes, tile.pvFactor || '', tile.pvMax || '']);
+                const sig = JSON.stringify([loc, pvSig, Boolean(tile.pvLearn)]);
+                const m = this.wxMem[key] || (this.wxMem[key] = { hist: {} });
+                m.hist = m.hist || {};
+                if (!force && m.sig === sig && now - (m.tried || 0) < this.weatherEvery) {
+                    continue;
+                }
+                Object.assign(m, { sig, pvSig, tried: now });
+                changed = true;
+                if (!loc) {
+                    m.error = 'Kein Standort: in den ioBroker-Systemeinstellungen Breite / Länge eintragen oder in der Kachel';
+                    continue;
+                }
+                try {
+                    const answers = [];
+                    for (const url of WeatherLogic.urls(loc, planes, this.weatherBase)) {
+                        if (!cache.has(url)) {
+                            cache.set(url, await this.fetchJson(url));
+                        }
+                        answers.push(cache.get(url));
+                    }
+                    const today = this.wxToday(m, now);
+                    const learn = tile.pvLearn && planes.length ? WeatherLogic.learnFactor(m.hist, today, pvSig) : { factor: 1, days: 0 };
+                    const data = WeatherLogic.normalize(answers, { planes, factor: WeatherLogic.factor(tile), max: tile.pvMax, learn: learn.factor });
+                    const first = !m.data;
+                    Object.assign(m, { data, learn, updated: now, error: '' });
+                    // today's forecast without the learned multiplier, compared with the real yield later
+                    const ti = WeatherLogic.dayIndex(data.days, now);
+                    if (planes.length && ti >= 0 && data.days[ti].pvRaw !== null) {
+                        const d = data.days[ti].d;
+                        m.hist[d] = { ...(m.hist[d] || {}), fc: data.days[ti].pvRaw, sig: pvSig };
+                    }
+                    if (first) {
+                        this.log.info(`Wetter ${tile.label || key}: Vorhersage geladen (${loc.lat}, ${loc.lon}${planes.length ? `, PV heute ${ti >= 0 ? data.days[ti].pv : '?'} kWh` : ''})`);
+                    }
+                } catch (err) {
+                    m.error = `Open-Meteo: ${err.name === 'TimeoutError' ? 'keine Antwort' : err.message}`;
+                    this.log.warn(`Wetter ${tile.label || key}: ${m.error}${m.data ? ' - letzte Vorhersage bleibt' : ''}`);
+                }
+                // keep 40 days of PV history
+                for (const d of Object.keys(m.hist).sort().slice(0, -40)) {
+                    delete m.hist[d];
+                }
+            }
+            for (const k of Object.keys(this.wxMem)) {
+                if (!keys.has(k)) {
+                    delete this.wxMem[k];
+                    changed = true;
+                }
+            }
+            if (changed) {
+                this.saveWeather();
+            }
+            this.checkWeather();
+        } finally {
+            this.wxBusy = false;
+        }
+    }
+
+    /** a reading in kWh / kW (Wh and W are divided by 1000), null if not a number */
+    wxReading(id, wanted) {
+        const st = id && this.liveStates.get(id);
+        const v = st ? Number(st.val) : NaN;
+        if (!st || st.val === null || st.val === '' || !Number.isFinite(v)) {
+            return null;
+        }
+        const unit = String((this.meta.get(id) || {}).unit || '').trim();
+        return { val: unit === wanted.slice(1) ? v / 1000 : v, st };
+    }
+
+    /**
+     * every 30 s: the real yield of today (for learning: highest value of the day, only values changed today - the
+     * day counter of yesterday may stand until it is reset) and the data points forecast.* of the first weather tile
+     */
+    checkWeather(now = Date.now()) {
+        let main = null;
+        for (const { key, tile } of this.weatherTiles()) {
+            const m = this.wxMem[key];
+            if (!m || !m.data) {
+                continue;
+            }
+            if (!main && m.data.pv) {
+                main = { tile, m };
+            }
+            const r = m.data.pv && this.wxReading(tile.pvToday, 'kWh');
+            const today = this.wxToday(m, now);
+            if (r && r.val >= 0 && this.wxToday(m, r.st.lc || r.st.ts || 0) === today) {
+                const h = m.hist[today] || (m.hist[today] = {});
+                if (!(h.act >= r.val)) {
+                    h.act = Math.round(r.val * 100) / 100;
+                    if (!h.sig) {
+                        h.sig = m.pvSig;
+                    }
+                    this.wxDirty = true;
+                }
+            }
+        }
+        if (!main) {
+            for (const { key } of this.weatherTiles()) {
+                if (this.wxMem[key] && this.wxMem[key].data) {
+                    main = { m: this.wxMem[key] };
+                    break;
+                }
+            }
+        }
+        if (main) {
+            this.weatherStates(main.m.data, now).catch(err => this.log.warn(`Wetter-Datenpunkte: ${err.message}`));
+        }
+    }
+
+    /** smartview.N.forecast.*: PV today / rest / tomorrow / now and short weather texts for the header */
+    async weatherStates(data, now) {
+        const ns = this.namespace;
+        const defs = {
+            pvToday: ['PV-Prognose heute (ganzer Tag)', 'number', 'value', 'kWh'],
+            pvRest: ['PV-Prognose heute ab jetzt', 'number', 'value', 'kWh'],
+            pvTomorrow: ['PV-Prognose morgen', 'number', 'value', 'kWh'],
+            pvNow: ['PV-Prognose Leistung jetzt', 'number', 'value.power', 'kW'],
+            today: ['Wetter heute', 'string', 'text', ''],
+            tomorrow: ['Wetter morgen', 'string', 'text', ''],
+        };
+        if (!this.wxObjects) {
+            await this.extendForeignObjectAsync(`${ns}.forecast`, { type: 'channel', common: { name: 'Wetter- und PV-Prognose (Open-Meteo)' }, native: {} });
+            for (const [k, [name, type, role, unit]] of Object.entries(defs)) {
+                await this.extendForeignObjectAsync(`${ns}.forecast.${k}`, {
+                    type: 'state',
+                    common: { name, type, role, read: true, write: false, ...(unit ? { unit } : {}), def: type === 'number' ? null : '' },
+                    native: {},
+                });
+            }
+            this.wxObjects = true;
+            this.wxLast = {};
+        }
+        const i = WeatherLogic.dayIndex(data.days, now);
+        const day = k => (i >= 0 && data.days[i + k] ? data.days[i + k] : null);
+        const text = d => (d ? `${WeatherLogic.info(d.code, 1).text} ${WeatherLogic.deg(d.max)} / ${WeatherLogic.deg(d.min)}` : '');
+        const end = i >= 0 && data.days[i + 1] ? data.days[i + 1].t : now;
+        const vals = {
+            pvToday: data.pv && day(0) ? day(0).pv : null,
+            pvRest: data.pv ? WeatherLogic.pvRest(data.hours, now, end) : null,
+            pvTomorrow: data.pv && day(1) ? day(1).pv : null,
+            pvNow: data.pv ? WeatherLogic.pvNow(data.hours, now) : null,
+            today: text(day(0)),
+            tomorrow: text(day(1)),
+        };
+        for (const [k, v] of Object.entries(vals)) {
+            if (this.wxLast[k] !== v) {
+                this.wxLast[k] = v;
+                await this.setState(`forecast.${k}`, v, true);
+            }
+        }
+    }
+
+    /** for the page: {'page/tile': {updated, error, data, learn, hist (last 14 days: {d, fc, act})}} */
+    weatherInfo() {
+        const out = {};
+        for (const [k, m] of Object.entries(this.wxMem)) {
+            const hist = Object.keys(m.hist || {}).sort().slice(-14).map(d => ({ d, fc: m.hist[d].fc, act: m.hist[d].act, same: m.hist[d].sig === m.pvSig }));
+            out[k] = { updated: m.updated || 0, error: m.error || '', data: m.data || null, learn: m.learn || null, hist };
+        }
+        return out;
+    }
+
+    saveWeather() {
+        this.wxDirty = false;
+        try {
+            const tmp = `${this.weatherFile}.tmp`;
+            fs.writeFileSync(tmp, JSON.stringify(this.wxMem));
+            fs.renameSync(tmp, this.weatherFile);
+        } catch (err) {
+            this.log.warn(`weather.json: ${err.message}`);
+        }
+        if (this.server && this.server.weatherChanged) {
+            this.server.weatherChanged(this.weatherInfo());
+        }
+    }
+
     // ---------------- livecam AI detection -> list "Meldungen" (with photo) / messages ----------------
 
     /** a group (person / vehicle / animal) that was not in the boxes before: one entry per tile, at most every 60 s */
@@ -3383,6 +3636,9 @@ class SmartView extends utils.Adapter {
             clearInterval(this.pingTimer);
             clearTimeout(this.hkTimer);
             clearTimeout(this.sunTimer);
+            if (this.wxDirty) {
+                this.saveWeather();
+            }
             for (const st of [...(this.ruleStates || new Map()).values(), ...(this.lockState || new Map()).values()]) {
                 clearTimeout(st.timer);
             }

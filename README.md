@@ -78,6 +78,7 @@ ausschalten.
 | Luftentfeuchter / Klimagerät | Ein/Aus, optional Sollwert, Ist-Feuchte / -Temperatur, Betriebsart, Lüfter, Störung / Tank voll | antippen = Ein/Aus, Soll − / +, Betriebsart, Lüfter, Zeitschaltuhr |
 | Haus verlassen | – (nutzt die anderen Kacheln) | antippen = Übersicht + offene Fenster, „Haus verlassen“ schaltet (siehe unten) |
 | Übersicht / Familienkalender | Kalender-Links (iCal), optional eigene Werte; alles andere aus den anderen Kacheln | Datum, offene Fenster, Lichter, Alarm, Geräte, Müll, Termine; antippen = 31 Tage (siehe unten) |
+| Wetter & PV-Prognose | nichts nötig (Standort aus den Systemeinstellungen); optional Dachflächen der PV-Anlage, PV-Ertrag heute, eigene Außentemperatur / Wind | Leiste über die ganze Breite: jetzt, 7 Tage, PV heute; antippen = Stundenverlauf, Details, Prognose ↔ tatsächlich (siehe unten) |
 | Wallbox | Wallbox-Instanz (versicharge) und Energie-Instanz, oder Datenpunkte selbst | antippen = Lademodus, Details (siehe unten) |
 | Überschrift | – | – |
 
@@ -917,6 +918,38 @@ Benutzer ohne Admin-Recht bekommen die geheimen Kalender-Links nicht zu sehen, n
 
 Die **Firewall** muss den ioBroker zu `calendar.google.com`, `*.icloud.com` bzw. `outlook.live.com` /
 `outlook.office365.com` lassen (wie bei der Müll App).
+
+### Wetter & PV-Prognose
+
+Kachel „Wetter & PV-Prognose“ ist eine **Leiste über die ganze Breite** (im freien Raster automatisch alle Spalten,
+z. B. ganz unten auf der Startseite): links das Wetter **jetzt** (Symbol, Temperatur, Wind), daneben **7 Tage** mit
+Symbol, Höchst- / Tiefstwert, Regen (mm) bzw. Schnee (cm) und – mit PV-Anlage – den erwarteten **PV-Ertrag in kWh pro
+Tag**, rechts **PV heute** (Ist / Prognose mit Balken, „noch … kWh“, „jetzt … kW“, morgen). Mit Höhe 2 Reihen kommen
+die **nächsten 24 Stunden** darunter dazu (Temperatur, Regen, PV-Leistung). Am Handy lassen sich die Tage seitlich
+wischen. Antippen öffnet die Details: Werte jetzt (gefühlt, Luftfeuchte, Wind mit Böen und Richtung, Bewölkung,
+Sonnenauf- und -untergang), einen Verlauf von 6 Stunden zurück bis 42 Stunden voraus (Temperatur, Niederschlag,
+PV-Leistung), alle 7 Tage als Tabelle (mit Sonnenstunden und Wind), die PV-Prognose je Dachfläche und – mit „PV-Ertrag
+heute“ – **Prognose ↔ tatsächlich** der letzten Tage.
+
+Die Daten kommen von **[Open-Meteo](https://open-meteo.com/)** (kostenlos, ohne Anmeldung / Schlüssel, Daten CC BY 4.0;
+Wettermodelle u. a. von DWD und GeoSphere Austria). Der Adapter lädt alle 30 Minuten neu und merkt sich die letzte
+Vorhersage (`weather.json` im Datenordner) – ist Open-Meteo nicht erreichbar, bleibt sie stehen und die Kachel zeigt ⚠
+mit dem Grund. Die **Firewall** muss den ioBroker zu `api.open-meteo.com` lassen. Der Standort kommt aus den
+ioBroker-Systemeinstellungen (Admin → ⚙ System → Breite / Länge) oder steht in der Kachel.
+
+**PV-Prognose:** im Kachel-Dialog jede **Dachfläche** eintragen (Module, die in dieselbe Richtung schauen – oft ein
+String am Wechselrichter): **kWp** (Anzahl Module × Watt ÷ 1000), **Neigung** (0° flach, 90° Wand) und **Richtung**
+(Süd 0, Südwest 45, West 90, Südost −45, Ost −90). SmartView holt dafür die Sonneneinstrahlung auf die geneigte Fläche
+und rechnet mit der Modultemperatur (warme Module liefern weniger) und dem **Anlagen-Faktor** (Standard 85 % für
+Wechselrichter, Kabel, Verschmutzung); optional begrenzt auf die Höchstleistung des Wechselrichters.
+Mit **„PV-Ertrag heute“** (Tageszähler in kWh, z. B. `foxesscloud.0.report.day.generation`) steht der echte Ertrag
+neben der Prognose, und mit dem Haken **„an die echten Erträge anpassen“** lernt SmartView mit: ab 3 Tagen rechnet es
+mit dem typischen Verhältnis Ertrag ÷ Prognose der letzten 14 Tage (0,5 – 1,5). Tage mit weniger als einem Viertel der
+Prognose (Schnee auf den Modulen, Störung) zählen dabei nicht. **Schnee auf den Modulen kennt die Vorhersage nicht.**
+
+Für Kopfzeile, Skripte oder Logik legt SmartView die Datenpunkte `smartview.0.forecast.*` an (aus der ersten
+Wetter-Kachel): `pvToday` (heute ganzer Tag, kWh), `pvRest` (heute ab jetzt), `pvTomorrow`, `pvNow` (kW) und die Texte
+`today` / `tomorrow` (z. B. „Nebel −1° / −3°“).
 
 ### Von unterwegs ohne VPN (eigener VPS-Server, optional)
 
