@@ -885,6 +885,7 @@ switches/buttons on them.
   start and 30 s after every local midnight (`sunTimer`, cleared on unload); without a location the states are '' (one
   info log). Header items are plain data points, so `smartview.0.sun.today` goes in like any other value. Header values
   stay hidden on phones (< 700 px, as in the original). Tests: adapter.test.js (Vienna location / no location).
+- 0.90.1: owner asked for some space between the header values and the date -> `#hvals:not(:empty) { margin-right: 16px }`.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

@@ -44,6 +44,7 @@ button:disabled { opacity: .5; }
 #clock { font-size: 22px; font-variant-numeric: tabular-nums; color: var(--muted); }
 #hvals { flex: 0 1 auto; min-width: 0; display: flex; gap: 14px; align-items: baseline; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
 #hvals .hv[hidden] { display: none; }
+#hvals:not(:empty) { margin-right: 16px; }
 #hvals .hv { font-size: 18px; font-weight: 600; }
 #hvals .hv small { font-size: 12px; font-weight: 400; color: var(--muted); margin-right: 4px; }
 #conn { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); }

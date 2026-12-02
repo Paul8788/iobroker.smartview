@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.90.0",
+    "version": "0.90.1",
     "news": {
+      "0.90.1": {
+        "en": "Header: more space between the values and the date / clock",
+        "de": "Kopfzeile: mehr Abstand zwischen den Werten und Datum / Uhr"
+      },
       "0.90.0": {
         "en": "Sunrise and sunset of today as data points smartview.0.sun.* (e.g. for the header: \"↑07:29 ↓16:18\"), from the location of the ioBroker system settings",
         "de": "Sonnenauf- und -untergang von heute als Datenpunkte smartview.0.sun.* (z. B. für die Kopfzeile: „↑07:29 ↓16:18“), aus dem Standort der ioBroker-Systemeinstellungen"
