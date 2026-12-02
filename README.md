@@ -334,6 +334,10 @@ Unter ⚙ **Allgemein & Mitteilungen → Darstellung** – alles standardmäßig
 - **Datum in der Kopfzeile** (Touch-PC).
 - **Werte in der Kopfzeile** neben der Uhr (Touch-PC), z. B. mehrere Außentemperaturen und Außenfeuchten: unter
   ⚙ Allgemein mit „+ Wert“ – Name (z. B. „Nord“), Datenpunkt, optional Einheit und Nachkommastellen.
+  Für Sonnenauf- und -untergang gibt es eigene Datenpunkte: `smartview.0.sun.today` („↑07:29 ↓16:18“, gut für die
+  Kopfzeile), `smartview.0.sun.sunrise` und `smartview.0.sun.sunset` („07:29“). Sie werden aus dem Standort in den
+  ioBroker-Systemeinstellungen berechnet (auf etwa eine Minute genau) und kurz nach Mitternacht neu gesetzt; ohne
+  Standort bleiben sie leer.
 - **Seitenleiste ausblenden** – Navigation wie ein Menü: die erste Seite bekommt „Seite öffnen“-Kacheln
   für die Bereiche, oben erscheint **zurück**.
 - **Geteilter Bildschirm am Touch-PC** – rechts oben und rechts unten feste Bereiche mit Reitern,

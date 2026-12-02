@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.89.0",
+    "version": "0.90.0",
     "news": {
+      "0.90.0": {
+        "en": "Sunrise and sunset of today as data points smartview.0.sun.* (e.g. for the header: \"↑07:29 ↓16:18\"), from the location of the ioBroker system settings",
+        "de": "Sonnenauf- und -untergang von heute als Datenpunkte smartview.0.sun.* (z. B. für die Kopfzeile: „↑07:29 ↓16:18“), aus dem Standort der ioBroker-Systemeinstellungen"
+      },
       "0.89.0": {
         "en": "Blind tile: optional slat position in % (venetian blinds, KNX DPT 5.001) with feedback - second slider \"Lamellen\" in the sheet",
         "de": "Rollladen-Kachel: optional Lamellen-Position in % (Raffstore / Jalousie, KNX DPT 5.001) mit Rückmeldung – zweiter Schieber „Lamellen“ im Bedienfenster"

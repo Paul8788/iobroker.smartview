@@ -67,6 +67,12 @@ function metaFrom(obj) {
     return { type: c.type || '', role: c.role || '', unit: c.unit || '', min: c.min, max: c.max, states: c.states && typeof c.states === 'object' ? c.states : undefined };
 }
 
+/** local clock time "HH:MM" of a time in ms, rounded to the minute */
+function hhmm(ms) {
+    const d = new Date(Math.round(ms / 60000) * 60000);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
 function localAddresses() {
     const list = [];
     for (const ifs of Object.values(os.networkInterfaces())) {
@@ -149,6 +155,8 @@ class SmartView extends utils.Adapter {
             light: id => this.liveStates.get(id),
         });
         this.timers.start();
+        // sunrise / sunset of today as text data points (header, value tiles), new every day just after midnight
+        await this.updateSun().catch(err => this.log.warn(`Sonnenzeiten: ${err.message}`));
 
         const port = Number(this.config.port) || 8098;
         const httpsPort = Number(this.config.httpsPort) || 8099;
@@ -794,6 +802,48 @@ class SmartView extends utils.Adapter {
         }
         const { rise, set } = sunTimes(now, loc.latitude, loc.longitude);
         return now < rise || now >= set;
+    }
+
+    /**
+     * smartview.N.sun.sunrise / .sunset ("07:29") and .today ("↑07:29 ↓16:18") from the location of the ioBroker system
+     * settings (lib/sun.js, about a minute exact); again 30 s after the next local midnight. Without a location: empty.
+     */
+    async updateSun() {
+        clearTimeout(this.sunTimer);
+        const ns = this.namespace;
+        if (!this.sunObjects) {
+            await this.extendForeignObjectAsync(`${ns}.sun`, { type: 'channel', common: { name: 'Sonne' }, native: {} });
+            const defs = {
+                sunrise: ['Sonnenaufgang heute', 'Uhrzeit, z. B. 07:29'],
+                sunset: ['Sonnenuntergang heute', 'Uhrzeit, z. B. 16:18'],
+                today: ['Sonnenauf- und -untergang heute', 'für die Kopfzeile, z. B. ↑07:29 ↓16:18'],
+            };
+            for (const [k, [name, desc]] of Object.entries(defs)) {
+                await this.extendForeignObjectAsync(`${ns}.sun.${k}`, {
+                    type: 'state',
+                    common: { name, desc, type: 'string', role: 'text', read: true, write: false, def: '' },
+                    native: {},
+                });
+            }
+            this.sunObjects = true;
+        }
+        const loc = this.timers && this.timers.location;
+        const vals = { sunrise: '', sunset: '', today: '' };
+        if (loc) {
+            const { rise, set } = sunTimes(Date.now(), loc.latitude, loc.longitude);
+            vals.sunrise = hhmm(rise);
+            vals.sunset = hhmm(set);
+            vals.today = `↑${vals.sunrise} ↓${vals.sunset}`;
+        } else if (!this.sunWarned) {
+            this.sunWarned = true;
+            this.log.info('Sonnenzeiten: kein Standort in den ioBroker-Systemeinstellungen (Breite / Länge) - sun.* bleibt leer');
+        }
+        for (const [k, v] of Object.entries(vals)) {
+            await this.setState(`sun.${k}`, v, true);
+        }
+        const next = new Date();
+        next.setHours(24, 0, 30, 0);
+        this.sunTimer = setTimeout(() => this.updateSun().catch(err => this.log.warn(`Sonnenzeiten: ${err.message}`)), next.getTime() - Date.now());
     }
 
     scenePlan(tile, { external = false } = {}) {
@@ -3332,6 +3382,7 @@ class SmartView extends utils.Adapter {
         try {
             clearInterval(this.pingTimer);
             clearTimeout(this.hkTimer);
+            clearTimeout(this.sunTimer);
             for (const st of [...(this.ruleStates || new Map()).values(), ...(this.lockState || new Map()).values()]) {
                 clearTimeout(st.timer);
             }

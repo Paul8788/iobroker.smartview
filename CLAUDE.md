@@ -879,6 +879,12 @@ switches/buttons on them.
   slat + slatStatus for blinds. Not in entries, lite view, HomeKit or wind/rain protection. Owner's openknx has per blind
   only `Rollo_X_fahren` / `_stop` (1 bit) + `Rollo_STAT.STAT_X_Behang` / `_Lamelle` (%); absolute positions only for the
   groups `Zentral_Funktionen.Position_Rollo_SÜD|OST|WEST` (+ `_Lamelle`) - per blind % needs new group addresses in ETS.
+- 0.90.0: owner wants sunrise / sunset in the header (next to outside temperatures and wind) -> main `updateSun()`
+  creates channel `sun` with string states `sunrise`, `sunset` ("HH:MM", local time, rounded to the minute, `hhmm()`)
+  and `today` ("↑HH:MM ↓HH:MM") from lib/sun.js + the location of system.config (same as the time switches); runs at
+  start and 30 s after every local midnight (`sunTimer`, cleared on unload); without a location the states are '' (one
+  info log). Header items are plain data points, so `smartview.0.sun.today` goes in like any other value. Header values
+  stay hidden on phones (< 700 px, as in the original). Tests: adapter.test.js (Vienna location / no location).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

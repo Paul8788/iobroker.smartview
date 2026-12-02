@@ -2153,3 +2153,24 @@ test('adapter: overview tile with family calendars (fetch, both colours, per-use
     await admin('layout', { method: 'PUT', body: JSON.stringify({ pages: [layout.pages[0]] }) });
     await until(() => !adapter.calendarInfo()['fam/ov']);
 });
+
+test('adapter: sunrise / sunset of today as data points sun.* (location from the system settings)', async t => {
+    const { adapter } = await startAdapter(t, {}, a => {
+        a.objects['system.config'] = { type: 'config', common: { latitude: 48.21, longitude: 16.37 } };
+    });
+    await until(() => adapter.foreign['smartview.0.sun.today'] && adapter.foreign['smartview.0.sun.today'].val);
+    const rise = adapter.foreign['smartview.0.sun.sunrise'].val;
+    const set = adapter.foreign['smartview.0.sun.sunset'].val;
+    assert.match(rise, /^\d\d:\d\d$/);
+    assert.match(set, /^\d\d:\d\d$/);
+    assert.ok(rise < set);
+    assert.equal(adapter.foreign['smartview.0.sun.today'].val, `↑${rise} ↓${set}`);
+    assert.equal(adapter.objects['smartview.0.sun.today'].common.type, 'string');
+    assert.ok(adapter.sunTimer, 'next update after midnight is planned');
+});
+
+test('adapter: sun.* stays empty without a location', async t => {
+    const { adapter } = await startAdapter(t);
+    await until(() => adapter.foreign['smartview.0.sun.today'] !== undefined);
+    assert.equal(adapter.foreign['smartview.0.sun.today'].val, '');
+});
