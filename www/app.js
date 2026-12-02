@@ -1173,12 +1173,18 @@ function wxPv(t, d) {
   const today = i >= 0 ? d.days[i] : null;
   const tomorrow = i >= 0 ? d.days[i + 1] || null : null;
   const end = tomorrow ? tomorrow.t : now;
+  const act = t.pvToday ? wxOwn(t.pvToday, 'energy') : null;
+  let rest = WeatherLogic.pvRest(d.hours, now, end);
+  // fog / clouds the forecast did not see: the rest of today in the ratio of what really came so far
+  const adj = today ? WeatherLogic.restFactor(act, WeatherLogic.pvDone(d.hours, today.t, now)) : null;
+  if (adj !== null && rest !== null) rest = Math.round(rest * adj * 100) / 100;
   return {
     today: today ? today.pv : null,
     tomorrow: tomorrow ? tomorrow.pv : null,
-    rest: WeatherLogic.pvRest(d.hours, now, end),
+    rest,
+    adj,
     now: WeatherLogic.pvNow(d.hours, now),
-    act: t.pvToday ? wxOwn(t.pvToday, 'energy') : null,
+    act,
     power: t.pvPower ? wxOwn(t.pvPower, 'power') : null,
     i,
   };
@@ -1314,7 +1320,7 @@ function weatherSheet(sh, t) {
       pv.push(['Heute (ganzer Tag)', WeatherLogic.fmt(p.today) + ' kWh']);
       if (p.act !== null) pv.push(['Heute bisher erzeugt', WeatherLogic.fmt(p.act) + ' kWh']);
       // rest / power only while the sun can still do something (no rows of zeros at night)
-      if (p.rest !== null && p.rest >= 0.05) pv.push(['Heute noch zu erwarten', WeatherLogic.fmt(p.rest) + ' kWh']);
+      if (p.rest !== null && p.rest >= 0.05) pv.push(['Heute noch zu erwarten' + (p.adj !== null && Math.abs(p.adj - 1) >= 0.05 ? ' (angepasst: bisher ' + Math.round(p.adj * 100) + ' % der Prognose)' : ''), WeatherLogic.fmt(p.rest) + ' kWh']);
       if (p.now !== null && p.now >= 0.005) pv.push(['Leistung jetzt (Prognose)', WeatherLogic.fmt(p.now, 2) + ' kW']);
       if (p.power !== null && (p.power >= 0.005 || (p.now !== null && p.now >= 0.005))) pv.push(['Leistung jetzt (gemessen)', WeatherLogic.fmt(p.power, 2) + ' kW']);
       pv.push(['Morgen', WeatherLogic.fmt(p.tomorrow) + ' kWh']);

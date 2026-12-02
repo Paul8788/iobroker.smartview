@@ -2931,12 +2931,15 @@ class SmartView extends utils.Adapter {
             }
         }
         if (main) {
-            this.weatherStates(main.m.data, now).catch(err => this.log.warn(`Wetter-Datenpunkte: ${err.message}`));
+            // real yield of today for the corrected rest (only a value changed today counts)
+            const r = main.tile && this.wxReading(main.tile.pvToday, 'kWh');
+            const act = r && this.wxToday(main.m, r.st.lc || r.st.ts || 0) === this.wxToday(main.m, now) ? r.val : null;
+            this.weatherStates(main.m.data, now, act).catch(err => this.log.warn(`Wetter-Datenpunkte: ${err.message}`));
         }
     }
 
     /** smartview.N.forecast.*: PV today / rest / tomorrow / now and short weather texts for the header */
-    async weatherStates(data, now) {
+    async weatherStates(data, now, act = null) {
         const ns = this.namespace;
         const defs = {
             pvToday: ['PV-Prognose heute (ganzer Tag)', 'number', 'value', 'kWh'],
@@ -2962,9 +2965,15 @@ class SmartView extends utils.Adapter {
         const day = k => (i >= 0 && data.days[i + k] ? data.days[i + k] : null);
         const text = d => (d ? `${WeatherLogic.info(d.code, 1).text} ${WeatherLogic.deg(d.max)} / ${WeatherLogic.deg(d.min)}` : '');
         const end = i >= 0 && data.days[i + 1] ? data.days[i + 1].t : now;
+        let rest = data.pv ? WeatherLogic.pvRest(data.hours, now, end) : null;
+        // rest of today in the ratio of what really came so far (fog the forecast did not see)
+        const adj = data.pv && day(0) ? WeatherLogic.restFactor(act, WeatherLogic.pvDone(data.hours, day(0).t, now)) : null;
+        if (adj !== null && rest !== null) {
+            rest = Math.round(rest * adj * 100) / 100;
+        }
         const vals = {
             pvToday: data.pv && day(0) ? day(0).pv : null,
-            pvRest: data.pv ? WeatherLogic.pvRest(data.hours, now, end) : null,
+            pvRest: rest,
             pvTomorrow: data.pv && day(1) ? day(1).pv : null,
             pvNow: data.pv ? WeatherLogic.pvNow(data.hours, now) : null,
             today: text(day(0)),

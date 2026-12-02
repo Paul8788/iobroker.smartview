@@ -907,7 +907,15 @@ switches/buttons on them.
   plane, learning, forecast vs. real after sunset), `refreshWx()` every 60 s. Editor `pvPlanesField()` (guide, direction
   select + exact value). Unit tests test/weather.test.js (+ test/fake-openmeteo.js), adapter test with a fake Open-Meteo,
   Playwright (scratchpad wx/ui.js, tile.js, sheetfull.js, editor.js). Real API answer format checked from the owner's
-  browser (2.12.2026); not yet running on the owner's ioBroker (firewall must allow api.open-meteo.com).
+  browser (2.12.2026). Installed at the owner's 2.12.2026 22:41 (planes 2 x 5.475 kWp, 20°, azimuth -63 / +28 from compass
+  117° / 208°, pvMax 12, pvLearn; api.open-meteo.com reachable from the host).
+- 0.91.1 field: first day 2.12.2026 forecast 21.9 kWh, real 6.9 kWh - fog all day, modules free (owner). All 12 Open-Meteo models
+  checked from the owner's browser (best_match/icon_seamless/icon_d2 20.6, icon_eu 13.2, ecmwf_ifs025 20.8, gfs 27.1, meteoswiss
+  ch1/ch2 ~21, knmi/dmi harmonie 26-27, geosphere_seamless 23.1, chmi_aladin 24.7 kWh; meteofrance_arome_france_hd no data
+  there) - none saw the fog, so no model switch. `learnFactor()` now takes the upper quartile instead of the median (missed
+  fog / clouds only lower the yield); `pvDone()` + `restFactor(act, done)` (real / forecast so far, from 1 kWh, 0.1-1.5)
+  scale the rest of today in the tile ("noch"), the sheet (label "angepasst: bisher x %") and forecast.pvRest (main passes
+  today's pvToday reading, lc today). Unit tests.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

@@ -216,9 +216,11 @@
     }
 
     /**
-     * multiplier learned from the real yield: median of real / forecast (without the multiplier) of the last 14 days
-     * that count (same plant settings, forecast >= 1 kWh, ratio 0.25..2 - snow on the modules or a dead inverter are left
-     * out), at least 3 days; 0.5..1.5. hist = {'YYYY-MM-DD': {fc, act, sig}}
+     * multiplier learned from the real yield: upper quartile of real / forecast (without the multiplier) of the last 14
+     * days that count (same plant settings, forecast >= 1 kWh, ratio 0.25..2 - snow on the modules or a dead inverter are
+     * left out), at least 3 days; 0.5..1.5. hist = {'YYYY-MM-DD': {fc, act, sig}}
+     * Not the median: fog / clouds the weather models did not see only ever make the real yield LOWER (2.12.2026: all 12
+     * models at Open-Meteo said ~21 kWh, fog all day gave 6.9). What the plant itself does shows on the good days.
      */
     function learnFactor(hist, today, sig) {
         const ratios = Object.keys(hist || {})
@@ -233,8 +235,26 @@
         if (ratios.length < 3) {
             return { factor: 1, days: ratios.length };
         }
-        const m = ratios.length % 2 ? ratios[(ratios.length - 1) / 2] : (ratios[ratios.length / 2 - 1] + ratios[ratios.length / 2]) / 2;
-        return { factor: round(Math.max(0.5, Math.min(1.5, m)), 3), days: ratios.length };
+        const pos = (ratios.length - 1) * 0.75;
+        const lo = Math.floor(pos);
+        const q = ratios[lo] + (ratios[Math.min(lo + 1, ratios.length - 1)] - ratios[lo]) * (pos - lo);
+        return { factor: round(Math.max(0.5, Math.min(1.5, q)), 3), days: ratios.length };
+    }
+
+    /** forecast energy from `from` until now (kWh) - what should have come so far today */
+    function pvDone(hours, from, now) {
+        return pvRest(hours, from, now);
+    }
+
+    /**
+     * rest of today corrected by what really came so far (fog the models did not see): factor real / forecast so far,
+     * only once the forecast so far is >= 1 kWh; 0.1..1.5. null = no correction (no real value yet / too early)
+     */
+    function restFactor(act, done) {
+        if (act === null || act === undefined || !Number.isFinite(act) || !(done >= 1)) {
+            return null;
+        }
+        return round(Math.max(0.1, Math.min(1.5, act / done)), 3);
     }
 
     /** index of today in days (by time), -1 if the data is old */
@@ -404,5 +424,5 @@
         return (r < 0 ? '−' + Math.abs(r) : String(r)) + '°';
     }
 
-    return { BASE, FACTOR, CODES, location, planes, factor, urls, pvKw, normalize, learnFactor, dayIndex, pvNow, pvRest, info, svg, dayLabel, windDir, fmt, deg, dayKeyAt };
+    return { BASE, FACTOR, CODES, location, planes, factor, urls, pvKw, normalize, learnFactor, dayIndex, pvNow, pvRest, pvDone, restFactor, info, svg, dayLabel, windDir, fmt, deg, dayKeyAt };
 });

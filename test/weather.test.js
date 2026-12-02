@@ -112,6 +112,22 @@ test('weather: PV now and rest of today', () => {
     assert.equal(W.pvNow(hours, t0 + 20 * H), null);
 });
 
+test('weather: rest of today corrected by the real yield so far (fog)', () => {
+    const t0 = Date.UTC(2026, 11, 2);
+    const hours = [9, 10, 11, 12, 13, 14, 15, 16].map(h => ({ t: t0 + h * H, pv: 2 }));
+    // 12:00: 8 kWh should have come (8-12 h), 2.4 kWh really came -> rest 8 kWh x 0.3
+    const done = W.pvDone(hours, t0, t0 + 12 * H);
+    assert.equal(done, 8);
+    const f = W.restFactor(2.4, done);
+    assert.equal(f, 0.3);
+    assert.equal(Math.round(W.pvRest(hours, t0 + 12 * H, t0 + 24 * H) * f * 100) / 100, 2.4);
+    // too early (less than 1 kWh expected so far) or no real value: no correction
+    assert.equal(W.restFactor(0.1, W.pvDone(hours, t0, t0 + 8.4 * H)), null);
+    assert.equal(W.restFactor(null, 6), null);
+    assert.equal(W.restFactor(0, 6), 0.1);
+    assert.equal(W.restFactor(20, 6), 1.5);
+});
+
 test('weather: learning from the real yield (median, snow days and other settings left out)', () => {
     const hist = {
         '2026-12-01': { fc: 10, act: 8, sig: 'a' },
@@ -122,9 +138,16 @@ test('weather: learning from the real yield (median, snow days and other setting
         '2026-11-26': { fc: 0.5, act: 0.4, sig: 'a' }, // too little to say anything
         '2026-12-02': { fc: 10, act: 2, sig: 'a' }, // today is not over
     };
-    assert.deepEqual(W.learnFactor(hist, '2026-12-02', 'a'), { factor: 0.9, days: 3 });
+    // upper quartile of 0.8 / 0.9 / 1.0
+    assert.deepEqual(W.learnFactor(hist, '2026-12-02', 'a'), { factor: 0.95, days: 3 });
     assert.deepEqual(W.learnFactor(hist, '2026-12-02', 'b'), { factor: 1, days: 1 });
     assert.deepEqual(W.learnFactor({}, '2026-12-02', 'a'), { factor: 1, days: 0 });
+    // many fog days (the forecast saw sun): the good days decide, not the median
+    const fog = {};
+    [0.95, 0.31, 0.35, 0.92, 0.4, 0.3, 0.97, 0.33].forEach((r, i) => (fog[`2026-11-${String(10 + i)}`] = { fc: 20, act: 20 * r, sig: 'f' }));
+    const lf = W.learnFactor(fog, '2026-12-01', 'f');
+    assert.equal(lf.days, 8);
+    assert.ok(lf.factor > 0.9, `fog days do not pull the plant down (${lf.factor})`);
     // limited to 0.5 .. 1.5
     const low = { a: { fc: 10, act: 3, sig: 's' }, b: { fc: 10, act: 3, sig: 's' }, c: { fc: 10, act: 3, sig: 's' } };
     assert.equal(W.learnFactor(low, 'z', 's').factor, 0.5);

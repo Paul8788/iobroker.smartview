@@ -944,8 +944,13 @@ und rechnet mit der Modultemperatur (warme Module liefern weniger) und dem **Anl
 Wechselrichter, Kabel, Verschmutzung); optional begrenzt auf die Höchstleistung des Wechselrichters.
 Mit **„PV-Ertrag heute“** (Tageszähler in kWh, z. B. `foxesscloud.0.report.day.generation`) steht der echte Ertrag
 neben der Prognose, und mit dem Haken **„an die echten Erträge anpassen“** lernt SmartView mit: ab 3 Tagen rechnet es
-mit dem typischen Verhältnis Ertrag ÷ Prognose der letzten 14 Tage (0,5 – 1,5). Tage mit weniger als einem Viertel der
-Prognose (Schnee auf den Modulen, Störung) zählen dabei nicht. **Schnee auf den Modulen kennt die Vorhersage nicht.**
+mit dem Verhältnis Ertrag ÷ Prognose der **guten** Tage unter den letzten 14 (oberes Viertel, 0,5 – 1,5) – Nebel oder
+Wolken, die das Wettermodell nicht gesehen hat, machen den Ertrag nur kleiner und sollen die Anlage nicht schlechter
+rechnen. Tage mit weniger als einem Viertel der Prognose (Schnee auf den Modulen, Störung) zählen gar nicht.
+Außerdem wird **„heute noch“** nach dem bisherigen Ertrag angepasst: Kam bis jetzt nur 30 % der Prognose (z. B. Nebel),
+wird auch für den Rest des Tages nur 30 % erwartet (ab 1 kWh Prognose bis jetzt).
+**Nebel / Hochnebel und Schnee auf den Modulen sagen die Wettermodelle oft nicht voraus** – am 2.12.2026 (Nebel den
+ganzen Tag, 6,9 kWh) rechneten alle 12 Modelle bei Open-Meteo 13 – 27 kWh.
 
 Für Kopfzeile, Skripte oder Logik legt SmartView die Datenpunkte `smartview.0.forecast.*` an (aus der ersten
 Wetter-Kachel): `pvToday` (heute ganzer Tag, kWh), `pvRest` (heute ab jetzt), `pvTomorrow`, `pvNow` (kW) und die Texte
