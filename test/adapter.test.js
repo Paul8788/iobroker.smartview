@@ -1784,6 +1784,131 @@ test('adapter: weather + PV forecast tile (Open-Meteo, data points forecast.*, r
     assert.ok(fs.existsSync(adapter.weatherFile), 'weather.json in the data folder (backup)');
 });
 
+test('adapter: Solcast as second PV source (sites, Bearer key, daily budget, limit reached, comparison, key never stored)', async t => {
+    const { answer } = require('./fake-openmeteo');
+    const H = 3600000;
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const off = -start.getTimezoneOffset() * 60;
+    const om = http.createServer((req, res) => {
+        const q = new URL(req.url, 'http://x').searchParams;
+        const gti = q.get('tilt') ? tm => (new Date(tm).getHours() >= 11 && new Date(tm).getHours() <= 15 ? 400 : 0) : undefined;
+        const a = answer({ start: start.getTime(), days: Number(q.get('forecast_days')), off, temp: () => 10, gti, current: q.has('current') });
+        if (!q.has('current')) {
+            delete a.daily;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(a));
+    });
+    // fake Solcast: 2 sites, 1 kW (site A) / 0.5 kW (site B) every half hour from now on for 7 days
+    const asked = [];
+    let mode = 'ok';
+    const sc = http.createServer((req, res) => {
+        asked.push({ url: req.url, auth: req.headers.authorization });
+        const send = (code, body) => {
+            res.writeHead(code, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(body));
+        };
+        if (req.headers.authorization !== 'Bearer geheim-123') {
+            return send(401, { response_status: { error_code: 'Unauthorized' } });
+        }
+        if (req.url.startsWith('/rooftop_sites?')) {
+            return send(200, { sites: [{ resource_id: 'aaaa-1', name: 'Süd/Ost', capacity: 5, capacity_dc: 5.475, azimuth: -117, tilt: 20 }, { resource_id: 'bbbb-2', name: 'Süd/West', capacity: 5, capacity_dc: 5.475, azimuth: 152, tilt: 20 }], total_records: 2 });
+        }
+        if (mode === 'limit') {
+            return send(429, { response_status: { error_code: 'TooManyRequests', message: 'You have exceeded your free daily limit.' } });
+        }
+        const kw = req.url.includes('aaaa-1') ? 1 : 0.5;
+        const now = Math.ceil(Date.now() / 1800000) * 1800000;
+        return send(200, { forecasts: Array.from({ length: 337 }, (_, i) => ({ period_end: new Date(now + i * 1800000).toISOString(), period: 'PT30M', pv_estimate: kw, pv_estimate10: 0, pv_estimate90: kw })) });
+    });
+    await new Promise(r => om.listen(0, '127.0.0.1', r));
+    await new Promise(r => sc.listen(0, '127.0.0.1', r));
+    t.after(() => {
+        om.close();
+        sc.close();
+    });
+    const { adapter, api } = await startAdapter(t, {}, a => {
+        a.objects['system.config'] = { type: 'config', common: { latitude: 48.21, longitude: 16.37 } };
+        a.weatherBase = `http://127.0.0.1:${om.address().port}/v1/forecast`;
+        a.solcastBase = `http://127.0.0.1:${sc.address().port}`;
+        a.add('fox.0.day', { name: 'PV heute', type: 'number', role: 'value.energy', unit: 'kWh' }, 3.2);
+    });
+    const tile = { id: 'w', type: 'weather', pvToday: 'fox.0.day', solcastKey: 'geheim-123', planes: [{ label: 'Dach', kwp: 10, tilt: 20, azimuth: 0 }] };
+    assert.equal((await api('layout', { method: 'PUT', body: JSON.stringify({ pages: [{ id: 'start', name: 'Start', tiles: [tile] }] }) })).status, 200);
+    await until(() => adapter.weatherInfo()['start/w'] && adapter.weatherInfo()['start/w'].sc && adapter.weatherInfo()['start/w'].sc.last);
+    let info = adapter.weatherInfo()['start/w'];
+    // sites listed (not counted), one forecast request per site, key only in the header
+    assert.deepEqual(asked.map(a => a.url.split('?')[0]), ['/rooftop_sites', '/rooftop_sites/aaaa-1/forecasts', '/rooftop_sites/bbbb-2/forecasts']);
+    assert.ok(asked.every(a => !a.url.includes('geheim')));
+    assert.equal(info.sc.calls, 2);
+    assert.equal(info.sc.limit, 10);
+    assert.deepEqual(info.sc.sites.map(x => [x.name, x.kwp, x.azimuth, x.tilt]), [['Süd/Ost', 5.475, -117, 20], ['Süd/West', 5.475, 152, 20]]);
+    // tomorrow is Solcast (1.5 kW x 24 h), Open-Meteo stays for the comparison
+    assert.equal(info.data.main, 'solcast');
+    assert.equal(info.data.days[1].src, 'sc');
+    assert.equal(info.data.days[1].pv, 36);
+    assert.ok(info.data.days[1].om > 0);
+    assert.equal(JSON.stringify(info).includes('geheim'), false, 'the key does not go to the page with the forecast');
+    await until(() => adapter.foreign['smartview.0.forecast.pvTomorrow'] && adapter.foreign['smartview.0.forecast.pvTomorrow'].val === 36);
+
+    // no slot passed since the last request: nothing is fetched
+    await adapter.refreshSolcast();
+    assert.equal(asked.length, 3);
+    // a slot passed since (last request yesterday; 15:30 = after the last slot whatever time the test runs): both sites again
+    const m = adapter.wxMem['start/w'];
+    m.sc.last = start.getTime() - H;
+    await adapter.refreshSolcast(false, start.getTime() + 15.5 * H);
+    assert.equal(asked.length, 5);
+    assert.equal(adapter.weatherInfo()['start/w'].sc.calls, 4);
+
+    // today's Solcast forecast for the comparison once it covers the day (here: a series from midnight)
+    const early = {};
+    for (let x = start.getTime() + 1800000; x <= start.getTime() + 24 * H; x += 1800000) {
+        early[x] = 0.25;
+    }
+    m.sc.series['aaaa-1'] = { ...early, ...m.sc.series['aaaa-1'] };
+    adapter.checkWeather();
+    const today = adapter.wxToday(m);
+    assert.ok(m.hist[today].sc > 0, 'Solcast of today in the history');
+    assert.ok(adapter.weatherInfo()['start/w'].hist.find(h => h.d === today).sc > 0);
+
+    // daily limit used up (also by other programs): blocked until the next UTC day, nothing asked meanwhile
+    mode = 'limit';
+    await adapter.refreshSolcast(true);
+    info = adapter.weatherInfo()['start/w'];
+    assert.match(info.sc.error, /Tageslimit erreicht/);
+    assert.equal(info.sc.calls, 10);
+    assert.equal(info.data.days[1].pv, 36, 'the last forecast stays');
+    const n = asked.length;
+    await adapter.refreshSolcast(true);
+    assert.equal(asked.length, n);
+    mode = 'ok';
+
+    // Open-Meteo as main source: Solcast only alongside
+    tile.pvMain = 'openmeteo';
+    await api('layout', { method: 'PUT', body: JSON.stringify({ pages: [{ id: 'start', name: 'Start', tiles: [tile] }] }) });
+    await until(() => adapter.weatherInfo()['start/w'] && adapter.weatherInfo()['start/w'].data && adapter.weatherInfo()['start/w'].data.main === 'openmeteo');
+    info = adapter.weatherInfo()['start/w'];
+    assert.equal(info.data.days[1].src, 'om');
+    assert.equal(info.data.days[1].sc, 36);
+
+    // wrong key: error, the fingerprint changes, nothing counted
+    tile.solcastKey = 'falsch';
+    tile.pvMain = '';
+    await api('layout', { method: 'PUT', body: JSON.stringify({ pages: [{ id: 'start', name: 'Start', tiles: [tile] }] }) });
+    await until(() => /API-Schlüssel stimmt nicht/.test((adapter.weatherInfo()['start/w'].sc || {}).error || ''));
+    // the key is never written to weather.json (only a fingerprint)
+    adapter.saveWeather();
+    const file = fs.readFileSync(adapter.weatherFile, 'utf8');
+    assert.equal(file.includes('geheim-123') || file.includes('falsch'), false);
+    // key removed: Solcast gone
+    delete tile.solcastKey;
+    await api('layout', { method: 'PUT', body: JSON.stringify({ pages: [{ id: 'start', name: 'Start', tiles: [tile] }] }) });
+    await until(() => adapter.weatherInfo()['start/w'] && adapter.weatherInfo()['start/w'].sc === null);
+    assert.equal(adapter.weatherInfo()['start/w'].data.sc, undefined);
+});
+
 test('adapter: livecam detection -> list "Meldungen" with photo, push only when chosen', async t => {
     const { adapter, api, pushed, base } = await startAdapter(t, {}, a => {
         a.detPhotoWait = 50;

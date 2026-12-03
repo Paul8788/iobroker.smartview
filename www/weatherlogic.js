@@ -290,6 +290,126 @@
         return any ? round(sum, 2) : null;
     }
 
+    // ---------------- Solcast (second PV source: satellite cloud tracking + weather models) ----------------
+    // Hobbyist accounts (free for a home PV system): up to 2 rooftop sites, 10 requests per UTC day (older accounts 50).
+    // GET /rooftop_sites?format=json -> {sites: [{resource_id, name, capacity, azimuth (0 = north, east < 0), tilt, …}]}
+    // (does not count), GET /rooftop_sites/<id>/forecasts?format=json&hours=168 -> {forecasts: [{period_end (ISO, UTC),
+    // period 'PT30M', pv_estimate (kW, mean of the period), pv_estimate10, pv_estimate90}]} (counts). Key: Bearer header.
+    const SOLCAST = 'https://api.solcast.com.au';
+
+    function solcastSitesUrl(base) {
+        return (base || SOLCAST) + '/rooftop_sites?format=json';
+    }
+
+    function solcastForecastUrl(base, id) {
+        return (base || SOLCAST) + '/rooftop_sites/' + encodeURIComponent(id) + '/forecasts?format=json&hours=168';
+    }
+
+    /** 'PT30M' -> 30 (minutes of a period; 30 if unknown) */
+    function periodMin(p) {
+        const m = /^PT(?:(\d+)H)?(?:(\d+)M)?$/.exec(String(p || ''));
+        const v = m ? Number(m[1] || 0) * 60 + Number(m[2] || 0) : 0;
+        return v > 0 && v <= 120 ? v : 30;
+    }
+
+    /**
+     * one site's answer into its series {period end ms: kWh}: newer answers win, past periods keep the last value they got
+     * before they passed (so today's morning stays known without "estimated actuals", which would cost requests);
+     * older than 3 days is dropped
+     */
+    function solcastMerge(series, forecasts, now) {
+        const out = {};
+        for (const [k, v] of Object.entries(series || {})) {
+            if (Number(k) >= now - 72 * H) {
+                out[k] = v;
+            }
+        }
+        for (const f of forecasts || []) {
+            const t = Date.parse(f && f.period_end);
+            const kw = num(f && f.pv_estimate);
+            if (Number.isFinite(t) && kw !== null) {
+                out[t] = round((Math.max(0, kw) * periodMin(f.period)) / 60, 4);
+            }
+        }
+        return out;
+    }
+
+    /** sum of the sites' series */
+    function solcastTotal(seriesList) {
+        const out = {};
+        for (const s of seriesList || []) {
+            for (const [k, v] of Object.entries(s || {})) {
+                out[k] = round((out[k] || 0) + v, 4);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * times of today's requests: the day's budget (requests per day / sites) spread from one hour before sunrise to one
+     * hour before sunset - satellites see fog only once it is light, the morning request gives the whole day
+     */
+    function solcastSlots(rise, set, perDay) {
+        const n = Math.max(1, Math.floor(perDay));
+        const a = rise - H;
+        const b = Math.max(a, set - H);
+        if (n === 1) {
+            return [a];
+        }
+        return Array.from({ length: n }, (_, i) => Math.round(a + ((b - a) * i) / (n - 1)));
+    }
+
+    /**
+     * Solcast into the data (a copy): hours.sc = mean kW of the hour, days.sc = kWh (null when the series does not cover the
+     * day from sunrise to sunset - e.g. today on the first day); main 'solcast' -> pv = sc where Solcast has it (days.src
+     * says which one a day shows), Open-Meteo stays in om. Without Open-Meteo planes Solcast is the only PV source.
+     */
+    function withSolcast(data, energy, main) {
+        const keys = Object.keys(energy || {}).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+        if (!data || !keys.length) {
+            return data;
+        }
+        const first = keys[0];
+        const last = keys[keys.length - 1];
+        const sumIn = (from, to) => {
+            let e = 0;
+            let any = false;
+            for (const k of keys) {
+                if (k > from && k <= to) {
+                    e += energy[k];
+                    any = true;
+                }
+            }
+            return any ? e : null;
+        };
+        const useSc = main === 'solcast' || !data.pv;
+        const hours = data.hours.map(h => {
+            const e = sumIn(h.t - H, h.t);
+            const out = { ...h, sc: e === null ? null : round(e, 3) };
+            if (useSc && out.sc !== null) {
+                out.om = h.pv;
+                out.pv = out.sc;
+            }
+            return out;
+        });
+        const days = data.days.map((d, j) => {
+            const end = j + 1 < data.days.length ? data.days[j + 1].t : d.t + 24 * H;
+            const from = d.rise || d.t;
+            const to = d.set || end;
+            const covered = first <= from + 30 * 60000 && last >= to;
+            const e = covered ? sumIn(d.t, end) : null;
+            const out = { ...d, sc: e === null ? null : round(e, 2), src: data.pv ? 'om' : null };
+            if (useSc && out.sc !== null) {
+                out.om = d.pv;
+                out.pv = out.sc;
+                out.src = 'sc';
+                delete out.pvp;
+            }
+            return out;
+        });
+        return { ...data, hours, days, pv: true, sc: true, main: useSc ? 'solcast' : 'openmeteo', om: data.pv };
+    }
+
     // WMO weather codes: [text by day, text at night, symbol]
     const CODES = {
         0: ['Sonnig', 'Klar', 'clear'],
@@ -424,5 +544,9 @@
         return (r < 0 ? '−' + Math.abs(r) : String(r)) + '°';
     }
 
-    return { BASE, FACTOR, CODES, location, planes, factor, urls, pvKw, normalize, learnFactor, dayIndex, pvNow, pvRest, pvDone, restFactor, info, svg, dayLabel, windDir, fmt, deg, dayKeyAt };
+    return {
+        BASE, FACTOR, CODES, SOLCAST, location, planes, factor, urls, pvKw, normalize, learnFactor, dayIndex, pvNow, pvRest, pvDone, restFactor,
+        solcastSitesUrl, solcastForecastUrl, periodMin, solcastMerge, solcastTotal, solcastSlots, withSolcast,
+        info, svg, dayLabel, windDir, fmt, deg, dayKeyAt,
+    };
 });

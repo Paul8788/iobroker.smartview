@@ -4,6 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const W = require('../www/weatherlogic');
 const { answer } = require('./fake-openmeteo');
+const { cleanLayout } = require('../lib/layout');
+const { layoutFor } = require('../lib/users');
 
 const H = 3600000;
 
@@ -179,3 +181,90 @@ test('weather: texts, symbols, day names, wind direction, numbers', () => {
     assert.equal(W.fmt(null), '–');
 });
 
+
+test('weather: Solcast series (30-minute kW -> kWh, newer answers win, past periods stay, old ones go)', () => {
+    const t0 = Date.UTC(2026, 11, 3, 10);
+    const fc = (from, n, kw) => Array.from({ length: n }, (_, i) => ({ period_end: new Date(from + (i + 1) * 1800000).toISOString(), period: 'PT30M', pv_estimate: kw, pv_estimate10: 0, pv_estimate90: kw }));
+    let s1 = W.solcastMerge({}, fc(t0, 4, 2), t0);
+    assert.equal(Object.keys(s1).length, 4);
+    assert.equal(s1[t0 + 1800000], 1, '2 kW for half an hour = 1 kWh');
+    // an hour later: the answer starts at the present, the earlier periods stay, the overlap is replaced
+    s1 = W.solcastMerge(s1, fc(t0 + 3600000, 2, 4), t0 + 3600000);
+    assert.deepEqual(Object.values(s1), [1, 1, 2, 2]);
+    // three days later the old periods are gone
+    assert.deepEqual(W.solcastMerge(s1, [], t0 + 80 * H), {});
+    assert.equal(W.periodMin('PT15M'), 15);
+    assert.equal(W.periodMin('PT1H'), 60);
+    assert.equal(W.periodMin('x'), 30);
+    // bad entries are skipped, negative power counts as 0
+    assert.deepEqual(W.solcastMerge({}, [{ period_end: 'x', pv_estimate: 1 }, { period_end: new Date(t0).toISOString(), pv_estimate: -1 }], t0), { [t0]: 0 });
+    assert.deepEqual(W.solcastTotal([{ 1: 0.5, 2: 1 }, { 1: 0.25 }, undefined]), { 1: 0.75, 2: 1 });
+});
+
+test('weather: Solcast request times (budget spread from 1 h before sunrise to 1 h before sunset)', () => {
+    const rise = Date.UTC(2026, 11, 3, 6, 28);
+    const set = Date.UTC(2026, 11, 3, 15, 16);
+    const s5 = W.solcastSlots(rise, set, 5);
+    assert.equal(s5.length, 5);
+    assert.equal(s5[0], rise - H);
+    assert.equal(s5[4], set - H);
+    assert.equal(s5[2] - s5[1], s5[1] - s5[0]);
+    assert.deepEqual(W.solcastSlots(rise, set, 1), [rise - H]);
+    assert.equal(W.solcastSlots(rise, set, 25).length, 25);
+    assert.equal(W.solcastForecastUrl('http://x', 'ab cd'), 'http://x/rooftop_sites/ab%20cd/forecasts?format=json&hours=168');
+    assert.equal(W.solcastSitesUrl(), 'https://api.solcast.com.au/rooftop_sites?format=json');
+});
+
+test('weather: Solcast merged into the data (main source, days only when covered from sunrise, Open-Meteo kept)', () => {
+    const start = Date.UTC(2026, 11, 3);
+    const gti = t => (new Date(t).getUTCHours() >= 9 && new Date(t).getUTCHours() <= 14 ? 300 : 0);
+    const om = W.normalize([answer({ start, days: 3, gti })], { planes: [{ kwp: 10, tilt: 20, azimuth: 0 }], factor: 0.85 });
+    // Solcast known from 11:00 of day 1 (first fetch late in the morning) to the end of day 3: 1 kW all the time
+    const energy = {};
+    for (let t = start + 11 * H + 1800000; t <= start + 72 * H; t += 1800000) {
+        energy[t] = 0.5;
+    }
+    const d = W.withSolcast(om, energy, 'solcast');
+    assert.equal(d.sc, true);
+    assert.equal(d.main, 'solcast');
+    // day 1: sunrise 7:30 is not covered -> stays Open-Meteo
+    assert.equal(d.days[0].sc, null);
+    assert.equal(d.days[0].src, 'om');
+    assert.equal(d.days[0].pv, om.days[0].pv);
+    // day 2: Solcast, 24 h x 1 kW
+    assert.equal(d.days[1].sc, 24);
+    assert.equal(d.days[1].pv, 24);
+    assert.equal(d.days[1].om, om.days[1].pv);
+    assert.equal(d.days[1].src, 'sc');
+    assert.equal(d.days[1].pvp, undefined);
+    // hours: mean kW of the hour, Open-Meteo kept in om
+    const h = d.hours.find(x => x.t === start + 36 * H);
+    assert.equal(h.sc, 1);
+    assert.equal(h.pv, 1);
+    assert.equal(h.om, om.hours.find(x => x.t === start + 36 * H).pv);
+    assert.equal(d.hours.find(x => x.t === start + 10 * H).sc, null);
+    // Open-Meteo as main: pv unchanged, Solcast alongside
+    const o = W.withSolcast(om, energy, 'openmeteo');
+    assert.equal(o.main, 'openmeteo');
+    assert.equal(o.days[1].pv, om.days[1].pv);
+    assert.equal(o.days[1].sc, 24);
+    assert.equal(o.days[1].src, 'om');
+    // no planes for Open-Meteo: Solcast is the PV source
+    const w = W.withSolcast(W.normalize([answer({ start, days: 3 })], {}), energy, 'openmeteo');
+    assert.equal(w.pv, true);
+    assert.equal(w.om, false);
+    assert.equal(w.days[1].pv, 24);
+    // the original stays untouched, no series = same object
+    assert.equal(om.days[1].src, undefined);
+    assert.equal(W.withSolcast(om, {}, 'solcast'), om);
+});
+
+test('weather: Solcast options in the layout, key hidden from users who cannot edit', () => {
+    const layout = cleanLayout({ pages: [{ id: 's', name: 'S', tiles: [{ id: 'w', type: 'weather', solcastKey: ' abc-DEF_123 ', solcastSites: '1111-aaaa, 2222-bbbb', solcastCalls: 99, pvMain: 'solcast' }, { id: 'w2', type: 'weather', pvMain: 'egal' }] }] });
+    const t = layout.pages[0].tiles[0];
+    assert.deepEqual([t.solcastKey, t.solcastSites, t.solcastCalls, t.pvMain], ['abc-DEF_123', '1111-aaaa,2222-bbbb', 50, 'solcast']);
+    assert.equal(layout.pages[0].tiles[1].pvMain, '');
+    assert.equal(layout.pages[0].tiles[1].solcastKey, undefined);
+    assert.equal(layoutFor(layout, { admin: false, pages: null, control: true, intercom: true }).pages[0].tiles[0].solcastKey, '');
+    assert.equal(layoutFor(layout, { admin: true }).pages[0].tiles[0].solcastKey, 'abc-DEF_123');
+});

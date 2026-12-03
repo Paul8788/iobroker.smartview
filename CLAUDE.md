@@ -916,6 +916,29 @@ switches/buttons on them.
   fog / clouds only lower the yield); `pvDone()` + `restFactor(act, done)` (real / forecast so far, from 1 kWh, 0.1-1.5)
   scale the rest of today in the tile ("noch"), the sheet (label "angepasst: bisher x %") and forecast.pvRest (main passes
   today's pvToday reading, lc today). Unit tests.
+- 0.92.0: owner (3.12.2026, again at the fog boundary, forecast too high) asked for a paid / more exact source -> Forecast.Solar
+  (paid 16-200 EUR/year) is NWP-based too, so not recommended; Solcast hobbyist (free: 2 rooftop sites within 1 km, 10 requests per
+  UTC day for new accounts, 30-min, satellite cloud tracking + NWP) added as second PV source. API (read from BJReplay/ha-solcast-solar,
+  the hobbyist docs have no response example): GET /rooftop_sites?format=json -> {sites: [{resource_id, name, capacity, capacity_dc,
+  azimuth (0 = north, east < 0), tilt}]} (does not count per that integration's FAQ), GET /rooftop_sites/<id>/forecasts?format=json&
+  hours=168 -> {forecasts: [{period_end ISO UTC, period PT30M, pv_estimate kW (mean of the period), pv_estimate10/90}]}, key as
+  `Authorization: Bearer`; 429 + response_status.error_code TooManyRequests = daily limit. Tile options solcastKey (blanked by
+  users.layoutFor for non-admins; weather.json only keeps a sha256 fingerprint), solcastSites (ids, empty = all of the account),
+  solcastCalls (1-50, default 10), pvMain ''|openmeteo|solcast ('' = Solcast when a key is set). weatherlogic: `solcastMerge()`
+  (series {period end ms: kWh}, newer wins, past periods kept -> today's morning without estimated_actuals, 72 h kept),
+  `solcastTotal()`, `solcastSlots(rise, set, perDay)` (rise-1h .. set-1h), `withSolcast(data, energy, main)` (copy: hours.sc mean kW,
+  days.sc only when the series covers the day from sunrise (else null), main solcast -> pv = sc, om = Open-Meteo, src 'sc'|'om', pvp
+  dropped; without Open-Meteo planes Solcast is the PV source, data.om false). main: `refreshSolcast(force, now)` in the 30 s loop and
+  after each layout save (after refreshWeather): sites once per day / settings, `solcastDue()` (budget = calls per UTC day; new
+  settings or no data -> at once; else the latest passed slot after the last fetch), per site one request (counted), 429 limit ->
+  blockedUntil next UTC day, busy / other errors -> retryAt +15 min (401/403 +1 h), last series kept; `wxView(tile, m)` = merged data
+  for weatherInfo / checkWeather / forecast.* states; hist[day].sc = Solcast's day value once covered. weatherInfo `sc` {last, error,
+  calls, limit, next, sites (name, kwp, azimuth, tilt)}. app.js: tile PV header "PV heute (Ist / Solcast)", sheet: source per day,
+  "Vergleich heute / morgen", Solcast state + sites, second PV line in the chart (c6), comparison table Open-Meteo | Solcast |
+  Tatsächlich (each with "Ist ±x %"); learning stays Open-Meteo only. Editor `solcastKeyField()` (guide: hobbyist sign-up,
+  toolkit, azimuth from north: compass 117° -> -117, 208° -> 152), pvMain select, solcastSites, solcastCalls. Unit tests (merge,
+  slots, withSolcast, layout + key hiding) + adapter test with a fake Solcast (Bearer, budget, slot, limit 429, main switch, wrong
+  key, key not in weather.json) + Playwright (scratchpad wx/demo.js with fake Solcast). Not yet with the owner's Solcast account.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

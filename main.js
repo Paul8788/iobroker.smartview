@@ -1,6 +1,7 @@
 'use strict';
 
 const os = require('node:os');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
@@ -333,6 +334,7 @@ class SmartView extends utils.Adapter {
             this.refreshCalendars().catch(err => this.log.warn(`Kalender: ${err.message}`));
             // weather + PV forecast: every 30 min; the PV values "now" / "rest of today" and the real yield every 30 s
             this.refreshWeather().catch(err => this.log.warn(`Wetter: ${err.message}`));
+            this.refreshSolcast().catch(err => this.log.warn(`Solcast: ${err.message}`));
             this.checkWeather();
         }, 30000);
         // radio tiles: cover data points for WiiM rooms (also for tiles saved before this version)
@@ -590,7 +592,10 @@ class SmartView extends utils.Adapter {
         this.checkAppliances(true);
         this.refreshWaste().catch(err => this.log.warn(`Müllkalender: ${err.message}`));
         this.refreshCalendars().catch(err => this.log.warn(`Kalender: ${err.message}`));
-        this.refreshWeather().catch(err => this.log.warn(`Wetter: ${err.message}`));
+        // weather first (Solcast is merged into its days), then Solcast with new settings at once
+        this.refreshWeather()
+            .then(() => this.refreshSolcast())
+            .catch(err => this.log.warn(`Wetter: ${err.message}`));
         this.checkAlarmPush(true);
         this.colorLights().update(this.colorTiles());
         this.switchCtl().update(this.ctlTiles());
@@ -2906,11 +2911,21 @@ class SmartView extends utils.Adapter {
             if (!m || !m.data) {
                 continue;
             }
-            if (!main && m.data.pv) {
-                main = { tile, m };
+            const data = this.wxView(tile, m);
+            if (!main && data.pv) {
+                main = { tile, m, data };
             }
-            const r = m.data.pv && this.wxReading(tile.pvToday, 'kWh');
             const today = this.wxToday(m, now);
+            // Solcast's forecast of today (once it covers the whole day) for the comparison
+            const ti = WeatherLogic.dayIndex(data.days, now);
+            if (data.sc && ti >= 0 && data.days[ti].sc !== null && data.days[ti].sc !== undefined) {
+                const h = m.hist[today] || (m.hist[today] = { sig: m.pvSig });
+                if (h.sc !== data.days[ti].sc) {
+                    h.sc = data.days[ti].sc;
+                    this.wxDirty = true;
+                }
+            }
+            const r = data.pv && this.wxReading(tile.pvToday, 'kWh');
             if (r && r.val >= 0 && this.wxToday(m, r.st.lc || r.st.ts || 0) === today) {
                 const h = m.hist[today] || (m.hist[today] = {});
                 if (!(h.act >= r.val)) {
@@ -2923,9 +2938,9 @@ class SmartView extends utils.Adapter {
             }
         }
         if (!main) {
-            for (const { key } of this.weatherTiles()) {
+            for (const { key, tile } of this.weatherTiles()) {
                 if (this.wxMem[key] && this.wxMem[key].data) {
-                    main = { m: this.wxMem[key] };
+                    main = { m: this.wxMem[key], data: this.wxView(tile, this.wxMem[key]) };
                     break;
                 }
             }
@@ -2934,7 +2949,199 @@ class SmartView extends utils.Adapter {
             // real yield of today for the corrected rest (only a value changed today counts)
             const r = main.tile && this.wxReading(main.tile.pvToday, 'kWh');
             const act = r && this.wxToday(main.m, r.st.lc || r.st.ts || 0) === this.wxToday(main.m, now) ? r.val : null;
-            this.weatherStates(main.m.data, now, act).catch(err => this.log.warn(`Wetter-Datenpunkte: ${err.message}`));
+            this.weatherStates(main.data, now, act).catch(err => this.log.warn(`Wetter-Datenpunkte: ${err.message}`));
+        }
+    }
+
+    /** PV forecast the tile shows: '' = Solcast when a key is set */
+    wxMain(tile) {
+        return tile.pvMain || (tile.solcastKey ? 'solcast' : 'openmeteo');
+    }
+
+    /** Open-Meteo data of a weather tile with Solcast merged in (when it has a series) */
+    wxView(tile, m) {
+        if (!m || !m.data) {
+            return null;
+        }
+        if (!tile || !tile.solcastKey || !m.sc || !m.sc.series) {
+            return m.data;
+        }
+        const total = WeatherLogic.solcastTotal((m.sc.sites || []).map(s => m.sc.series[s.id]));
+        return WeatherLogic.withSolcast(m.data, total, this.wxMain(tile));
+    }
+
+    /** Solcast GET with the key as Bearer header -> {status, json} (network errors throw with a readable reason) */
+    async solcastGet(url, key) {
+        let res;
+        try {
+            res = await fetch(url, { signal: AbortSignal.timeout(20000), headers: { Authorization: `Bearer ${key}`, Accept: 'application/json', 'User-Agent': 'ioBroker.smartview' } });
+        } catch (err) {
+            throw new Error(err.name === 'TimeoutError' ? 'keine Antwort' : SmartView.netError(err, url));
+        }
+        const text = await res.text();
+        let json = null;
+        try {
+            json = JSON.parse(text);
+        } catch {
+            // not JSON
+        }
+        return { status: res.status, json };
+    }
+
+    /** next local midnight UTC (Solcast counts requests per UTC day) */
+    static nextUtcDay(now) {
+        const d = new Date(now);
+        return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+    }
+
+    /**
+     * time for Solcast? Never above the day's budget (requests per UTC day, one per site and fetch); new settings / no data
+     * yet at once, else at the slots of today (solcastSlots: from 1 h before sunrise to 1 h before sunset)
+     */
+    solcastDue(sc, m, nSites, limit, now, fresh) {
+        if (now < (sc.blockedUntil || 0) || now < (sc.retryAt || 0) || sc.calls.n + nSites > limit) {
+            return false;
+        }
+        if (fresh || !sc.last) {
+            return true;
+        }
+        const slots = this.solcastSlotsToday(m, nSites, limit, now);
+        const passed = slots.filter(t => t <= now);
+        return passed.length > 0 && sc.last < passed[passed.length - 1];
+    }
+
+    solcastSlotsToday(m, nSites, limit, now) {
+        const days = (m.data && m.data.days) || [];
+        const i = WeatherLogic.dayIndex(days, now);
+        const day = i >= 0 ? days[i] : null;
+        const local = h => {
+            const d = new Date(now);
+            d.setHours(h, 0, 0, 0);
+            return d.getTime();
+        };
+        return WeatherLogic.solcastSlots((day && day.rise) || local(7), (day && day.set) || local(17), Math.floor(limit / Math.max(1, nSites)));
+    }
+
+    /**
+     * Solcast for the weather tiles with a key: rooftop sites of the account (does not count), then the forecasts of every
+     * site as solcastDue() allows. Errors keep the last series; the daily limit blocks until the next UTC day.
+     */
+    async refreshSolcast(force = false, now = Date.now()) {
+        if (this.scBusy) {
+            return;
+        }
+        this.scBusy = true;
+        let changed = false;
+        try {
+            for (const { key, tile } of this.weatherTiles()) {
+                const m = this.wxMem[key];
+                if (!m) {
+                    continue;
+                }
+                if (!tile.solcastKey) {
+                    if (m.sc) {
+                        delete m.sc;
+                        changed = true;
+                    }
+                    continue;
+                }
+                // the key itself is never stored outside the layout - only a fingerprint to see that it changed
+                const sig = crypto.createHash('sha256').update(`${tile.solcastKey}|${tile.solcastSites || ''}`).digest('hex').slice(0, 16);
+                let fresh = force;
+                if (!m.sc || m.sc.sig !== sig) {
+                    m.sc = { sig, sites: [], series: {}, calls: { day: '', n: 0 }, last: 0, error: '' };
+                    fresh = true;
+                    changed = true;
+                }
+                const sc = m.sc;
+                const utcDay = new Date(now).toISOString().slice(0, 10);
+                if (sc.calls.day !== utcDay) {
+                    sc.calls = { day: utcDay, n: 0 };
+                }
+                const limit = tile.solcastCalls || 10;
+                const wanted = String(tile.solcastSites || '').split(',').map(x => x.trim()).filter(Boolean);
+                // rooftop sites: once per settings / day (listing does not count as a request)
+                if (!sc.sites.length || now - (sc.sitesAt || 0) > 24 * 3600000) {
+                    sc.sitesAt = now;
+                    changed = true;
+                    try {
+                        const r = await this.solcastGet(WeatherLogic.solcastSitesUrl(this.solcastBase), tile.solcastKey);
+                        if (r.status === 401 || r.status === 403) {
+                            throw new Error('API-Schlüssel stimmt nicht (Solcast-Konto → API Key)');
+                        }
+                        if (r.status !== 200 || !r.json || !Array.isArray(r.json.sites)) {
+                            throw new Error(`Dachflächen nicht abrufbar (HTTP ${r.status})`);
+                        }
+                        const all = r.json.sites.map(x => ({ id: String(x.resource_id || ''), name: String(x.name || ''), kwp: Number(x.capacity_dc || x.capacity) || null, ac: Number(x.capacity) || null, azimuth: Number.isFinite(Number(x.azimuth)) ? Number(x.azimuth) : null, tilt: Number.isFinite(Number(x.tilt)) ? Number(x.tilt) : null })).filter(x => x.id);
+                        sc.sites = (wanted.length ? wanted.map(id => all.find(x => x.id === id) || { id, name: '' }) : all).slice(0, 6);
+                        if (!sc.sites.length) {
+                            throw new Error('im Solcast-Konto ist noch keine Dachfläche angelegt');
+                        }
+                        this.log.info(`Solcast ${tile.label || key}: ${sc.sites.map(x => `${x.name || x.id}${x.kwp ? ` ${x.kwp} kWp` : ''}`).join(', ')}`);
+                    } catch (err) {
+                        sc.error = `Solcast: ${err.message}`;
+                        if (wanted.length && !sc.sites.length) {
+                            sc.sites = wanted.slice(0, 6).map(id => ({ id, name: '' }));
+                        }
+                        this.log.warn(`Solcast ${tile.label || key}: ${err.message}`);
+                    }
+                }
+                if (!sc.sites.length || !this.solcastDue(sc, m, sc.sites.length, limit, now, fresh)) {
+                    continue;
+                }
+                changed = true;
+                let ok = 0;
+                let error = '';
+                for (const site of sc.sites) {
+                    let r;
+                    try {
+                        r = await this.solcastGet(WeatherLogic.solcastForecastUrl(this.solcastBase, site.id), tile.solcastKey);
+                    } catch (err) {
+                        error = `Solcast: ${err.message}`;
+                        sc.retryAt = now + 15 * 60000;
+                        break;
+                    }
+                    sc.calls.n++;
+                    if (r.status === 200 && r.json && Array.isArray(r.json.forecasts)) {
+                        sc.series[site.id] = WeatherLogic.solcastMerge(sc.series[site.id], r.json.forecasts, now);
+                        ok++;
+                        continue;
+                    }
+                    const code = r.json && r.json.response_status && r.json.response_status.error_code;
+                    if (r.status === 429 && code === 'TooManyRequests') {
+                        // free daily limit used up (also by other programs with the same key)
+                        sc.calls.n = Math.max(sc.calls.n, limit);
+                        sc.blockedUntil = SmartView.nextUtcDay(now);
+                        error = `Solcast: Tageslimit erreicht – wieder ab ${new Date(sc.blockedUntil).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' })} Uhr`;
+                    } else if (r.status === 429) {
+                        sc.retryAt = now + 15 * 60000;
+                        error = 'Solcast ist gerade ausgelastet – neuer Versuch in 15 Minuten';
+                    } else if (r.status === 401 || r.status === 403) {
+                        sc.retryAt = now + 3600000;
+                        error = 'Solcast: API-Schlüssel stimmt nicht (Solcast-Konto → API Key)';
+                    } else if (r.status === 404) {
+                        error = `Solcast: Dachfläche ${site.id} gibt es im Konto nicht`;
+                        sc.sitesAt = 0;
+                    } else {
+                        sc.retryAt = now + 15 * 60000;
+                        error = `Solcast: HTTP ${r.status}`;
+                    }
+                    break;
+                }
+                if (ok === sc.sites.length) {
+                    sc.last = now;
+                    sc.error = '';
+                } else {
+                    sc.error = error || sc.error;
+                    this.log.warn(`Solcast ${tile.label || key}: ${sc.error}${Object.keys(sc.series).length ? ' - letzte Vorhersage bleibt' : ''}`);
+                }
+            }
+        } finally {
+            this.scBusy = false;
+        }
+        if (changed) {
+            this.saveWeather();
+            this.checkWeather(now);
         }
     }
 
@@ -2990,9 +3197,26 @@ class SmartView extends utils.Adapter {
     /** for the page: {'page/tile': {updated, error, data, learn, hist (last 14 days: {d, fc, act})}} */
     weatherInfo() {
         const out = {};
+        const tiles = new Map(this.weatherTiles().map(x => [x.key, x.tile]));
+        const now = Date.now();
         for (const [k, m] of Object.entries(this.wxMem)) {
-            const hist = Object.keys(m.hist || {}).sort().slice(-14).map(d => ({ d, fc: m.hist[d].fc, act: m.hist[d].act, same: m.hist[d].sig === m.pvSig }));
-            out[k] = { updated: m.updated || 0, error: m.error || '', data: m.data || null, learn: m.learn || null, hist };
+            const tile = tiles.get(k);
+            const hist = Object.keys(m.hist || {}).sort().slice(-14).map(d => ({ d, fc: m.hist[d].fc, sc: m.hist[d].sc, act: m.hist[d].act, same: m.hist[d].sig === m.pvSig }));
+            let sc = null;
+            if (tile && tile.solcastKey && m.sc) {
+                const limit = tile.solcastCalls || 10;
+                const n = Math.max(1, m.sc.sites.length);
+                const next = this.solcastSlotsToday(m, n, limit, now).find(t => t > now && t > (m.sc.last || 0));
+                sc = {
+                    last: m.sc.last || 0,
+                    error: m.sc.error || '',
+                    calls: m.sc.calls.day === new Date(now).toISOString().slice(0, 10) ? m.sc.calls.n : 0,
+                    limit,
+                    next: next || null,
+                    sites: m.sc.sites.map(x => ({ name: x.name, kwp: x.kwp, azimuth: x.azimuth, tilt: x.tilt })),
+                };
+            }
+            out[k] = { updated: m.updated || 0, error: m.error || '', data: tile ? this.wxView(tile, m) : m.data || null, learn: m.learn || null, hist, sc };
         }
         return out;
     }

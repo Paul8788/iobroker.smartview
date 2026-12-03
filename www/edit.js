@@ -233,9 +233,13 @@ const TYPE_FIELDS = {
   ],
   weather: [
     ['planes', 'PV-Anlage (Dachflächen, optional)', 'pvplanes'],
+    ['solcastKey', 'Solcast API-Schlüssel (optional)', 'solcastkey'],
+    ['solcastSites', 'Solcast-Dachflächen (optional)', 'text', 'Leer = alle Dachflächen deines Solcast-Kontos (die Kachel zeigt sie im Bedienfenster). Sonst die „Resource Id“ der Flächen, mit Komma getrennt.'],
+    ['pvMain', 'PV-Prognose auf der Kachel', 'select:=automatisch (Solcast, sobald ein Schlüssel eingetragen ist);openmeteo=Open-Meteo (Wettermodell);solcast=Solcast (Satellit + Wettermodelle)', 'Die andere Quelle steht zum Vergleich im Bedienfenster (Antippen). Solcast rechnet mit den Dachflächen aus deinem Solcast-Konto, Open-Meteo mit den Dachflächen oben.'],
+    ['solcastCalls', 'Solcast-Abrufe pro Tag', 'number', 'Laut Solcast-Konto: neue kostenlose Konten 10, ältere 50 (Standard 10). Jede Dachfläche zählt einzeln – mit 2 Flächen und 10 Abrufen lädt SmartView 5-mal am Tag, verteilt von 1 Stunde vor Sonnenaufgang bis 1 Stunde vor Sonnenuntergang.'],
     ['pvToday', 'PV-Ertrag heute (optional)', 'state-r', 'Tageszähler in kWh oder Wh, z. B. foxesscloud.0.report.day.generation – steht neben der Prognose („6,9 / 8,2 kWh“) und wird für den Vergleich Prognose ↔ tatsächlich gebraucht.'],
     ['pvPower', 'PV-Leistung jetzt (optional)', 'state-r', 'kW oder W, z. B. foxesscloud.0.pvPower'],
-    ['pvLearn', 'Prognose an die echten Erträge anpassen (lernt mit)', 'check', 'Braucht „PV-Ertrag heute“. SmartView vergleicht jeden Tag Prognose und Ertrag und rechnet ab 3 Tagen mit dem typischen Verhältnis der letzten 14 Tage. Tage mit viel zu wenig Ertrag (Schnee auf den Modulen, Störung) zählen nicht.'],
+    ['pvLearn', 'Prognose an die echten Erträge anpassen (lernt mit)', 'check', 'Braucht „PV-Ertrag heute“, gilt für die Open-Meteo-Prognose. SmartView vergleicht jeden Tag Prognose und Ertrag und rechnet ab 3 Tagen mit dem Verhältnis der guten Tage unter den letzten 14 – Nebel, den das Wettermodell nicht gesehen hat, rechnet die Anlage nicht schlechter. Tage mit viel zu wenig Ertrag (Schnee auf den Modulen, Störung) zählen nicht.'],
     ['pvFactor', 'Anlagen-Faktor in % (optional)', 'number', 'Standard 85: Verluste von Wechselrichter, Kabeln, Verschmutzung. Liefert die Anlage dauerhaft mehr oder weniger als vorhergesagt, hier anpassen (oder den Haken oben setzen).'],
     ['pvMax', 'Wechselrichter höchstens (kW, optional)', 'number', 'z. B. 10 – mehr gibt der Wechselrichter nicht ab, auch wenn die Module mehr liefern könnten.'],
     ['temp', 'Eigene Außentemperatur (optional)', 'state-r', 'z. B. die Wetterstation am Dach – wird groß angezeigt statt der Temperatur aus der Vorhersage.'],
@@ -1872,6 +1876,25 @@ const Editor = (() => {
     return { type: 'custom', get: () => read().filter(r => Number(r.kwp) > 0) };
   }
 
+  /** Solcast API key with a guide (free hobbyist account, 2 rooftop sites, Solcast's azimuth counts from north). */
+  function solcastKeyField(box, value) {
+    const guide = document.createElement('details');
+    guide.className = 'guide';
+    guide.open = !value;
+    guide.innerHTML = '<summary>Solcast einrichten (kostenlos, sieht Nebel und Wolken am Satellitenbild)</summary>' +
+      '<ol><li>Auf <a href="https://solcast.com/free-rooftop-solar-forecasting" target="_blank" rel="noopener">solcast.com</a> registrieren und als Kategorie <b>„Home PV System“</b> wählen (kostenlos für das eigene Haus; Solcast prüft, ob die Adresse ein Wohnhaus ist).</li>' +
+      '<li>Im <a href="https://toolkit.solcast.com.au/" target="_blank" rel="noopener">Solcast-Toolkit</a> bis zu <b>2 Dachflächen</b> („Rooftop Sites“) anlegen: Standort, Leistung (kWp), Neigung, Richtung, Wechselrichter.</li>' +
+      '<li><b>Achtung Richtung:</b> Solcast zählt ab <b>Norden = 0</b>, nach Osten negativ, nach Westen positiv: Süd = 180, Südost = −135, Ost = −90, Südwest = 135, West = 90. Eine Kompass-Richtung von 117° (Südost-Seite) ist bei Solcast −117, 208° (Südwest-Seite) ist 152. Die Vorschau auf der Solcast-Seite zeigt, ob es passt.</li>' +
+      '<li>Im Toolkit unter Konto / „API Key“ den Schlüssel kopieren und unten einfügen, Kachel speichern. Die Dachflächen findet SmartView selbst.</li></ol>' +
+      '<p>Der ioBroker muss <code>api.solcast.com.au</code> erreichen dürfen (Firewall). Gratis sind nur wenige Abrufe am Tag – SmartView teilt sie über den Tag auf. Benutzer ohne Admin-Recht sehen den Schlüssel nicht.</p>';
+    box.appendChild(guide);
+    const input = field(box, 'Solcast API-Schlüssel', textInput(value), 'Leer = keine Solcast-Prognose.');
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.placeholder = 'Schlüssel aus dem Solcast-Toolkit';
+    return { type: 'custom', get: () => input.value.trim() };
+  }
+
   /** Family calendars of an overview tile: name, iCal link, colour (Google / iCloud / Outlook guide). */
   function calSourcesField(box, rows) {
     const wrap = document.createElement('div');
@@ -2218,6 +2241,7 @@ const Editor = (() => {
         else if (kind === 'wastesrc') inputs[key] = wasteSourcesField(body, t[key] && t[key].length ? t[key] : [{ label: '', url: '' }]);
         else if (kind === 'calsrc') inputs[key] = calSourcesField(body, t[key] && t[key].length ? t[key] : [{ label: '', url: '' }]);
         else if (kind === 'pvplanes') inputs[key] = pvPlanesField(body, t[key] || []);
+        else if (kind === 'solcastkey') inputs[key] = solcastKeyField(body, t[key] || '');
         else if (kind === 'statelist') inputs[key] = stateListField(body, label, help, t[key] || []);
         else if (kind === 'robotmap') {
           const r = robotMapField(body, t);

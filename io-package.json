@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.91.1",
+    "version": "0.92.0",
     "news": {
+      "0.92.0": {
+        "en": "Weather tile: Solcast (free hobbyist account, satellite cloud tracking) as second PV forecast - daily request budget spread over the day, main source selectable, both sources side by side in the sheet",
+        "de": "Wetter-Kachel: Solcast (kostenloses Konto, Wolken- und Nebelverfolgung per Satellit) als zweite PV-Prognose – Abrufe über den Tag verteilt, Hauptquelle wählbar, beide Quellen im Bedienfenster nebeneinander"
+      },
       "0.91.1": {
         "en": "PV forecast: learning uses the good days (fog the models missed no longer lowers the plant), the rest of today follows the real yield so far",
         "de": "PV-Prognose: Mitlernen nimmt die guten Tage (Nebel, den die Modelle nicht sehen, rechnet die Anlage nicht mehr schlechter), „heute noch“ richtet sich nach dem bisherigen Ertrag"

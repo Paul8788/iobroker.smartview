@@ -1178,6 +1178,8 @@ function wxPv(t, d) {
   // fog / clouds the forecast did not see: the rest of today in the ratio of what really came so far
   const adj = today ? WeatherLogic.restFactor(act, WeatherLogic.pvDone(d.hours, today.t, now)) : null;
   if (adj !== null && rest !== null) rest = Math.round(rest * adj * 100) / 100;
+  // with Solcast: which source today shows and the other one's value (comparison in the sheet)
+  const srcName = x => (x && x.src === 'sc' ? 'Solcast' : 'Open-Meteo');
   return {
     today: today ? today.pv : null,
     tomorrow: tomorrow ? tomorrow.pv : null,
@@ -1187,7 +1189,15 @@ function wxPv(t, d) {
     act,
     power: t.pvPower ? wxOwn(t.pvPower, 'power') : null,
     i,
+    src: d.sc ? srcName(today) : '',
+    srcTomorrow: d.sc ? srcName(tomorrow) : '',
   };
+}
+
+/** both forecasts of a day when Solcast is there: {om, sc} (kWh, null = none) */
+function wxBoth(x) {
+  if (!x) return { om: null, sc: null };
+  return { om: x.src === 'sc' ? (x.om === undefined ? null : x.om) : x.pv, sc: x.sc === undefined ? null : x.sc };
 }
 
 /** tile: now | days (+ PV kWh) | PV today; taller tiles get the next 24 hours below */
@@ -1223,7 +1233,7 @@ function weatherHtml(t, pageId) {
     if (p.rest !== null && p.rest >= 0.05) line.push('noch <b>' + WeatherLogic.fmt(p.rest) + '</b> kWh');
     if (p.power !== null && p.power >= 0.05) line.push('jetzt <b>' + WeatherLogic.fmt(p.power, p.power < 10 ? 1 : 0) + '</b> kW');
     else if (p.power === null && p.now !== null && p.now >= 0.05) line.push('jetzt ~<b>' + WeatherLogic.fmt(p.now, p.now < 10 ? 1 : 0) + '</b> kW');
-    pvBox = '<div class="wxpv"><div class="pvh">' + WX_PANEL + 'PV heute' + (p.act !== null ? ' (Ist / Prognose)' : ' (Prognose)') + '</div>' +
+    pvBox = '<div class="wxpv"><div class="pvh">' + WX_PANEL + 'PV heute' + (p.act !== null ? ' (Ist / ' + (p.src || 'Prognose') + ')' : ' (' + (p.src || 'Prognose') + ')') + '</div>' +
       '<div class="pvbig">' + big + '<small> kWh</small></div>' +
       (pct !== null ? '<div class="pvbar"><i style="width:' + pct.toFixed(0) + '%"></i></div>' : '') +
       (line.length ? '<div class="pvline">' + line.join(' · ') + '</div>' : '') +
@@ -1240,7 +1250,7 @@ function weatherHtml(t, pageId) {
       (d.pv ? '<div class="wpv">' + (h.pv >= 0.05 ? WeatherLogic.fmt(h.pv, 1) : '') + '</div>' : '') + '</div>').join('') + '</div>';
   }
   return '<div class="wx">' + nowBox + dayBox + pvBox + '</div>' + hoursBox +
-    (w.error ? '<div class="wxerr" title="' + esc(w.error) + '">⚠ ' + esc(w.error) + '</div>' : '');
+    (w.error || (w.sc && w.sc.error) ? '<div class="wxerr" title="' + esc(w.error || w.sc.error) + '">⚠ ' + esc(w.error || w.sc.error) + '</div>' : '');
 }
 
 /** days / hours that do not fit: faded edge on the right until scrolled to the end (swipe sideways) */
@@ -1274,7 +1284,10 @@ function wxChartData(d) {
   // colours by meaning: temperature orange, rain blue, PV amber
   const series = [{ label: 'Temperatur', unit: '°C', decimals: 1, recorded: true, color: 'var(--c2)', points: hs.filter(h => h.temp !== null).map(h => [h.t, h.temp]) }];
   series.push({ label: 'Niederschlag', unit: 'mm', decimals: 1, recorded: true, color: 'var(--c1)', points: hs.filter(h => h.pr !== null).map(h => [h.t - H / 2, h.pr]) });
-  if (d.pv) series.push({ label: 'PV-Prognose', unit: 'kW', decimals: 2, recorded: true, color: 'var(--c4)', points: hs.filter(h => h.pv !== null).map(h => [h.t - H / 2, h.pv]) });
+  if (d.pv) series.push({ label: d.sc ? 'PV ' + (d.main === 'solcast' ? 'Solcast' : 'Open-Meteo') : 'PV-Prognose', unit: 'kW', decimals: 2, recorded: true, color: 'var(--c4)', points: hs.filter(h => h.pv !== null).map(h => [h.t - H / 2, h.pv]) });
+  // with Solcast: the other source as a second line in the same panel (for the comparison)
+  const other = d.main === 'solcast' ? 'om' : 'sc';
+  if (d.sc && d.om !== false) series.push({ label: 'PV ' + (other === 'om' ? 'Open-Meteo' : 'Solcast'), unit: 'kW', decimals: 2, recorded: true, color: 'var(--c6)', points: hs.filter(h => h[other] !== null && h[other] !== undefined).map(h => [h.t - H / 2, h[other]]) });
   return { instance: 'Open-Meteo', hours: 48, from, to, series };
 }
 
@@ -1317,13 +1330,28 @@ function weatherSheet(sh, t) {
     if (d.pv) {
       const p = wxPv(t, d);
       const pv = [];
-      pv.push(['Heute (ganzer Tag)', WeatherLogic.fmt(p.today) + ' kWh']);
+      pv.push(['Heute (ganzer Tag' + (p.src ? ', ' + p.src : '') + ')', WeatherLogic.fmt(p.today) + ' kWh']);
       if (p.act !== null) pv.push(['Heute bisher erzeugt', WeatherLogic.fmt(p.act) + ' kWh']);
       // rest / power only while the sun can still do something (no rows of zeros at night)
       if (p.rest !== null && p.rest >= 0.05) pv.push(['Heute noch zu erwarten' + (p.adj !== null && Math.abs(p.adj - 1) >= 0.05 ? ' (angepasst: bisher ' + Math.round(p.adj * 100) + ' % der Prognose)' : ''), WeatherLogic.fmt(p.rest) + ' kWh']);
       if (p.now !== null && p.now >= 0.005) pv.push(['Leistung jetzt (Prognose)', WeatherLogic.fmt(p.now, 2) + ' kW']);
       if (p.power !== null && (p.power >= 0.005 || (p.now !== null && p.now >= 0.005))) pv.push(['Leistung jetzt (gemessen)', WeatherLogic.fmt(p.power, 2) + ' kW']);
-      pv.push(['Morgen', WeatherLogic.fmt(p.tomorrow) + ' kWh']);
+      pv.push(['Morgen' + (p.srcTomorrow ? ' (' + p.srcTomorrow + ')' : ''), WeatherLogic.fmt(p.tomorrow) + ' kWh']);
+      // Solcast: both sources side by side, state of the requests, the rooftop sites Solcast knows
+      if (d.sc || w.sc) {
+        const both = k => {
+          const b = wxBoth(d.days[i0 + k]);
+          return 'Open-Meteo ' + WeatherLogic.fmt(b.om) + ' · Solcast ' + WeatherLogic.fmt(b.sc) + ' kWh';
+        };
+        if (d.om !== false) {
+          pv.push(['Vergleich heute', both(0)]);
+          pv.push(['Vergleich morgen', both(1)]);
+        }
+        const sc = w.sc || {};
+        const hm = ms => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+        pv.push(['Solcast', (sc.last ? 'geladen ' + hm(sc.last) : 'noch nichts geladen') + ' · heute ' + (sc.calls || 0) + ' von ' + (sc.limit || 10) + ' Abrufen' + (sc.next ? ' · nächster ' + hm(sc.next) : '')]);
+        (sc.sites || []).forEach((x, k) => pv.push(['Solcast-Fläche ' + (x.name || k + 1), (x.kwp ? WeatherLogic.fmt(x.kwp, 2) + ' kWp' : '') + (x.tilt !== null && x.tilt !== undefined ? ' · ' + x.tilt + '°' : '') + (x.azimuth !== null && x.azimuth !== undefined ? ' · Richtung ' + x.azimuth + ' (Solcast: Nord = 0)' : '')]));
+      }
       const planes = t.planes || [];
       if (planes.length > 1 && today.pvp) {
         planes.forEach((pl, k) => {
@@ -1331,29 +1359,42 @@ function weatherSheet(sh, t) {
           pv.push([(pl.label || 'Fläche ' + (k + 1)) + ' (' + WeatherLogic.fmt(pl.kwp) + ' kWp)', 'heute ' + WeatherLogic.fmt(today.pvp[k]) + ' · morgen ' + WeatherLogic.fmt(tm && tm.pvp ? tm.pvp[k] : null) + ' kWh']);
         });
       }
-      if (t.pvLearn) {
+      if (t.pvLearn && d.om !== false) {
         const l = w.learn || { factor: 1, days: 0 };
-        pv.push(['An echte Erträge angepasst', l.days >= 3 ? '× ' + WeatherLogic.fmt(l.factor, 2) + ' (aus ' + l.days + ' Tagen)' : 'lernt noch (' + l.days + ' von 3 Tagen)']);
+        pv.push(['Open-Meteo an echte Erträge angepasst', l.days >= 3 ? '× ' + WeatherLogic.fmt(l.factor, 2) + ' (aus ' + l.days + ' Tagen)' : 'lernt noch (' + l.days + ' von 3 Tagen)']);
       }
       body += '<h4 class="wxh">' + WX_PANEL + ' PV-Prognose</h4><div class="mrows sheetrows wxrows">' + pv.map(r => '<div class="mrow"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join('') + '</div>';
       // forecast vs. real yield of the last days (needs "PV-Ertrag heute")
       // today only once the sun has set (before that the yield is not complete)
       const done = !(today.set && now < today.set);
       const todayKey = today.d;
-      const past = (w.hist || []).filter(h => h.act !== undefined && h.act !== null && h.fc !== undefined && h.fc !== null && (done || h.d !== todayKey)).slice(-7).reverse();
+      const has = v => v !== undefined && v !== null;
+      const past = (w.hist || []).filter(h => has(h.act) && (has(h.fc) || has(h.sc)) && (done || h.d !== todayKey)).slice(-7).reverse();
       if (past.length) {
-        body += '<div class="wxtablebox"><table class="wxtable wxcmp"><thead><tr><th>Tag</th><th class="num">Prognose' + (t.pvLearn ? ' (ohne Anpassung)' : '') + '</th><th class="num">Tatsächlich</th><th class="num">Abweichung</th></tr></thead><tbody>' +
+        const withSc = past.some(h => has(h.sc));
+        const withOm = past.some(h => has(h.fc));
+        // forecast + how far the real yield was away from it
+        const cell = (fc, act) => {
+          if (!has(fc)) return '<td class="num">–</td>';
+          const dev = fc > 0 ? Math.round(((act - fc) / fc) * 100) : null;
+          return '<td class="num">' + WeatherLogic.fmt(fc) + ' kWh' + (dev === null ? '' : '<small>Ist ' + (dev > 0 ? '+' : dev < 0 ? '−' : '±') + Math.abs(dev) + ' %</small>') + '</td>';
+        };
+        body += '<div class="wxtablebox"><table class="wxtable wxcmp"><thead><tr><th>Tag</th>' + (withOm ? '<th class="num">Open-Meteo' + (t.pvLearn ? ' (ohne Anpassung)' : '') + '</th>' : '') +
+          (withSc ? '<th class="num">Solcast</th>' : '') + '<th class="num">Tatsächlich</th></tr></thead><tbody>' +
           past.map(h => {
             const [y, m, dd] = h.d.split('-').map(Number);
-            const dev = h.fc > 0 ? Math.round(((h.act - h.fc) / h.fc) * 100) : null;
-            return '<tr><td>' + esc(WeatherLogic.dayLabel(new Date(y, m - 1, dd).getTime(), now, true)) + ' <small>' + dd + '.' + m + '.</small></td><td class="num">' + WeatherLogic.fmt(h.fc) + ' kWh</td><td class="num">' + WeatherLogic.fmt(h.act) + ' kWh</td><td class="num">' + (dev === null ? '–' : (dev > 0 ? '+' : dev < 0 ? '−' : '') + Math.abs(dev) + ' %') + '</td></tr>';
-          }).join('') + '</tbody></table></div><p class="hint">Tatsächlich = höchster Wert von „PV-Ertrag heute“ an diesem Tag. Schnee auf den Modulen kennt die Vorhersage nicht – solche Tage zählen beim Anpassen nicht.</p>';
+            return '<tr><td>' + esc(WeatherLogic.dayLabel(new Date(y, m - 1, dd).getTime(), now, true)) + ' <small>' + dd + '.' + m + '.</small></td>' +
+              (withOm ? cell(h.fc, h.act) : '') + (withSc ? cell(h.sc, h.act) : '') + '<td class="num"><b>' + WeatherLogic.fmt(h.act) + ' kWh</b></td></tr>';
+          }).join('') + '</tbody></table></div><p class="hint">Tatsächlich = höchster Wert von „PV-Ertrag heute“ an diesem Tag. Schnee auf den Modulen kennt die Vorhersage nicht – solche Tage zählen beim Anpassen nicht.' +
+          (withSc ? ' Solcast zählt für einen Tag erst, wenn es ihn ab Sonnenaufgang kennt (am ersten Tag erst ab morgen).' : '') + '</p>';
       }
     }
   }
   body += '<p class="hint wxsrc">Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)' +
+    (w && w.sc ? ' · PV-Prognose auch von <a href="https://solcast.com/" target="_blank" rel="noopener">Solcast</a>' : '') +
     (w && w.updated ? ' · geladen ' + (since(w.updated) === 'gerade eben' ? 'gerade eben' : 'vor ' + since(w.updated)) : '') + '</p>' +
     (w && w.error && d ? '<p class="wxerr">⚠ ' + esc(w.error) + '</p>' : '') +
+    (w && w.sc && w.sc.error ? '<p class="wxerr">⚠ ' + esc(w.sc.error) + '</p>' : '') +
     (SV.me && SV.me.control === false ? '' : '<div class="row"><button type="button" data-a="wxref">Vorhersage jetzt neu laden</button></div>');
   sh.classList.add('wxsheet');
   sh.innerHTML = '<h3>' + tileIc(t) + '<span class="grow">' + esc(t.label || 'Wetter') + '</span><button type="button" class="iconbtn" data-close aria-label="Schließen">' + icon('close') + '</button></h3>' + body;

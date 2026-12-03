@@ -952,6 +952,20 @@ wird auch für den Rest des Tages nur 30 % erwartet (ab 1 kWh Prognose bis jetzt
 **Nebel / Hochnebel und Schnee auf den Modulen sagen die Wettermodelle oft nicht voraus** – am 2.12.2026 (Nebel den
 ganzen Tag, 6,9 kWh) rechneten alle 12 Modelle bei Open-Meteo 13 – 27 kWh.
 
+**Solcast als zweite PV-Prognose (optional, kostenlos):** Solcast verfolgt Wolken und Nebel auf Satellitenbildern und
+verbindet das mit mehreren Wettermodellen – liegt der Nebel schon da, sieht Solcast ihn für die nächsten Stunden. Für ein
+eigenes Wohnhaus gibt es ein kostenloses Konto („Home PV System“): bis zu 2 Dachflächen, wenige Abrufe pro Tag (neue Konten
+10). So geht's: auf solcast.com registrieren, im Solcast-Toolkit die Dachflächen anlegen (**Richtung bei Solcast ab Norden =
+0**, Osten negativ, Westen positiv: Süd = 180, Südost = −135, Südwest = 135), den **API-Schlüssel** in die Wetter-Kachel
+eintragen. SmartView findet die Dachflächen selbst, teilt die Abrufe über den Tag auf (jede Fläche zählt einzeln; mit 2
+Flächen und 10 Abrufen 5-mal: von 1 Stunde vor Sonnenaufgang bis 1 Stunde vor Sonnenuntergang) und merkt sich die
+Vorhersage. „PV-Prognose auf der Kachel“: automatisch (= Solcast, sobald ein Schlüssel eingetragen ist), Open-Meteo oder
+Solcast – die andere Quelle steht im Bedienfenster daneben (Vergleich heute / morgen, zweite Linie im Verlauf, Spalte in der
+Tabelle Prognose ↔ tatsächlich). Solcast zählt für einen Tag erst, wenn es ihn ab Sonnenaufgang kennt – am ersten Tag zeigt
+die Kachel für heute noch Open-Meteo. Ist das Tageslimit erreicht (auch durch andere Programme mit demselben Schlüssel),
+wartet SmartView bis zum nächsten Tag (UTC). Der Schlüssel steht nur im Layout (Benutzer ohne Admin-Recht sehen ihn nicht),
+nicht in `weather.json`. Die **Firewall** muss den ioBroker zu `api.solcast.com.au` lassen.
+
 Für Kopfzeile, Skripte oder Logik legt SmartView die Datenpunkte `smartview.0.forecast.*` an (aus der ersten
 Wetter-Kachel): `pvToday` (heute ganzer Tag, kWh), `pvRest` (heute ab jetzt), `pvTomorrow`, `pvNow` (kW) und die Texte
 `today` / `tomorrow` (z. B. „Nebel −1° / −3°“).
