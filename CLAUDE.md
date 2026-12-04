@@ -939,6 +939,10 @@ switches/buttons on them.
   toolkit, azimuth from north: compass 117° -> -117, 208° -> 152), pvMain select, solcastSites, solcastCalls. Unit tests (merge,
   slots, withSolcast, layout + key hiding) + adapter test with a fake Solcast (Bearer, budget, slot, limit 429, main switch, wrong
   key, key not in weather.json) + Playwright (scratchpad wx/demo.js with fake Solcast). Not yet with the owner's Solcast account.
+- 0.92.1: owner wanted the dryer's "läuft seit" in the overview like in the appliance tile (overview showed only "noch …",
+  the Shelly dryer has no rest time) -> app.js `appDetail(e)` shared by `appliancesHtml()` and `overviewHtml()` (run: rest if
+  known, else seit runSince; done: seit since). 0.88.0 field, confirmed: family calendars (Google + iCloud) show the right
+  dates (owner, 2.12.2026). Playwright (scratchpad sv/ov-apps.js).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

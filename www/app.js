@@ -1652,7 +1652,8 @@ function overviewHtml(t, full) {
   }
   if (ovOn(t, 'ovApps')) {
     for (const e of ovApps()) {
-      const detail = e.status === 'run' ? (e.remain ? 'noch ' + appClock(e.remain) : '') : e.since ? 'seit ' + since(e.since) : '';
+      // same detail as the appliance tile (owner: dryer without a rest time showed nothing)
+      const detail = appDetail(e);
       lines.push(ovLine(e.status === 'done' ? 'warn' : 'on', e.d.icon || 'washer', '<b>' + esc(e.d.label || 'Gerät') + '</b> ' + (e.status === 'done' ? 'fertig' : 'läuft') + (detail ? ' <small>' + esc(detail) + '</small>' : '')));
     }
   }
@@ -1725,6 +1726,13 @@ function appClock(ms) {
   return min >= 60 ? Math.floor(min / 60) + ':' + String(min % 60).padStart(2, '0') + ' h' : min + ' min';
 }
 
+/** detail of a device: running = "noch 0:35 h" when the rest is known, else "seit 25 min"; finished = "seit …" */
+function appDetail(e) {
+  if (e.status === 'run') return e.remain ? 'noch ' + appClock(e.remain) : e.runSince ? 'seit ' + since(e.runSince) : '';
+  if (e.status === 'done' && e.since) return 'seit ' + since(e.since);
+  return '';
+}
+
 function appliancesHtml(t, pageId) {
   let list = appEntries(t, pageId);
   const run = list.filter(e => e.status === 'run').length;
@@ -1732,9 +1740,7 @@ function appliancesHtml(t, pageId) {
   const sum = run || done ? [run ? run + ' läuft' : '', done ? done + ' fertig – antippen = gesehen' : ''].filter(Boolean).join(' · ') : 'alle aus';
   if (t.onlyActive) list = list.filter(e => e.status === 'run' || e.status === 'done');
   const row = e => {
-    let detail = '';
-    if (e.status === 'run') detail = e.remain ? 'noch ' + appClock(e.remain) : e.runSince ? 'seit ' + since(e.runSince) : '';
-    else if (e.status === 'done' && e.since) detail = 'seit ' + since(e.since);
+    const detail = appDetail(e);
     const text = e.status === 'unknown' ? '–' : AppLogic.TEXT[e.status];
     return '<div class="win app ' + e.status + '"' + (e.status === 'done' ? ' data-appkey="' + esc(e.key) + '" title="Antippen = gesehen"' : '') + '>' +
       '<span class="wic">' + icon(e.d.icon || 'washer') + '</span><span class="wname">' + esc(e.d.label || 'Gerät') + '</span>' +

@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.92.0",
+    "version": "0.92.1",
     "news": {
+      "0.92.1": {
+          "en": "Overview tile: running appliances without a remaining time (e.g. dryer on a plug) show how long they have been running, like the appliance tile",
+          "de": "Übersicht: laufende Geräte ohne Restzeit (z. B. Trockner an der Steckdose) zeigen „seit …“ wie die Haushaltsgeräte-Kachel"
+      },
       "0.92.0": {
         "en": "Weather tile: Solcast (free hobbyist account, satellite cloud tracking) as second PV forecast - daily request budget spread over the day, main source selectable, both sources side by side in the sheet",
         "de": "Wetter-Kachel: Solcast (kostenloses Konto, Wolken- und Nebelverfolgung per Satellit) als zweite PV-Prognose – Abrufe über den Tag verteilt, Hauptquelle wählbar, beide Quellen im Bedienfenster nebeneinander"
