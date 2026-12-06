@@ -30,6 +30,7 @@ const Calendar = require('./lib/calendar');
 const { ColorLights } = require('./lib/colorlight');
 const { SwitchCtl } = require('./lib/switchctl');
 const RobotLogic = require('./www/robotlogic');
+const RobotMap = require('./lib/robotmap');
 const CarLogic = require('./www/carlogic');
 const { sunTimes } = require('./lib/sun');
 const { CHOICES, LABELS, defaultType, cleanChoice, toDevice, devicesFor, toTile } = require('./lib/homekit');
@@ -248,6 +249,7 @@ class SmartView extends utils.Adapter {
                 applianceDevices: () => this.applianceDevices(),
                 energyDay: (instance, date) => this.energyDay(instance, date),
                 history: (t, hours, end) => this.history(t, hours, end),
+                robotRoomMap: t => this.robotRoomMap(t),
                 historyInstances: () => this.historyInstances(),
                 homekitDevices: () => this.homekitDevices(),
                 pushDevices: n => this.setState('push.devices', n, true),
@@ -1783,11 +1785,11 @@ class SmartView extends utils.Adapter {
     async fillRobotAreas(t) {
         const tpl = RobotLogic.template(t.robotSrc, t.robotKind);
         if (tpl && tpl.adapter === 'roborock') {
-            t.segRooms = await this.roborockRooms(tpl.prefix);
+            t.segRooms = RobotMap.hideRooms(await this.roborockRooms(tpl.prefix), t.segHide);
             return;
         }
         if (tpl && tpl.adapter === 'dreame') {
-            t.segRooms = await this.dreameRooms(tpl.prefix);
+            t.segRooms = RobotMap.hideRooms(await this.dreameRooms(tpl.prefix), t.segHide);
             return;
         }
         if (!tpl || tpl.adapter !== 'husqvarna') {
@@ -1827,10 +1829,48 @@ class SmartView extends utils.Adapter {
                 rooms.push({ floorKey: m[1], label: name(o.common.name) || `Raum ${m[2]}`, state: id });
             }
         }
-        const floors = new Set(rooms.map(r => r.floorKey));
-        return rooms
+        // floors.-1 = rooms the adapter filed before it knew the active map (map index starts at -1): the same rooms
+        // again, so dropped as soon as the robot has a real map (0, 1, ...)
+        const real = rooms.filter(r => Number(r.floorKey) >= 0);
+        const list = real.length ? real : rooms;
+        const floors = new Set(list.map(r => r.floorKey));
+        return list
             .map(r => ({ label: r.label, state: r.state, floor: floors.size > 1 ? floorNames[r.floorKey] || `Etage ${Number(r.floorKey) + 1}` : '' }))
             .sort((a, b) => a.floor.localeCompare(b.floor, 'de') || a.label.localeCompare(b.label, 'de'));
+    }
+
+    /**
+     * Room map of a robot tile for tapping rooms (mapMode "rooms", roborock only): built from the adapter's map.mapData
+     * (about 1 MB of JSON - read on request, never subscribed / sent to the browsers), cached per data point until it
+     * changes. {w, h, step, rows, rooms, dock, robot} or {error}.
+     */
+    async robotRoomMap(t) {
+        const tpl = RobotLogic.template(t.robotSrc, t.robotKind);
+        if (!tpl || tpl.adapter !== 'roborock') {
+            return { error: 'Die Raumkarte gibt es nur für Roborock-Roboter.' };
+        }
+        const id = `${tpl.prefix}.map.mapData`;
+        const st = await this.getForeignStateAsync(id).catch(() => null);
+        if (!st || !st.val) {
+            return { error: 'Keine Kartendaten – im Roborock-Adapter „Kartenerstellung aktivieren“ einschalten und warten, bis der Roboter eine Karte geschickt hat.' };
+        }
+        this.robMaps = this.robMaps || new Map();
+        const old = this.robMaps.get(id);
+        if (old && old.ts === st.ts) {
+            return old.map;
+        }
+        let map = null;
+        try {
+            map = RobotMap.fromRoborock(st.val);
+        } catch (e) {
+            this.log.warn(`Raumkarte ${id}: Kartendaten nicht lesbar (${e.message})`);
+        }
+        if (!map) {
+            return { error: 'Die Kartendaten des Roboters sind leer oder nicht lesbar.' };
+        }
+        map.ts = st.ts;
+        this.robMaps.set(id, { ts: st.ts, map });
+        return map;
     }
 
     /**

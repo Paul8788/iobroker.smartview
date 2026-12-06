@@ -88,7 +88,8 @@
                     segStart: `${p}.commands.app_segment_clean`,
                     mapImage: `${p}.map.mapBase64`,
                 },
-                options: { robotKind: 'vacuum', texts: ROBOROCK_TEXTS, runAt: '5;11;16;17;18;29', mapMode: 'image' },
+                // map: own room map from map.mapData (rooms to tap); the adapter's picture stays as mapImage
+                options: { robotKind: 'vacuum', texts: ROBOROCK_TEXTS, runAt: '5;11;16;17;18;29', mapMode: 'rooms' },
             };
         }
         m = /^(dreame\.\d+)\.([^.]+)/.exec(id);

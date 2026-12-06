@@ -943,6 +943,25 @@ switches/buttons on them.
   the Shelly dryer has no rest time) -> app.js `appDetail(e)` shared by `appliancesHtml()` and `overviewHtml()` (run: rest if
   known, else seit runSince; done: seit since). 0.88.0 field, confirmed: family calendars (Google + iCloud) show the right
   dates (owner, 2.12.2026). Playwright (scratchpad sv/ov-apps.js).
+- 0.93.0: owner (6.12.2026) asked why the Roborock rooms showed as "Etage 0" + "Map 0" (one floor saved in the app) and for
+  picking a room right on the map. Cause (adapter src 0.7.4 = 0.8.0, V1MapService): `currentMapIndex` starts at -1, a map that
+  arrives before the map slot is known files the room switches under floors.-1, later again under floors.0 ("Map 0" = map.name
+  empty -> `Map <flag>`); SmartView labelled the nameless -1 folder "Etage 0". Room names come from the segment names of the
+  map data (room mapping + HomeData); a name set by hand in common.name of floors.<map>.<id> is kept by the adapter unless the
+  robot sends one. `roborockRooms()` drops floor keys < 0 when a real map exists; option `segHide` (numbers / names, `;`) via
+  `lib/robotmap.js` `hideRooms()` (also dreame), applied in fillRobotAreas. New mapMode `rooms` (roborock template default;
+  existing tiles keep theirs): main `robotRoomMap(t)` reads `<prefix>.map.mapData` on request (~1 MB JSON, never subscribed),
+  cached per state ts, `RobotMap.fromRoborock()` (pixel i: x = i % w, y = floor(i / w) from the bottom, drawn at row h-1-y like
+  the adapter's picture; segments id << 21; mm / 50 - left / top; cells of 2 x 2 pixels, a wall wins; rows run-length
+  [value, count]; label point = chamfer distance max; dock CHARGER_LOCATION, robot ROBOT_POSITION) -> `/api/robotmap?page=&tile=`
+  (robot tile the user can see, like /api/history). app.js: `robotMap()` canvas + hint + "Kartenbild des Roboters zeigen"
+  (`SV.robImg`), map before the room chips; `robotRoomMap()` (SV.robGeo per tile, reload after 30 s while the sheet re-renders),
+  `drawRoomMap()` (cells on whole device pixels - overlaps showed as stripes with alpha -, colours --c* without the accent,
+  picked = accent, hidden / unknown rooms grey, name pills moved apart, tap = name pill first, else the cell, on a wall the
+  nearest room cell within 3), `robotToggleRoom()` shared with the chips. Unit + adapter tests; Playwright (scratchpad
+  rmap/ui.js) with map data rebuilt from the owner's real map (9 rooms, 153 x 159 cells, 12 KB JSON): taps, chips, hidden room
+  toast, clean writes, dark + light, PC + phone. Owner's room names (map number = app room): 1 Bad, 2 Elternbereich, 3 Küche,
+  4 leftover (hidden), 5 Esszimmer, 6 Büro, 7 Wohnzimmer, 8 Kinderzimmer, 9 Flur - set in common.name of floors.0.<n> by Claude.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

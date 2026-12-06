@@ -140,10 +140,17 @@ Karte im Bedienfenster:
 
 - **iRobot (roomba-Adapter)** – die Karte der laufenden Reinigung kommt als Bild (`missions.current.mapImage`, Art „Kartenbild
   aus einem Datenpunkt“, wird mit der Vorlage gesetzt). Der roomba-Adapter zeichnet sie nur, wenn bei ihm das Paket `canvas` läuft.
-- **Roborock (roborock-Adapter)** – die Karte kommt als Bild (`map.mapBase64`, wird mit der Vorlage gesetzt). Jeder Roboter
-  des Roborock-Kontos steht einzeln in der Auswahl. **Räume:** Beim Übernehmen holt SmartView die Räume aus dem Adapter
-  (nach Etagen). Im Bedienfenster Räume antippen (mehrere gehen) und „… Räume reinigen“. Neue Räume / umbenannte Räume:
-  Kachel einmal neu übernehmen. Gereinigt werden nur Räume der Etage, auf der der Roboter gerade steht.
+- **Roborock (roborock-Adapter)** – **Raumkarte zum Antippen** (Art „Raumkarte zum Antippen (Roborock)“, kommt mit der
+  Vorlage): SmartView zeichnet die Räume aus den Kartendaten des Adapters (`map.mapData`) mit ihren Namen, dazu Roboter
+  und Station. Räume direkt auf der Karte (oder unten als Knöpfe) antippen – mehrere gehen – und „… Räume reinigen“.
+  Darunter lässt sich das Kartenbild des Roboters mit der gefahrenen Strecke einblenden (`map.mapBase64`). Braucht im
+  Roborock-Adapter „Kartenerstellung aktivieren“. Jeder Roboter des Roborock-Kontos steht einzeln in der Auswahl.
+  **Räume:** Beim Speichern holt SmartView die Räume aus dem Adapter (nach Etagen). Die Namen kommen aus den
+  Raum-Datenpunkten `floors.<Karte>.<Nummer>` – fehlt dort ein Name (der Adapter kennt nicht immer die Namen aus der
+  App), kann man ihn im ioBroker unter „Objekte“ beim Datenpunkt eintragen; der Adapter behält ihn. Räume aus dem Ordner
+  `floors.-1` (legt der Adapter an, solange er die Karte noch nicht kennt) lässt SmartView weg, sobald es eine echte
+  Karte gibt. **Räume ausblenden:** Nummern oder Namen mit `;` getrennt, z. B. `4` für einen Rest, der sich in der
+  Roborock-App nicht löschen lässt. Gereinigt werden nur Räume der Etage, auf der der Roboter gerade steht.
 - **Räume bei Dreame** (dreame-Adapter 0.4.12 oder neuer) genauso: Räume antippen und „… Räume reinigen“. Bei mehreren
   Karten (Etagen) stellt SmartView die richtige Karte selbst ein; der Roboter muss auf dieser Etage stehen.
 - **iRobot**: Der roomba-Adapter kann keine einzelnen Räume reinigen – nur Start, Pause, Station und Stopp.

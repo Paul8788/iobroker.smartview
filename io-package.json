@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.92.1",
+    "version": "0.93.0",
     "news": {
+      "0.93.0": {
+        "en": "Robot tile (Roborock): room map to tap - rooms drawn from the adapter's map data with their names, tap rooms on the map, then clean; robot and dock shown, the adapter's picture on demand. Rooms can be hidden; duplicates of the adapter's \"-1\" map folder are left out",
+        "de": "Roboter-Kachel (Roborock): Raumkarte zum Antippen – Räume aus den Kartendaten des Adapters mit Namen, Räume direkt auf der Karte antippen, dann reinigen; Roboter und Station eingezeichnet, Kartenbild des Roboters auf Wunsch. Räume lassen sich ausblenden; doppelte Räume aus dem „-1“-Kartenordner des Adapters fallen weg"
+      },
       "0.92.1": {
           "en": "Overview tile: running appliances without a remaining time (e.g. dryer on a plug) show how long they have been running, like the appliance tile",
           "de": "Übersicht: laufende Geräte ohne Restzeit (z. B. Trockner an der Steckdose) zeigen „seit …“ wie die Haushaltsgeräte-Kachel"

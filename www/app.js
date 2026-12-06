@@ -915,6 +915,19 @@ function robotMapUrl(t) {
 }
 
 function robotMap(t) {
+  if (t.mapMode === 'rooms') {
+    // own room map (drawn by robotRoomMap after the sheet is filled); the adapter's picture with the driven path on demand
+    const showImg = t.mapImage && SV.robImg && SV.robImg[robotKey(t)];
+    let img = '';
+    if (showImg) {
+      let v = String(val(t.mapImage) || '');
+      if (v && !/^(data:|https?:)/.test(v)) v = 'data:image/png;base64,' + v;
+      img = v ? '<img class="robimg" src="' + esc(v) + '" alt="Karte des Roboters">' : '';
+    }
+    return '<div class="robmap roommap"><canvas class="robcanvas" role="img" aria-label="Raumkarte"></canvas><p class="hint robmaphint"></p>' +
+      (t.mapImage ? '<button type="button" class="linkbtn" data-a="robimg">' + (showImg ? 'Kartenbild des Roboters ausblenden' : 'Kartenbild des Roboters zeigen') + '</button>' : '') +
+      img + '</div>';
+  }
   if (t.mapMode === 'url' && t.mapUrl) {
     const url = robotMapUrl(t);
     // an http page cannot be shown inside an https page (iPhone app): offer it in its own window
@@ -967,15 +980,211 @@ function robotSheet(t) {
     (canConfirm ? '<div class="row"><button type="button" data-a="rob" data-v="confirm" class="primary">Fehler quittieren</button></div>' : '') +
     (r.battery !== null ? '<div class="mrow"><span>Akku</span><b>' + r.battery + ' %</b></div>' : '') +
     '<div class="row robbtns">' + btn('start', mower ? 'Mähen' : 'Saugen', !r.working) + btn('resume', 'Nach Plan') + btn('pause', 'Pause') +
-    btn('stop', 'Stopp') + btn('home', mower ? 'Parken' : 'Zur Station', r.working) + btn('homeNext', 'Parken bis Plan') + '</div>' + areas + robotRooms(t) + zones + robotMap(t);
+    btn('stop', 'Stopp') + btn('home', mower ? 'Parken' : 'Zur Station', r.working) + btn('homeNext', 'Parken bis Plan') + '</div>' + areas +
+    (t.mapMode === 'rooms' ? robotMap(t) + robotRooms(t) + zones : robotRooms(t) + zones + robotMap(t));
+}
+
+/** key of a robot tile for what the sheet keeps (picked rooms, room map); a link acts through its original */
+function robotKey(t) {
+  return t._ref || tilePage(t) + '/' + t.id;
 }
 
 /** rooms picked in the sheet (per tile, kept over re-renders); first time = the switches as the adapter has them */
 function robotPicked(t) {
   SV.robRooms = SV.robRooms || {};
-  const key = t._ref || tilePage(t) + '/' + t.id;
+  const key = robotKey(t);
   if (!SV.robRooms[key]) SV.robRooms[key] = new Set((t.segRooms || []).filter(r => truthy(val(r.state))).map(r => r.state));
   return SV.robRooms[key];
+}
+
+/** pick / unpick a room (chip or room map); only one floor / map at a time: the robot cleans rooms of the floor it is on */
+function robotToggleRoom(t, state) {
+  const set = robotPicked(t);
+  if (set.has(state)) set.delete(state);
+  else {
+    const room = (t.segRooms || []).find(r => r.state === state);
+    for (const r of t.segRooms || []) if (room && r.floor !== room.floor) set.delete(r.state);
+    set.add(state);
+  }
+  const sh = SV.sheet && SV.sheet.el.querySelector('.sheet');
+  if (sh) fillSheet(sh, SV.sheet.tile);
+}
+
+/** room id at the end of a room switch (roborock floors.<map>.<id>) */
+function robotRoomId(state) {
+  const m = /\.(\d+)$/.exec(String(state || ''));
+  return m ? Number(m[1]) : null;
+}
+
+/** value of a cell of the room map (rows run-length coded [value, count, ...]) */
+function roomCell(m, x, y) {
+  const row = m.rows[y];
+  if (!row || x < 0 || x >= m.w) return 0;
+  for (let i = 0, c = 0; i < row.length; i += 2) {
+    c += row[i + 1];
+    if (x < c) return row[i];
+  }
+  return 0;
+}
+
+/** room map in the sheet: loads /api/robotmap (again after 30 s, robot position), draws it, taps pick rooms */
+function robotRoomMap(sh, t) {
+  const cv = sh.querySelector('canvas.robcanvas');
+  if (!cv) return;
+  const hint = sh.querySelector('.robmaphint');
+  const key = robotKey(t);
+  SV.robGeo = SV.robGeo || {};
+  const g = SV.robGeo[key];
+  if (g && g.map) {
+    drawRoomMap(cv, t, g.map);
+    hint.textContent = (t.segRooms || []).length && t.segStart ? 'Räume auf der Karte antippen, dann „reinigen“.' : '';
+  } else {
+    cv.style.display = 'none';
+    hint.textContent = g && g.error ? g.error : 'Karte wird geladen …';
+  }
+  if (g && (g.busy || Date.now() - g.at < 30000)) return;
+  SV.robGeo[key] = { ...(g || {}), busy: true, at: Date.now() };
+  api('robotmap?page=' + encodeURIComponent(tilePage(t)) + '&tile=' + encodeURIComponent(t.id))
+    .then(m => (SV.robGeo[key] = m && m.rows ? { map: m, at: Date.now() } : { error: (m && m.error) || 'Keine Karte', at: Date.now() }))
+    .catch(e => (SV.robGeo[key] = g && g.map ? { map: g.map, at: Date.now() } : { error: e.message, at: Date.now() }))
+    .then(() => {
+      const open = SV.sheet && SV.sheet.tile === t && SV.sheet.el.querySelector('.sheet');
+      if (open) robotRoomMap(open, t);
+    });
+}
+
+function drawRoomMap(cv, t, m) {
+  const css = getComputedStyle(document.documentElement);
+  const v = n => css.getPropertyValue(n).trim();
+  const box = cv.parentElement;
+  const cell = Math.max(1, Math.min((box.clientWidth || 320) / m.w, (window.innerHeight * 0.6) / m.h));
+  const W = Math.round(m.w * cell), H = Math.round(m.h * cell);
+  const dpr = window.devicePixelRatio || 1;
+  cv.style.display = 'block';
+  cv.style.width = W + 'px';
+  cv.style.height = H + 'px';
+  cv.width = Math.round(W * dpr);
+  cv.height = Math.round(H * dpr);
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const picked = robotPicked(t);
+  const byId = {};
+  for (const r of t.segRooms || []) {
+    const id = robotRoomId(r.state);
+    if (id !== null) byId[id] = r;
+  }
+  // one colour per room (not the accent blue: that marks the picked rooms)
+  const palette = ['--c3', '--c4', '--c5', '--c7', '--c2', '--c6', '--c8'].map(v).concat(['hsl(195 70% 55%)', 'hsl(80 55% 50%)', 'hsl(40 35% 60%)']);
+  const ids = m.rooms.map(r => r.id);
+  const colorOf = val2 => {
+    if (val2 === 1) return { c: v('--muted'), a: 1 };
+    if (val2 === 2) return { c: v('--line'), a: 1 };
+    const id = val2 - 10;
+    const r = byId[id];
+    if (!r) return { c: v('--line'), a: 1 };
+    if (picked.has(r.state)) return { c: v('--accent'), a: 0.9 };
+    return { c: palette[Math.max(0, ids.indexOf(id)) % palette.length], a: 0.5 };
+  };
+  // cells on whole device pixels: no seams and no overlaps (overlaps would show as stripes with transparent colours)
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const px = n => Math.round(n * cell * dpr);
+  for (let y = 0; y < m.h; y++) {
+    const row = m.rows[y] || [];
+    for (let i = 0, x = 0; i < row.length; i += 2) {
+      if (row[i]) {
+        const c = colorOf(row[i]);
+        ctx.globalAlpha = c.a;
+        ctx.fillStyle = c.c;
+        ctx.fillRect(px(x), px(y), px(x + row[i + 1]) - px(x), px(y + 1) - px(y));
+      }
+      x += row[i + 1];
+    }
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.globalAlpha = 1;
+  // room names
+  ctx.font = '600 13px system-ui, -apple-system, Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const placed = [];
+  for (const room of m.rooms) {
+    const r = byId[room.id];
+    if (!r) continue;
+    const on = picked.has(r.state);
+    const text = (on ? '✓ ' : '') + r.label;
+    const tw = ctx.measureText(text).width + 14;
+    const x = Math.min(Math.max(room.x * cell, tw / 2 + 2), W - tw / 2 - 2);
+    // names of small rooms side by side must not cover each other: move down / up a line
+    let y = Math.min(Math.max(room.y * cell, 13), H - 13);
+    for (const dy of [0, 24, -24, 48, -48]) {
+      const yy = Math.min(Math.max(room.y * cell + dy, 13), H - 13);
+      if (!placed.some(p => Math.abs(p.x - x) < (p.w + tw) / 2 + 2 && Math.abs(p.y - yy) < 23)) {
+        y = yy;
+        break;
+      }
+    }
+    placed.push({ x, y, w: tw });
+    room.lx = x / cell;
+    room.ly = y / cell;
+    ctx.fillStyle = on ? v('--accent') : v('--panel');
+    ctx.globalAlpha = on ? 1 : 0.88;
+    roundRect(ctx, x - tw / 2, y - 11, tw, 22, 11);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = on ? '#fff' : v('--fg');
+    ctx.fillText(text, x, y + 0.5);
+  }
+  // docking station and robot
+  const dot = (p, fill, ring, rad) => {
+    if (!p) return;
+    ctx.beginPath();
+    ctx.arc(p.x * cell, p.y * cell, rad, 0, Math.PI * 2);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = ring;
+    ctx.stroke();
+  };
+  dot(m.dock, v('--ok'), '#fff', 6);
+  if (m.robot && (!m.dock || Math.hypot(m.robot.x - m.dock.x, m.robot.y - m.dock.y) * cell > 8)) dot(m.robot, v('--accent'), '#fff', 7);
+  cv.onclick = e => {
+    const rect = cv.getBoundingClientRect();
+    const tx = e.clientX - rect.left, ty = e.clientY - rect.top;
+    let found = null;
+    // a room name lies on top: a tap on it counts for its room
+    ctx.font = '600 13px system-ui, -apple-system, Segoe UI, sans-serif';
+    for (const room of m.rooms) {
+      const r = byId[room.id];
+      const lx = (room.lx !== undefined ? room.lx : room.x) * cell, ly = (room.ly !== undefined ? room.ly : room.y) * cell;
+      if (r && Math.abs(lx - tx) < ctx.measureText(r.label).width / 2 + 9 && Math.abs(ly - ty) < 12) found = room.id;
+    }
+    // else the room under the finger; on a wall the nearest room cell around it
+    const cx = Math.floor(tx / cell), cy = Math.floor(ty / cell);
+    for (let d = 0; d <= 3 && found === null; d++) {
+      for (let dy = -d; dy <= d && found === null; dy++) {
+        for (let dx = -d; dx <= d && found === null; dx++) {
+          const c = roomCell(m, cx + dx, cy + dy);
+          if (c >= 10) found = c - 10;
+        }
+      }
+    }
+    if (found === null) return;
+    const r = byId[found];
+    if (!r) return toast('Dieser Raum ist ausgeblendet oder hat keinen Schalter im Roborock-Adapter', true);
+    if (!t.segStart || SV.me && SV.me.control === false) return;
+    robotToggleRoom(t, r.state);
+  };
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
 }
 
 /** Roborock: rooms as chips (several at once), then "Räume reinigen" */
@@ -3416,15 +3625,10 @@ function bindControls(el, t) {
         if (z) send(z.state, !truthy(val(z.state)));
         return;
       }
-      if (t.type === 'robot' && a === 'robroom') {
-        const set = robotPicked(t);
-        if (set.has(b.dataset.v)) set.delete(b.dataset.v);
-        else {
-          // only one floor / map at a time: the robot cleans rooms of the floor it is on
-          const room = (t.segRooms || []).find(r => r.state === b.dataset.v);
-          for (const r of t.segRooms || []) if (room && r.floor !== room.floor) set.delete(r.state);
-          set.add(b.dataset.v);
-        }
+      if (t.type === 'robot' && a === 'robroom') return robotToggleRoom(t, b.dataset.v);
+      if (t.type === 'robot' && a === 'robimg') {
+        SV.robImg = SV.robImg || {};
+        SV.robImg[robotKey(t)] = !SV.robImg[robotKey(t)];
         const sh = SV.sheet && SV.sheet.el.querySelector('.sheet');
         if (sh) fillSheet(sh, SV.sheet.tile);
         return;
@@ -4356,6 +4560,7 @@ function fillSheet(sh, t) {
   sh.querySelector('[data-close]').onclick = closeSheet;
   if (t.type === 'html') renderHtml(sh.querySelector('.htmlhost'), val(t.state));
   bindControls(sh, t);
+  if (t.type === 'robot') robotRoomMap(sh, t);
 }
 
 // ---------------- cameras ----------------

@@ -2117,6 +2117,60 @@ test('adapter: Roborock rooms are filled when saving (per floor, names from the 
     ]);
 });
 
+test('adapter: Roborock rooms of floors.-1 (filed before the adapter knew the map) are left out, hidden rooms too', async t => {
+    const P = 'roborock.0.Devices.abc123';
+    const { api } = await startAdapter(t, {}, a => {
+        a.add(`${P}.commands.app_start`, { name: 'Start', type: 'boolean', role: 'button', write: true }, false);
+        a.add(`${P}.commands.app_segment_clean`, { name: 'Segment Cleaning', type: 'boolean', role: 'button', write: true }, false);
+        a.add(`${P}.floors.0.name`, { name: 'Name', type: 'string' }, 'Map 0');
+        a.add(`${P}.floors.0.1`, { name: 'Bad', type: 'boolean', role: 'switch', write: true }, false);
+        a.add(`${P}.floors.0.4`, { name: '', type: 'boolean', role: 'switch', write: true }, false);
+        a.add(`${P}.floors.0.7`, { name: 'Wohnzimmer', type: 'boolean', role: 'switch', write: true }, false);
+        a.add(`${P}.floors.-1.1`, { name: '', type: 'boolean', role: 'switch', write: true }, false);
+        a.add(`${P}.floors.-1.7`, { name: 'Wohnzimmer', type: 'boolean', role: 'switch', write: true }, false);
+    });
+    const layout = { pages: [{ id: 'a', name: 'A', tiles: [{ id: 'r', type: 'robot', robotSrc: P, segHide: '4' }] }] };
+    const tile = (await api('layout', { method: 'PUT', body: JSON.stringify(layout) })).body.pages[0].tiles[0];
+    assert.deepEqual(tile.segRooms, [
+        { label: 'Bad', state: `${P}.floors.0.1`, floor: '' },
+        { label: 'Wohnzimmer', state: `${P}.floors.0.7`, floor: '' },
+    ]);
+    assert.equal(tile.mapMode, 'rooms', 'new Roborock tiles get the room map');
+});
+
+test('adapter: robot room map from the roborock map data (only for a robot tile the user can see)', async t => {
+    const P = 'roborock.0.Devices.abc123';
+    const W = 4, H = 3;
+    const floor = [], segments = [], obstacle = [];
+    for (let i = 0; i < W * H; i++) {
+        if (i < W) obstacle.push(i);
+        else {
+            floor.push(i);
+            segments.push(i | ((i % W < 2 ? 2 : 6) << 21));
+        }
+    }
+    const data = { IMAGE: { position: { top: 10, left: 20 }, dimensions: { width: W, height: H }, pixels: { floor, obstacle, segments } }, CHARGER_LOCATION: { position: [1100, 600] } };
+    const { api, adapter } = await startAdapter(t, {}, a => {
+        a.add(`${P}.commands.app_start`, { name: 'Start', type: 'boolean', role: 'button', write: true }, false);
+        a.add(`${P}.map.mapData`, { name: 'Map Data', type: 'string' }, JSON.stringify(data));
+    });
+    const layout = { pages: [{ id: 'a', name: 'A', tiles: [{ id: 'r', type: 'robot', robotSrc: P }, { id: 'l', type: 'switch', state: 'knx.0.EG.Licht.Wohnzimmer' }] }] };
+    await api('layout', { method: 'PUT', body: JSON.stringify(layout) });
+    const res = await api('robotmap?page=a&tile=r');
+    assert.equal(res.status, 200);
+    const m = res.body;
+    assert.deepEqual([m.w, m.h], [2, 2], 'cells of 2 x 2 pixels');
+    assert.deepEqual(m.rooms.map(r => [r.id, r.n]), [[2, 4], [6, 4]]);
+    assert.deepEqual(m.rows[1], [1, 2], 'bottom pixel row = walls, drawn at the bottom');
+    assert.deepEqual(m.dock, { x: 1, y: 0 });
+    assert.equal((await api('robotmap?page=a&tile=l')).status, 403, 'not a robot tile');
+    assert.equal((await api('robotmap?page=a&tile=x')).status, 403, 'no such tile');
+    // cached until the map data changes
+    assert.equal((await api('robotmap?page=a&tile=r')).body.ts, m.ts);
+    await adapter.setForeignStateAsync(`${P}.map.mapData`, '', true);
+    assert.match((await api('robotmap?page=a&tile=r')).body.error, /Kartenerstellung/);
+});
+
 test('adapter: Dreame rooms are filled when saving (per map, map id kept for the active map)', async t => {
     const D = 'dreame.0.abc';
     const B = `${D}.remote.custom-room-cleaning`;

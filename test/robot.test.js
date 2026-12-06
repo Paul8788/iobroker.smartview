@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const R = require('../www/robotlogic');
 const { cleanLayout, stateIds } = require('../lib/layout');
+const RobotMap = require('../lib/robotmap');
 
 test('robot: templates fill the data points of dreame / husqvarna devices, own fields stay', () => {
     const l = cleanLayout({ pages: [{ id: 'g', name: 'Garten', tiles: [
@@ -79,7 +80,7 @@ test('Roborock (roborock adapter): template per robot under Devices.<duid>, fill
     assert.deepEqual([tpl.fields.start, tpl.fields.pause, tpl.fields.home, tpl.fields.stop], [`${p}.commands.app_start`, `${p}.commands.app_pause`, `${p}.commands.app_charge`, `${p}.commands.app_stop`]);
     assert.equal(R.template(p).prefix, p, 'the device folder itself');
     const t = cleanLayout({ pages: [{ id: 'p', tiles: [{ id: 'r', type: 'robot', robotSrc: p }] }] }).pages[0].tiles[0];
-    assert.deepEqual([t.status, t.battery, t.error, t.connected, t.mapImage, t.mapMode], [`${p}.deviceStatus.state`, `${p}.deviceStatus.battery`, `${p}.deviceStatus.error_code`, `${p}.deviceInfo.online`, `${p}.map.mapBase64`, 'image']);
+    assert.deepEqual([t.status, t.battery, t.error, t.connected, t.mapImage, t.mapMode], [`${p}.deviceStatus.state`, `${p}.deviceStatus.battery`, `${p}.deviceStatus.error_code`, `${p}.deviceInfo.online`, `${p}.map.mapBase64`, 'rooms']);
     const info = { val: 18, states: { 18: 'Room Clean' } };
     assert.equal(R.statusText(t, info), 'Raumreinigung');
     assert.ok(R.working(t, info) && R.working(t, { val: 5 }));
@@ -91,4 +92,52 @@ test('Roborock (roborock adapter): template per robot under Devices.<duid>, fill
     assert.deepEqual(rt.segRooms, [{ label: 'Küche', state: `${p}.floors.0.16`, floor: '' }]);
     const ids = stateIds(rooms);
     assert.ok(ids.write.includes(`${p}.floors.0.16`) && ids.write.includes(`${p}.commands.app_segment_clean`), 'room switches and the start are writable');
+});
+
+/** roborock map.mapData like the adapter's parser: pixel i = x + y * width, y counted from the bottom, room id << 21 */
+function fakeMapData() {
+    const W = 8, H = 6;
+    const floor = [], obstacle = [], segments = [];
+    // drawn (top row first):     row 0: wall across x 0..7
+    // rows 1-4: x 0 wall, x 1-3 room 3, x 4 wall, x 5-6 room 5, x 7 wall; row 5: nothing
+    for (let r = 0; r < H; r++) {
+        for (let x = 0; x < W; x++) {
+            const i = x + (H - 1 - r) * W;
+            if (r === 0 || (r <= 4 && (x === 0 || x === 4 || x === 7))) obstacle.push(i);
+            else if (r <= 4 && x >= 1 && x <= 3) { floor.push(i); segments.push(i | (3 << 21)); }
+            else if (r <= 4 && x >= 5 && x <= 6) { floor.push(i); segments.push(i | (5 << 21)); }
+        }
+    }
+    // dock at pixel x 5, y (from the bottom) 2 -> drawn row 3; left 100 / top 200 -> mm (100 + 5) * 50, (200 + 2) * 50
+    return { IMAGE: { position: { top: 200, left: 100 }, dimensions: { width: W, height: H }, pixels: { floor, obstacle, segments }, segments: { count: 2, list: [] } },
+        CHARGER_LOCATION: { position: [5250, 10100] }, ROBOT_POSITION: { position: { x: 5150, y: 10200 }, angle: 0 } };
+}
+
+test('robot room map: roborock map data -> cells (flipped like the adapter picture), rooms with a label point, dock', () => {
+    const m = RobotMap.fromRoborock(JSON.stringify(fakeMapData()), 1);
+    assert.deepEqual([m.w, m.h], [8, 5], 'cropped to what is drawn (row 5 is empty)');
+    assert.equal(m.step, 1);
+    assert.deepEqual(m.rows[0], [1, 8], 'wall row on top');
+    assert.deepEqual(m.rows[2], [1, 1, 13, 3, 1, 1, 15, 2, 1, 1]);
+    assert.deepEqual(m.rooms.map(r => [r.id, r.n]), [[3, 12], [5, 8]]);
+    const r3 = m.rooms[0];
+    assert.ok(r3.x > 1 && r3.x < 4 && r3.y > 1 && r3.y < 5, 'label inside room 3');
+    assert.deepEqual(m.dock, { x: 5, y: 3 });
+    assert.deepEqual(m.robot, { x: 3, y: 1 }, '{x, y} position too');
+    const m2 = RobotMap.fromRoborock(fakeMapData(), 2);
+    assert.deepEqual([m2.w, m2.h], [4, 3]);
+    assert.deepEqual(m2.rows[0], [1, 4], 'a wall wins inside a 2 x 2 cell');
+    assert.equal(RobotMap.fromRoborock({}), null);
+    assert.equal(RobotMap.fromRoborock({ IMAGE: { dimensions: { width: 2, height: 2 }, pixels: { floor: [], obstacle: [], segments: [] } } }), null, 'nothing drawn');
+});
+
+test('robot rooms: hidden by number or name', () => {
+    const P = 'roborock.0.Devices.x.floors.0.';
+    const rooms = [{ label: 'Bad', state: P + '1' }, { label: 'Raum 4', state: P + '4' }, { label: 'Küche', state: P + '3' }, { label: 'Gang', state: 'dreame.0.a.remote.custom-room-cleaning.map-1.room-12' }];
+    assert.deepEqual(RobotMap.hideRooms(rooms, '4').map(r => r.label), ['Bad', 'Küche', 'Gang']);
+    assert.deepEqual(RobotMap.hideRooms(rooms, ' küche ; 12').map(r => r.label), ['Bad', 'Raum 4']);
+    assert.equal(RobotMap.hideRooms(rooms, ''), rooms);
+    assert.equal(RobotMap.roomId(P + '9'), 9);
+    const t = cleanLayout({ pages: [{ id: 'p', tiles: [{ id: 'r', type: 'robot', robotSrc: 'roborock.0.Devices.x', segHide: ' 4 ', mapMode: 'rooms' }] }] }).pages[0].tiles[0];
+    assert.deepEqual([t.segHide, t.mapMode], ['4', 'rooms']);
 });
