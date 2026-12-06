@@ -88,7 +88,7 @@ const TYPE_FIELDS = {
     ['battery', 'Akku %', 'state-r'],
     ['error', 'Fehler (optional)', 'state-r', '0 / leer = kein Fehler, sonst rot'],
     ['connected', 'Verbunden (optional)', 'state-r'],
-    ['start', 'Taste: Start (Mähen / Saugen)', 'state-w', 'Bekommt true'],
+    ['start', 'Taste: Start (Mähen / Reinigen)', 'state-w', 'Bekommt true'],
     ['resume', 'Taste: Nach Plan (optional)', 'state-w'],
     ['pause', 'Taste: Pause (optional)', 'state-w'],
     ['stop', 'Taste: Stopp (optional)', 'state-w'],

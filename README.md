@@ -142,7 +142,8 @@ Karte im Bedienfenster:
   aus einem Datenpunkt“, wird mit der Vorlage gesetzt). Der roomba-Adapter zeichnet sie nur, wenn bei ihm das Paket `canvas` läuft.
 - **Roborock (roborock-Adapter)** – **Raumkarte zum Antippen** (Art „Raumkarte zum Antippen (Roborock)“, kommt mit der
   Vorlage): SmartView zeichnet die Räume aus den Kartendaten des Adapters (`map.mapData`) mit ihren Namen, dazu Roboter
-  und Station. Räume direkt auf der Karte (oder unten als Knöpfe) antippen – mehrere gehen – und „… Räume reinigen“.
+  und Station (Namen nebeneinanderliegender Räume stehen auf einer Linie, wenn dort Platz ist). Räume direkt auf der
+  Karte (oder unten als Knöpfe) antippen – mehrere gehen – und „… Räume reinigen“.
   Darunter lässt sich das Kartenbild des Roboters mit der gefahrenen Strecke einblenden (`map.mapBase64`). Braucht im
   Roborock-Adapter „Kartenerstellung aktivieren“. Jeder Roboter des Roborock-Kontos steht einzeln in der Auswahl.
   **Räume:** Beim Speichern holt SmartView die Räume aus dem Adapter (nach Etagen). Die Namen kommen aus den

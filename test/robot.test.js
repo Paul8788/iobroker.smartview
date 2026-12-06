@@ -141,3 +141,32 @@ test('robot rooms: hidden by number or name', () => {
     const t = cleanLayout({ pages: [{ id: 'p', tiles: [{ id: 'r', type: 'robot', robotSrc: 'roborock.0.Devices.x', segHide: ' 4 ', mapMode: 'rooms' }] }] }).pages[0].tiles[0];
     assert.deepEqual([t.segHide, t.mapMode], ['4', 'rooms']);
 });
+
+test('robot room map: names of rooms side by side on one line when the room has space there', () => {
+    // A (id 2): narrow on top, wide below -> its best spot is low; B (id 6): wide on top, narrow below -> high
+    const W = 44, H = 22;
+    const floor = [], segments = [];
+    const room = (x, r) => {
+        if (r >= 1 && r <= 20) {
+            if (x >= 1 && x <= (r <= 8 ? 4 : 10)) return 2;
+            if (x >= 12 && x <= (r <= 12 ? 42 : 21)) return 6;
+        }
+        return 0;
+    };
+    for (let r = 0; r < H; r++) {
+        for (let x = 0; x < W; x++) {
+            const id = room(x, r);
+            if (id) {
+                const i = x + (H - 1 - r) * W;
+                floor.push(i);
+                segments.push(i | (id << 21));
+            }
+        }
+    }
+    const data = { IMAGE: { position: { top: 0, left: 0 }, dimensions: { width: W, height: H }, pixels: { floor, obstacle: [], segments } } };
+    const m = RobotMap.fromRoborock(data, 1);
+    const [a, b] = m.rooms;
+    assert.deepEqual([a.id, b.id], [2, 6]);
+    assert.equal(a.y, b.y, 'both names on one line');
+    assert.ok(b.x > 12 && b.x < 22, 'B\'s name moved into its lower, narrow part');
+});

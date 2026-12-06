@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.93.0",
+    "version": "0.93.1",
     "news": {
+      "0.93.1": {
+        "en": "Robot tile: the start button of vacuum robots says \"Reinigen\" instead of \"Saugen\" (most of them mop too); room map: names of rooms side by side on one line",
+        "de": "Roboter-Kachel: Die Start-Taste von Saugrobotern heißt „Reinigen“ statt „Saugen“ (die meisten wischen auch); Raumkarte: Namen nebeneinanderliegender Räume auf einer Linie"
+      },
       "0.93.0": {
         "en": "Robot tile (Roborock): room map to tap - rooms drawn from the adapter's map data with their names, tap rooms on the map, then clean; robot and dock shown, the adapter's picture on demand. Rooms can be hidden; duplicates of the adapter's \"-1\" map folder are left out",
         "de": "Roboter-Kachel (Roborock): Raumkarte zum Antippen – Räume aus den Kartendaten des Adapters mit Namen, Räume direkt auf der Karte antippen, dann reinigen; Roboter und Station eingezeichnet, Kartenbild des Roboters auf Wunsch. Räume lassen sich ausblenden; doppelte Räume aus dem „-1“-Kartenordner des Adapters fallen weg"

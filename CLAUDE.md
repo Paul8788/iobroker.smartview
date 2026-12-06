@@ -962,6 +962,12 @@ switches/buttons on them.
   rmap/ui.js) with map data rebuilt from the owner's real map (9 rooms, 153 x 159 cells, 12 KB JSON): taps, chips, hidden room
   toast, clean writes, dark + light, PC + phone. Owner's room names (map number = app room): 1 Bad, 2 Elternbereich, 3 Küche,
   4 leftover (hidden), 5 Esszimmer, 6 Büro, 7 Wohnzimmer, 8 Kinderzimmer, 9 Flur - set in common.name of floors.0.<n> by Claude.
+- 0.93.1: owner asked to rename the robot start button "Saugen" to "Reinigen" (his Roborock also mops; the button starts his
+  Daily Cleaning program) -> vacuum start button / tile play title "Reinigen" (mower stays "Mähen"), editor label. Same time:
+  "Esszimmer auf die gleiche Höhe wie Wohnzimmer" -> robotmap `alignLabels()`: neighbours sharing >= 50 % of the smaller height
+  and <= 30 % of the smaller width get one row (biggest pairs first, the larger room moves first, only if it keeps >= 60 % of
+  its best clearance and >= 3 cells there, a room is placed once). Owner's map: Wohnzimmer + Esszimmer on one line, the
+  bottom row Elternbereich / Büro / Bad / Kinderzimmer too, Küche stays. Unit test + Playwright (rmap/ui.js).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

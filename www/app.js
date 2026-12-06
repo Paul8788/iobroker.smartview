@@ -960,7 +960,7 @@ function robotMap(t) {
 function robotButtons(t, r) {
   const b = (k, ic, title) => (t[k] ? '<button type="button" data-a="rob" data-v="' + k + '" aria-label="' + title + '" title="' + title + '">' + icon(ic) + '</button>' : '');
   const mower = t.robotKind === 'mower';
-  const html = b('start', 'play', mower ? 'Mähen' : 'Saugen') + b('pause', 'pause', 'Pause') + b('home', 'home', mower ? 'Parken' : 'Zur Station');
+  const html = b('start', 'play', mower ? 'Mähen' : 'Reinigen') + b('pause', 'pause', 'Pause') + b('home', 'home', mower ? 'Parken' : 'Zur Station');
   return html ? '<div class="ctl">' + html + '</div>' : '';
 }
 
@@ -979,7 +979,7 @@ function robotSheet(t) {
     (r.error ? '<div class="robwarn">⚠ ' + esc(r.errText) + '</div>' : '') +
     (canConfirm ? '<div class="row"><button type="button" data-a="rob" data-v="confirm" class="primary">Fehler quittieren</button></div>' : '') +
     (r.battery !== null ? '<div class="mrow"><span>Akku</span><b>' + r.battery + ' %</b></div>' : '') +
-    '<div class="row robbtns">' + btn('start', mower ? 'Mähen' : 'Saugen', !r.working) + btn('resume', 'Nach Plan') + btn('pause', 'Pause') +
+    '<div class="row robbtns">' + btn('start', mower ? 'Mähen' : 'Reinigen', !r.working) + btn('resume', 'Nach Plan') + btn('pause', 'Pause') +
     btn('stop', 'Stopp') + btn('home', mower ? 'Parken' : 'Zur Station', r.working) + btn('homeNext', 'Parken bis Plan') + '</div>' + areas +
     (t.mapMode === 'rooms' ? robotMap(t) + robotRooms(t) + zones : robotRooms(t) + zones + robotMap(t));
 }
