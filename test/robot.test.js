@@ -153,6 +153,20 @@ test('robot room map: roborock map data -> cells (flipped like the adapter pictu
     assert.equal(RobotMap.fromRoborock({ IMAGE: { dimensions: { width: 2, height: 2 }, pixels: { floor: [], obstacle: [], segments: [] } } }), null, 'nothing drawn');
 });
 
+test('robot room map: areas erased in the app (ERAZER_ZONE) are left out', () => {
+    // pixel centres: x (x + 100.5) * 50 = 5025 .. 5375, y (y + 200.5) * 50; the zone covers y >= 4 = drawn rows 0 and 1
+    const data = { ...fakeMapData(), ERAZER_ZONE: [[0, 5000, 10400, 5400, 10400, 5400, 10200, 5000, 10200]] };
+    const m = RobotMap.fromRoborock(data, 1);
+    assert.deepEqual([m.w, m.h], [8, 3], 'the top wall row and the first room row are gone, the map is cropped');
+    assert.deepEqual(m.rows[0], [1, 1, 13, 3, 1, 1, 15, 2, 1, 1]);
+    assert.deepEqual(m.rooms.map(r => [r.id, r.n]), [[3, 9], [5, 6]], 'room sizes without the erased pixels');
+    assert.deepEqual(m.dock, { x: 5, y: 1 }, 'dock moves with the crop');
+    const eight = RobotMap.fromRoborock({ ...fakeMapData(), ERAZER_ZONE: [[5000, 10400, 5400, 10400, 5400, 10200, 5000, 10200]] }, 1);
+    assert.deepEqual([eight.w, eight.h], [8, 3], 'also without the type number');
+    const none = RobotMap.fromRoborock({ ...fakeMapData(), ERAZER_ZONE: [[0, 'x'], []] }, 1);
+    assert.deepEqual([none.w, none.h], [8, 5], 'broken entries are ignored');
+});
+
 test('robot rooms: hidden by number or name', () => {
     const P = 'roborock.0.Devices.x.floors.0.';
     const rooms = [{ label: 'Bad', state: P + '1' }, { label: 'Raum 4', state: P + '4' }, { label: 'Küche', state: P + '3' }, { label: 'Gang', state: 'dreame.0.a.remote.custom-room-cleaning.map-1.room-12' }];

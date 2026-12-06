@@ -978,6 +978,15 @@ switches/buttons on them.
   -> lines at the top of the sheet, tile state 'warn' + warning instead of the status line while not working. Owner's real lists:
   fan 101-104, water 200-203, mop 300/301/303, passes 1/2. Unit test + Playwright (scratchpad rmap/preview.js). Not yet tapped on
   the real robot.
+- 0.94.1: owner edited the map in the Roborock app ("der obere Bereich wurde angepasst"), SmartView still drew the old top part.
+  He had used the app's map eraser: the pixels stay in the robot's map data, the erased areas come as `ERAZER_ZONE` (parser
+  spelling) [type, x1, y1, ... x4, y4] in mm (roborock MapParser getEraserZone; type 0 seen). robotmap.js `eraserZones()` /
+  `inZone()`: pixels whose centre lies in a zone are skipped in `put()` (counts and crop follow). Owner's map: 3 zones, 21480
+  pixels gone, top crop row 36 -> 107 (map 305 x 318 -> 305 x 247 px, ratio now like the app). The adapter only fetches the
+  map after a cleaning, idle -> dock, floor switch or instance start: app edits need `iob restart roborock.0` to show at once
+  (done 6.12. 22:38; robot now also sends room names: floors.0.2 became "Elterbereich", the app's spelling). Unit test +
+  Playwright (rmap/erase-preview.js with the owner's zones moved into the rebuilt map). The adapter's own picture
+  (mapBase64) still shows the erased parts.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

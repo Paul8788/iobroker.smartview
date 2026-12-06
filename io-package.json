@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.94.0",
+    "version": "0.94.1",
     "news": {
+      "0.94.1": {
+        "en": "Robot room map (Roborock): areas removed with the app's map eraser are left out like in the app",
+        "de": "Roboter-Raumkarte (Roborock): Bereiche, die in der App mit dem Karten-Radierer entfernt wurden, fehlen wie in der App"
+      },
       "0.94.0": {
         "en": "Robot tile (Roborock): suction, water amount, mop route and passes selectable in the control sheet; maintenance with brushes / filter in % and the dock (dust bag, clean and dirty water) - warnings at the top of the sheet and an orange tile. Both can be switched off per tile",
         "de": "Roboter-Kachel (Roborock): Saugstärke, Wassermenge, Wischroute und Durchgänge im Bedienfenster wählbar; Wartung mit Bürsten / Filter in % und Station (Staubbeutel, Frisch- und Schmutzwasser) – Warnungen oben im Fenster und orange Kachel. Beides pro Kachel abschaltbar"
