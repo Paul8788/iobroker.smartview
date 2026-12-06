@@ -152,6 +152,13 @@ Karte im Bedienfenster:
   `floors.-1` (legt der Adapter an, solange er die Karte noch nicht kennt) lässt SmartView weg, sobald es eine echte
   Karte gibt. **Räume ausblenden:** Nummern oder Namen mit `;` getrennt, z. B. `4` für einen Rest, der sich in der
   Roborock-App nicht löschen lässt. Gereinigt werden nur Räume der Etage, auf der der Roboter gerade steht.
+  **Einstellungen** (ab 0.94.0, kommt mit der Vorlage): Im Bedienfenster Knöpfe für Saugstärke, Wassermenge, Wischroute und
+  Durchgänge – ein Tipp stellt den Roboter sofort um, markiert ist, was er meldet. Die Knöpfe kommen aus der Werteliste des
+  Adapters. Ob ein Programm aus der Roborock-App eigene Einstellungen hat, entscheidet die App. **Wartung:** Hauptbürste,
+  Seitenbürste und Filter in % (gelb unter 25 %, rot unter 10 %) und die Station (Staubbeutel, Frischwasser, Schmutzwasser).
+  Ist etwas voll oder leer bzw. unter 10 %, steht oben im Fenster eine Warnung, und die Kachel wird orange (zeigt sie statt
+  des Zustands, solange der Roboter nicht arbeitet). Beides lässt sich in den Kachel-Einstellungen abschalten („nicht
+  anzeigen“); abgeschaltete Einstellungen sind dann auch nicht schaltbar.
 - **Räume bei Dreame** (dreame-Adapter 0.4.12 oder neuer) genauso: Räume antippen und „… Räume reinigen“. Bei mehreren
   Karten (Etagen) stellt SmartView die richtige Karte selbst ein; der Roboter muss auf dieser Etage stehen.
 - **iRobot**: Der roomba-Adapter kann keine einzelnen Räume reinigen – nur Start, Pause, Station und Stopp.

@@ -152,6 +152,7 @@ function tileIds(t) {
     .concat([t, ...(t.areas || [])].flatMap(a => (Array.isArray(a.detectors) ? a.detectors : []).flatMap(d => [d.open, d.deact])))
     .concat(['bright', 'rgb', 'red', 'green', 'blue', 'white', 'battery', 'connected', 'lat', 'lon', 'track', 'mapImage', 'confirmable', 'dirty', 'soc', 'range', 'charging', 'power', 'plugged', 'locked', 'mileage', 'updated', 'climate', 'charge'].map(k => t[k]))
     .concat(t.type === 'robot' ? (t.zones || []).map(z => z.state) : [])
+    .concat(t.type === 'robot' ? ['fanStatus', 'water', 'waterStatus', 'mop', 'mopStatus', 'passes', 'passesStatus', 'wearMain', 'wearSide', 'wearFilter', 'dockDust', 'dockClean', 'dockDirty'].map(k => t[k]) : [])
     .concat(t.type === 'blind' ? [t.slat, t.slatStatus] : [])
     .concat(t.type === 'weather' ? [t.wind, t.pvToday, t.pvPower] : [])
     .concat(['ready', 'openText', 'alarmText', 'station', 'playing', 'volume', 'title', 'group', 'online', 'cover', 'tilt', 'target', 'temp', 'fan', 'preAlarm', 'faultText', 'disabledText', 'lastMsg', 'connection', 'fault', 'disabled'].map(k => t[k]))
@@ -964,6 +965,67 @@ function robotButtons(t, r) {
   return html ? '<div class="ctl">' + html + '</div>' : '';
 }
 
+// ---- robot settings (suction, water, mop, passes) and maintenance (wear, dock) ----
+
+const ROB_SET = [['fan', 'Saugstärke'], ['water', 'Wasser'], ['mop', 'Wischroute'], ['passes', 'Durchgänge']];
+const ROB_WORDS = { Quiet: 'Leise', Balanced: 'Normal', Turbo: 'Turbo', Max: 'Max', 'Max+': 'Max+', Off: 'Aus', Mild: 'Wenig',
+  Moderate: 'Mittel', Intense: 'Viel', Standard: 'Standard', Deep: 'Gründlich', 'Deep+': 'Gründlich+', Fast: 'Schnell', Custom: 'Eigene' };
+const ROB_WEAR = [['wearMain', 'Hauptbürste'], ['wearSide', 'Seitenbürste'], ['wearFilter', 'Filter']];
+// [field, label, text in the list, warning]; 2 = OK, 1 = needs care, 0 = not supported (row left out), 3 = unknown
+const ROB_DOCK = [['dockDust', 'Staubbeutel', 'voll', 'Staubbeutel wechseln'], ['dockClean', 'Frischwasser', 'wenig Wasser', 'Frischwasser nachfüllen'],
+  ['dockDirty', 'Schmutzwasser', 'voll oder fehlt', 'Schmutzwasser leeren']];
+
+/** choices of a setting: the command's states (else the status data point's), German words; [[value, text]] */
+function robotChoices(t, k) {
+  const s = (st(t[k]) && st(t[k]).states) || (st(t[k + 'Status']) && st(t[k + 'Status']).states) || {};
+  return Object.entries(s).map(([v, text]) => [v, ROB_WORDS[text] || String(text).replace(/^(\d)x$/, '$1×')]);
+}
+
+/** what is set now: the robot's report, for a moment after a tap the value just sent */
+function robotSetting(t, k) {
+  const p = SV.robSet && SV.robSet[robotKey(t) + k];
+  const now = val(t[k + 'Status'] || t[k]);
+  if (p && Date.now() - p.at < 90000 && String(now) !== String(p.v)) return p.v;
+  return now;
+}
+
+/** "Schmutzwasser leeren", "Seitenbürste wechseln (8 %)" */
+function robotWarnings(t) {
+  const out = [];
+  if (t.noMaint) return out;
+  for (const [k, , , warn] of ROB_DOCK) if (t[k] && Number(val(t[k])) === 1) out.push(warn);
+  for (const [k, label] of ROB_WEAR) {
+    const n = Number(val(t[k]));
+    if (t[k] && val(t[k]) !== null && val(t[k]) !== undefined && Number.isFinite(n) && n < 10) out.push(label + ' wechseln (' + Math.max(0, Math.round(n)) + ' %)');
+  }
+  return out;
+}
+
+function robotSettings(t) {
+  if (t.noSettings) return '';
+  const rows = ROB_SET.filter(([k]) => t[k] && robotChoices(t, k).length).map(([k, label]) => {
+    const cur = String(robotSetting(t, k));
+    return '<div class="robsrow"><span class="robslbl">' + label + '</span><div class="robseg">' +
+      robotChoices(t, k).map(([v, text]) => '<button type="button" data-a="robset" data-k="' + k + '" data-v="' + esc(v) + '"' + (v === cur ? ' class="primary"' : '') + '>' + esc(text) + '</button>').join('') +
+      '</div></div>';
+  }).join('');
+  return rows ? '<div class="robset"><div class="mrow"><span>Einstellungen für die nächste Reinigung</span></div>' + rows + '</div>' : '';
+}
+
+function robotMaint(t) {
+  if (t.noMaint) return '';
+  const wear = ROB_WEAR.filter(([k]) => t[k] && Number.isFinite(Number(val(t[k])))).map(([k, label]) => {
+    const n = Math.max(0, Math.min(100, Math.round(Number(val(t[k])))));
+    return '<div class="robwear' + (n < 10 ? ' bad' : n < 25 ? ' low' : '') + '"><span>' + label + '</span><span class="wbar"><span style="width:' + n + '%"></span></span><b>' + n + ' %</b></div>';
+  }).join('');
+  const dock = ROB_DOCK.filter(([k]) => t[k] && val(t[k]) !== null && val(t[k]) !== undefined && Number(val(t[k])) !== 0).map(([k, label, bad]) => {
+    const v = Number(val(t[k]));
+    const text = v === 2 ? 'OK' : v === 1 ? bad : 'unbekannt';
+    return '<div class="robwear dock' + (v === 1 ? ' robbad' : '') + '"><span>' + label + '</span><b>' + (v === 1 ? '⚠ ' : '') + text + '</b></div>';
+  }).join('');
+  return wear || dock ? '<div class="robmaint"><div class="mrow"><span>Wartung</span></div>' + wear + dock + '</div>' : '';
+}
+
 function robotSheet(t) {
   const r = robotInfo(t);
   const mower = t.robotKind === 'mower';
@@ -977,11 +1039,12 @@ function robotSheet(t) {
     }).join('') + '</div>' : '';
   return '<div class="bigval">' + esc(r.status || r.line) + '</div>' +
     (r.error ? '<div class="robwarn">⚠ ' + esc(r.errText) + '</div>' : '') +
+    robotWarnings(t).map(w => '<div class="robwarn soft">⚠ ' + esc(w) + '</div>').join('') +
     (canConfirm ? '<div class="row"><button type="button" data-a="rob" data-v="confirm" class="primary">Fehler quittieren</button></div>' : '') +
     (r.battery !== null ? '<div class="mrow"><span>Akku</span><b>' + r.battery + ' %</b></div>' : '') +
     '<div class="row robbtns">' + btn('start', mower ? 'Mähen' : 'Reinigen', !r.working) + btn('resume', 'Nach Plan') + btn('pause', 'Pause') +
     btn('stop', 'Stopp') + btn('home', mower ? 'Parken' : 'Zur Station', r.working) + btn('homeNext', 'Parken bis Plan') + '</div>' + areas +
-    (t.mapMode === 'rooms' ? robotMap(t) + robotRooms(t) + zones : robotRooms(t) + zones + robotMap(t));
+    (t.mapMode === 'rooms' ? robotMap(t) + robotRooms(t) + zones : robotRooms(t) + zones + robotMap(t)) + robotSettings(t) + robotMaint(t);
 }
 
 /** key of a robot tile for what the sheet keeps (picked rooms, room map); a link acts through its original */
@@ -2085,7 +2148,7 @@ function tileState(t, pageId) {
   if (t.type === 'dimmer') return dimOn(t) ? 'on' : '';
   if (t.type === 'color') return colorInfo(t).on ? 'on' : '';
   if (t.type === 'car') return CarLogic.charging(st(t.charging)) ? 'on' : '';
-  if (t.type === 'robot') return RobotLogic.hasError(st(t.error)) ? 'alert' : RobotLogic.working(t, st(t.status)) ? 'on' : '';
+  if (t.type === 'robot') return RobotLogic.hasError(st(t.error)) ? 'alert' : robotWarnings(t).length ? 'warn' : RobotLogic.working(t, st(t.status)) ? 'on' : '';
   if (t.type === 'blind') return blindLock(t) ? 'alert' : '';
   if (t.type === 'gate') return gateStatus(t) === 'open' ? 'on' : gateStatus(t) === 'moving' ? 'alert' : '';
   if (t.type === 'wallbox') return wbFault(t) ? 'alert' : wbCharging(t) ? 'on' : '';
@@ -3403,7 +3466,10 @@ function fillTile(el, t) {
     case 'robot': {
       const r = robotInfo(t);
       // small tile: status at the top, name + battery below, buttons at the bottom
-      html = '<div class="row1">' + ic + '<span class="tval' + (r.error ? ' bad' : '') + '">' + esc(r.line) + '</span></div>' +
+      // while it stands in the dock a maintenance warning is more useful than "Lädt"
+      const warn = !r.error && !RobotLogic.working(t, st(t.status)) ? robotWarnings(t) : [];
+      html = '<div class="row1">' + ic + '<span class="tval' + (r.error ? ' bad' : warn.length ? ' robtilewarn' : '') + '">' +
+        (warn.length ? '⚠ ' + esc(warn[0]) + (warn.length > 1 ? ' +' + (warn.length - 1) : '') : esc(r.line)) + '</span></div>' +
         '<div class="lbl">' + esc(t.label || '') + (r.battery !== null ? ' · ' + r.battery + ' %' : '') + '</div>' + robotButtons(t, r);
       break;
     }
@@ -3626,6 +3692,15 @@ function bindControls(el, t) {
         return;
       }
       if (t.type === 'robot' && a === 'robroom') return robotToggleRoom(t, b.dataset.v);
+      if (t.type === 'robot' && a === 'robset') {
+        const k = b.dataset.k;
+        SV.robSet = SV.robSet || {};
+        SV.robSet[robotKey(t) + k] = { v: b.dataset.v, at: Date.now() };
+        send(t[k], typedVal(b.dataset.v));
+        const sh = SV.sheet && SV.sheet.el.querySelector('.sheet');
+        if (sh) fillSheet(sh, SV.sheet.tile);
+        return;
+      }
       if (t.type === 'robot' && a === 'robimg') {
         SV.robImg = SV.robImg || {};
         SV.robImg[robotKey(t)] = !SV.robImg[robotKey(t)];

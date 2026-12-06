@@ -814,6 +814,24 @@ html[data-theme="light"] .wxi .f line { stroke: #9aa5b1; }
 .robzones { margin: 8px 0; }
 .robzones .mrow button { padding: 4px 12px; min-width: 70px; }
 .robwarn { color: var(--bad); text-align: center; margin: -4px 0 10px; font-weight: 600; }
+.robwarn.soft { color: var(--warn); }
+.robtilewarn { color: var(--warn); font-weight: 600; }
+.robset, .robmaint { margin-top: 14px; }
+.robsrow { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.robslbl { flex: 0 0 92px; color: var(--muted); font-size: 13px; }
+.robseg { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.robseg button { padding: 6px 11px; font-size: 13px; }
+@media (max-width: 480px) { .robsrow { flex-direction: column; align-items: stretch; gap: 4px; } .robslbl { flex: none; } }
+.robwear { display: grid; grid-template-columns: 1fr 110px 48px; align-items: center; gap: 10px; font-size: 13px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.robwear b { text-align: right; }
+.robwear.dock { grid-template-columns: 1fr auto; }
+.robwear .wbar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.robwear .wbar span { display: block; height: 100%; background: var(--ok); }
+.robwear.low .wbar span { background: var(--on); }
+.robwear.bad .wbar span { background: var(--bad); }
+.robwear.bad b { color: var(--bad); }
+.robwear.robbad b { color: var(--warn); }
+.tile .tval.robtilewarn { white-space: normal; font-size: 15px; line-height: 1.2; overflow: visible; text-overflow: clip; }
 .tile .pend { font-size: 12px; color: var(--accent); margin-top: 2px; }
 
 /* car: charge level bar, target mark */

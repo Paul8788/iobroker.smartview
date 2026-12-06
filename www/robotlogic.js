@@ -87,6 +87,22 @@
                     stop: `${p}.commands.app_stop`,
                     segStart: `${p}.commands.app_segment_clean`,
                     mapImage: `${p}.map.mapBase64`,
+                    // settings for the next cleaning (command + what the robot reports)
+                    fan: `${p}.commands.set_custom_mode`,
+                    fanStatus: `${p}.deviceStatus.fan_power`,
+                    water: `${p}.commands.set_water_box_custom_mode`,
+                    waterStatus: `${p}.deviceStatus.water_box_mode`,
+                    mop: `${p}.commands.set_mop_mode`,
+                    mopStatus: `${p}.deviceStatus.mop_mode`,
+                    passes: `${p}.commands.set_clean_repeat_times`,
+                    passesStatus: `${p}.deviceStatus.repeat`,
+                    // maintenance: wear in % left, dock: 2 = OK, 1 = full / empty
+                    wearMain: `${p}.consumables.main_brush_life`,
+                    wearSide: `${p}.consumables.side_brush_life`,
+                    wearFilter: `${p}.consumables.filter_life`,
+                    dockDust: `${p}.dockingStationStatus.dustBagStatus`,
+                    dockClean: `${p}.dockingStationStatus.clearWaterBoxStatus`,
+                    dockDirty: `${p}.dockingStationStatus.dirtyWaterBoxStatus`,
                 },
                 // map: own room map from map.mapData (rooms to tap); the adapter's picture stays as mapImage
                 options: { robotKind: 'vacuum', texts: ROBOROCK_TEXTS, runAt: '5;11;16;17;18;29', mapMode: 'rooms' },

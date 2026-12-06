@@ -94,6 +94,28 @@ test('Roborock (roborock adapter): template per robot under Devices.<duid>, fill
     assert.ok(ids.write.includes(`${p}.floors.0.16`) && ids.write.includes(`${p}.commands.app_segment_clean`), 'room switches and the start are writable');
 });
 
+test('Roborock settings + maintenance (0.94.0): filled from the template, writable unless noSettings, a hand-picked field stays', () => {
+    const p = 'roborock.0.Devices.abc123XYZ';
+    const t = cleanLayout({ pages: [{ id: 'p', tiles: [{ id: 'r', type: 'robot', robotSrc: p, wearFilter: 'javascript.0.meinFilter' }] }] }).pages[0].tiles[0];
+    assert.deepEqual([t.fan, t.fanStatus, t.water, t.waterStatus, t.mop, t.mopStatus, t.passes, t.passesStatus],
+        [`${p}.commands.set_custom_mode`, `${p}.deviceStatus.fan_power`, `${p}.commands.set_water_box_custom_mode`, `${p}.deviceStatus.water_box_mode`,
+            `${p}.commands.set_mop_mode`, `${p}.deviceStatus.mop_mode`, `${p}.commands.set_clean_repeat_times`, `${p}.deviceStatus.repeat`]);
+    assert.deepEqual([t.wearMain, t.wearSide, t.wearFilter, t.dockDust, t.dockClean, t.dockDirty],
+        [`${p}.consumables.main_brush_life`, `${p}.consumables.side_brush_life`, 'javascript.0.meinFilter', `${p}.dockingStationStatus.dustBagStatus`,
+            `${p}.dockingStationStatus.clearWaterBoxStatus`, `${p}.dockingStationStatus.dirtyWaterBoxStatus`]);
+    const sets = [`${p}.commands.set_custom_mode`, `${p}.commands.set_water_box_custom_mode`, `${p}.commands.set_mop_mode`, `${p}.commands.set_clean_repeat_times`];
+    const on = stateIds(cleanLayout({ pages: [{ id: 'p', tiles: [{ id: 'r', type: 'robot', robotSrc: p }] }] }));
+    assert.ok(sets.every(id => on.write.includes(id)), 'settings writable');
+    assert.ok(on.read.includes(`${p}.dockingStationStatus.dirtyWaterBoxStatus`) && !on.write.includes(`${p}.consumables.main_brush_life`));
+    const offL = cleanLayout({ pages: [{ id: 'p', tiles: [{ id: 'r', type: 'robot', robotSrc: p, noSettings: true, noMaint: 1 }] }] });
+    const off = stateIds(offL);
+    assert.ok(sets.every(id => !off.write.includes(id)), 'noSettings: not writable from the page');
+    assert.ok(off.write.includes(`${p}.commands.app_start`), 'the buttons stay');
+    assert.equal(offL.pages[0].tiles[0].noSettings, true);
+    assert.equal(offL.pages[0].tiles[0].noMaint, true);
+    assert.ok(!require('../lib/layout').tileWriteIds(offL.pages[0].tiles[0]).includes(`${p}.commands.set_custom_mode`));
+});
+
 /** roborock map.mapData like the adapter's parser: pixel i = x + y * width, y counted from the bottom, room id << 21 */
 function fakeMapData() {
     const W = 8, H = 6;

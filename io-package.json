@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.93.1",
+    "version": "0.94.0",
     "news": {
+      "0.94.0": {
+        "en": "Robot tile (Roborock): suction, water amount, mop route and passes selectable in the control sheet; maintenance with brushes / filter in % and the dock (dust bag, clean and dirty water) - warnings at the top of the sheet and an orange tile. Both can be switched off per tile",
+        "de": "Roboter-Kachel (Roborock): Saugstärke, Wassermenge, Wischroute und Durchgänge im Bedienfenster wählbar; Wartung mit Bürsten / Filter in % und Station (Staubbeutel, Frisch- und Schmutzwasser) – Warnungen oben im Fenster und orange Kachel. Beides pro Kachel abschaltbar"
+      },
       "0.93.1": {
         "en": "Robot tile: the start button of vacuum robots says \"Reinigen\" instead of \"Saugen\" (most of them mop too); room map: names of rooms side by side on one line",
         "de": "Roboter-Kachel: Die Start-Taste von Saugrobotern heißt „Reinigen“ statt „Saugen“ (die meisten wischen auch); Raumkarte: Namen nebeneinanderliegender Räume auf einer Linie"

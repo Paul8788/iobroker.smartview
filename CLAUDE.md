@@ -968,6 +968,16 @@ switches/buttons on them.
   and <= 30 % of the smaller width get one row (biggest pairs first, the larger room moves first, only if it keeps >= 60 % of
   its best clearance and >= 3 cells there, a room is placed once). Owner's map: Wohnzimmer + Esszimmer on one line, the
   bottom row Elternbereich / Büro / Bad / Kinderzimmer too, Küche stays. Unit test + Playwright (rmap/ui.js).
+- 0.94.0: owner wanted the suggested Roborock extras -> robot fields fan / water / mop / passes (w, roborock commands.set_custom_mode,
+  set_water_box_custom_mode, set_mop_mode, set_clean_repeat_times) + *Status (r, deviceStatus.fan_power / water_box_mode / mop_mode /
+  repeat), wearMain/Side/Filter (r, consumables.*_life %; the *_work_time states hold remaining hours and were stale on the owner's
+  robot), dockDust/Clean/Dirty (r, dockingStationStatus.*: 2 OK, 1 needs care, 0 not supported -> row left out); all in the roborock
+  template (fillRobot fills them on save). Options `noSettings` (no buttons, layout `readOnlyKey()` drops the writes) and `noMaint`.
+  app.js `robotSettings()` (buttons from the command's common.states, English words -> German `ROB_WORDS`, highlight = status, after a
+  tap `SV.robSet` shows the sent value up to 90 s until the robot reports it), `robotMaint()`, `robotWarnings()` (dock 1, wear < 10 %)
+  -> lines at the top of the sheet, tile state 'warn' + warning instead of the status line while not working. Owner's real lists:
+  fan 101-104, water 200-203, mop 300/301/303, passes 1/2. Unit test + Playwright (scratchpad rmap/preview.js). Not yet tapped on
+  the real robot.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.
