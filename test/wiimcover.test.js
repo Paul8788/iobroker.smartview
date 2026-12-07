@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { slug, unhex, coverKey, coverOf, imageType, CoverImages, WiimCovers, wiimJson } = require('../lib/wiimcover');
+const { slug, unhex, coverKey, coverOf, inputOf, imageType, CoverImages, WiimCovers, wiimJson } = require('../lib/wiimcover');
 const { cleanLayout, stateIds, tileWriteIds, coverIds } = require('../lib/layout');
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46]);
@@ -89,7 +89,7 @@ test('wiimcover: cover data point follows playing, title changes and stop', asyn
             vals[id] = url;
         },
         value: id => vals[id],
-        fetchCover: async () => {
+        fetchNow: async () => {
             asks++;
             return cover;
         },
@@ -121,7 +121,7 @@ test('wiimcover: cover data point follows playing, title changes and stop', asyn
 test('wiimcover: WiiM not reachable keeps the picture', async () => {
     const vals = { p: true, cov: 'https://img/1.jpg' };
     const writes = [];
-    const w = new WiimCovers({ write: async (id, url) => writes.push(url), value: id => vals[id], fetchCover: async () => Promise.reject(new Error('keine Antwort')), delay: 5, again: 5, every: 100000 });
+    const w = new WiimCovers({ write: async (id, url) => writes.push(url), value: id => vals[id], fetchNow: async () => Promise.reject(new Error('keine Antwort')), delay: 5, again: 5, every: 100000 });
     w.update([{ cover: 'cov', host: 'h', playing: 'p', watch: ['p'] }]);
     await wait(20);
     assert.deepEqual(writes, []);
@@ -170,4 +170,48 @@ test('layout: blind tile with slat position (Lamellen) - kept, read and writable
     const w = tileWriteIds(b);
     assert.ok(w.includes(K + 'Lam'));
     assert.ok(!w.includes(K + 'LamStat'));
+});
+
+test('wiimcover: input of the WiiM from getPlayerStatus mode (HDMI = TV)', () => {
+    assert.equal(inputOf({ status: 'play', mode: '49' }), 'TV');
+    assert.equal(inputOf({ mode: 49 }), 'TV');
+    assert.equal(inputOf({ mode: '43' }), 'Optisch');
+    assert.equal(inputOf({ mode: '40' }), 'Line-In');
+    assert.equal(inputOf({ mode: '41' }), 'Bluetooth');
+    for (const net of ['0', '1', '2', '10', '31', '32', '99', '', undefined]) {
+        assert.equal(inputOf({ mode: net }), '', String(net));
+    }
+    assert.equal(inputOf(null), '');
+});
+
+test('wiimcover: switching to the TV writes the input and drops the cover, back to radio the other way round', async () => {
+    const vals = { p: true, cov: '', src: '' };
+    let now = { source: '', cover: 'https://img/oe3.png' };
+    const w = new WiimCovers({
+        write: async (id, v) => {
+            vals[id] = v;
+        },
+        value: id => vals[id],
+        fetchNow: async () => now,
+        delay: 5,
+        again: 30,
+        every: 100000,
+    });
+    w.update([{ cover: 'cov', source: 'src', host: 'h', playing: 'p', watch: ['t'] }]);
+    await wait(15);
+    assert.deepEqual([vals.src, vals.cov], ['', 'https://img/oe3.png']);
+    now = { source: 'TV', cover: '' };
+    w.changed('t');
+    await wait(15);
+    assert.deepEqual([vals.src, vals.cov], ['TV', '']);
+    now = { source: '', cover: 'https://img/song.jpg' };
+    w.changed('t');
+    await wait(15);
+    assert.deepEqual([vals.src, vals.cov], ['', 'https://img/song.jpg']);
+    vals.p = false;
+    now = { source: 'TV', cover: '' };
+    w.changed('t');
+    await wait(15);
+    assert.deepEqual([vals.src, vals.cov], ['', ''], 'not playing: no input, no cover');
+    w.stop();
 });

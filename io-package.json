@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.95.0",
+    "version": "0.96.0",
     "news": {
+      "0.96.0": {
+        "en": "Radio tile: when the WiiM plays from an input (TV via HDMI, optical, line-in, Bluetooth …) the tile shows the input instead of the last station / song - SmartView asks the WiiM itself, data point sources.<room>",
+        "de": "Webradio-Kachel: spielt der WiiM von einem Eingang (TV über HDMI, Optisch, Line-In, Bluetooth …), zeigt die Kachel den Eingang statt des letzten Senders / Liedes – SmartView fragt den WiiM selbst, Datenpunkt sources.<Raum>"
+      },
       "0.95.0": {
         "en": "Robot tile (Roborock): mode Vacuum / Mop / Vacuum & mop in the control sheet (set_clean_motor_mode); the last suction and water level come back when switching back",
         "de": "Roboter-Kachel (Roborock): Modus Saugen / Wischen / Saugen & Wischen im Bedienfenster (set_clean_motor_mode); die letzte Saugstärke und Wassermenge kommen beim Zurückschalten wieder"
@@ -981,6 +985,17 @@
         "name": {
           "en": "Album covers (radio tile)",
           "de": "Albumcover (Webradio-Kachel)"
+        }
+      },
+      "native": {}
+    },
+    {
+      "_id": "sources",
+      "type": "channel",
+      "common": {
+        "name": {
+          "en": "WiiM inputs (radio tile)",
+          "de": "WiiM-Eingänge (Webradio-Kachel)"
         }
       },
       "native": {}

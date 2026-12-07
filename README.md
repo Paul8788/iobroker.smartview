@@ -578,6 +578,13 @@ sonos-radio (ohne Namen dort fragt es den WiiM nach seinem Gerätenamen). Nicht 
 Stream-Adressen fehlt es oft; dann sieht die Kachel aus wie bisher. Bestehende Radio-Kacheln bekommen das Cover beim
 nächsten Start von SmartView von selbst.
 
+**TV und andere Eingänge (WiiM):** Schaltet der WiiM auf einen Eingang – z. B. **HDMI vom Fernseher**, Optisch, Line-In
+oder Bluetooth –, meldet sonos-radio weiter den zuletzt gespielten Sender bzw. die Voreinstellung. SmartView fragt den WiiM
+deshalb selbst (`getPlayerStatus`, Feld `mode`) und zeigt dann den Eingang, bei HDMI **„TV“** mit Fernseher-Symbol – ohne
+Cover, ohne alten Titel (bei Bluetooth bleibt der Titel), ohne markierte Voreinstellung. Auf der großen Kachel bleiben
+Lautstärke und **▶** (zurück zur zuletzt gespielten Voreinstellung bzw. zum Sender). Datenpunkt
+`smartview.0.sources.<Raum>` (leer = Netzwerk / Radio).
+
 **Eigene Namen:** Im Kachel-Dialog unter „Eigene Namen“ lassen sich Voreinstellungen und Sender für die Anzeige umbenennen,
 z. B. `Liked Songs=Paul; Chill Mix=Abends`. Das gilt für die Knöpfe im Bedienfenster und den Namen auf der Kachel; abgespielt
 wird weiter dieselbe Voreinstellung bzw. derselbe Sender. Groß-/Kleinschreibung spielt keine Rolle.

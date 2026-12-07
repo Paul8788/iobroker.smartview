@@ -1896,7 +1896,7 @@ class SmartView extends utils.Adapter {
             this.log.warn(`Radio "${t.label || t.id}": ${inst} hat noch keine Räume - läuft die Instanz und findet sie die Lautsprecher?`);
             return;
         }
-        const keys = ['station', 'playing', 'volume', 'title', 'group', 'online', 'preset', 'control', 'cover'];
+        const keys = ['station', 'playing', 'volume', 'title', 'group', 'online', 'preset', 'control', 'cover', 'source'];
         // the tile's own fields = first room (fillRadio / the WiiM block / fillCovers fill the rest)
         if (t.station !== rooms[0].station) {
             for (const k of keys) {
@@ -1915,6 +1915,12 @@ class SmartView extends utils.Adapter {
     coverIdOf(station) {
         const m = /^sonos-radio\.(\d+)\.rooms\.([^.]+)\.station$/.exec(String(station || ''));
         return m ? `${this.namespace}.covers.sonos-radio_${m[1]}_${m[2]}` : '';
+    }
+
+    /** input data point of a sonos-radio room ('' for anything else) - next to its cover data point */
+    sourceIdOf(station) {
+        const m = /^sonos-radio\.(\d+)\.rooms\.([^.]+)\.station$/.exec(String(station || ''));
+        return m ? `${this.namespace}.sources.sonos-radio_${m[1]}_${m[2]}` : '';
     }
 
     /** name of a WiiM as it reports it (kept once known) - '' when it does not answer */
@@ -1975,6 +1981,15 @@ class SmartView extends utils.Adapter {
             common: { name: `Cover ${room}`, desc: 'Adresse des Albumcovers, das der WiiM gerade zeigt (leer = keins)', type: 'string', role: 'media.cover', read: true, write: false, def: '' },
             native: {},
         });
+        const src = this.sourceIdOf(station);
+        if (src) {
+            await this.extendForeignObjectAsync(`${this.namespace}.sources`, { type: 'channel', common: { name: 'Eingang (Webradio)' }, native: {} });
+            await this.extendForeignObjectAsync(src, {
+                type: 'state',
+                common: { name: `Eingang ${room}`, desc: 'Eingang, von dem der WiiM gerade spielt (z. B. „TV“ bei HDMI, „Optisch“; leer = Netzwerk / Radio)', type: 'string', role: 'media.input', read: true, write: false, def: '' },
+                native: {},
+            });
+        }
     }
 
     /**
@@ -1990,23 +2005,32 @@ class SmartView extends utils.Adapter {
                 }
                 for (const r of [t, ...(Array.isArray(t.rooms) ? t.rooms : [])]) {
                     const id = this.coverIdOf(r.station);
+                    const src = this.sourceIdOf(r.station);
                     const host = id ? await this.wiimHostOf(r.station) : '';
                     if (host === null) {
-                        if (r.cover && r.cover !== id) {
-                            delete r.cover;
-                            changed = true;
+                        for (const [k, want] of [['cover', id], ['source', src]]) {
+                            if (r[k] && r[k] !== want) {
+                                delete r[k];
+                                changed = true;
+                            }
                         }
                         continue;
                     }
                     if (host) {
                         await this.coverObject(id, r.station);
-                        if (r.cover !== id) {
-                            r.cover = id;
-                            changed = true;
+                        for (const [k, want] of [['cover', id], ['source', src]]) {
+                            if (r[k] !== want) {
+                                r[k] = want;
+                                changed = true;
+                            }
                         }
-                    } else if (r.cover) {
-                        delete r.cover;
-                        changed = true;
+                    } else {
+                        for (const k of ['cover', 'source']) {
+                            if (r[k]) {
+                                delete r[k];
+                                changed = true;
+                            }
+                        }
                     }
                 }
             }
@@ -2014,14 +2038,17 @@ class SmartView extends utils.Adapter {
         return changed;
     }
 
-    /** At start: radio tiles saved before there were covers (or while a WiiM was off) get theirs without opening the editor. */
+    /**
+     * At start: radio tiles saved before there were covers / inputs (or while a WiiM was off) get theirs without opening
+     * the editor.
+     */
     async addCovers() {
         const layout = JSON.parse(JSON.stringify(this.store.layout));
         if (!(await this.fillCovers(layout))) {
             return;
         }
         this.store.save(layout);
-        this.log.info('Webradio: Cover-Datenpunkte für die WiiM-Räume eingetragen');
+        this.log.info('Webradio: Cover- und Eingangs-Datenpunkte für die WiiM-Räume eingetragen');
         if (this.server) {
             this.server._broadcast({ type: 'layout' });
         }
@@ -2050,24 +2077,33 @@ class SmartView extends utils.Adapter {
             }
         }
         const have = await this.getForeignObjectsAsync(`${this.namespace}.covers.*`, 'state').catch(() => ({}));
+        const haveSrc = await this.getForeignObjectsAsync(`${this.namespace}.sources.*`, 'state').catch(() => ({}));
+        const wantSrc = new Set([...rooms.values()].map(r => this.sourceIdOf(r.station)));
         for (const id of Object.keys(have || {})) {
             if (!rooms.has(id)) {
                 await this.delForeignObjectAsync(id).catch(() => {});
             }
         }
+        for (const id of Object.keys(haveSrc || {})) {
+            if (!wantSrc.has(id)) {
+                await this.delForeignObjectAsync(id).catch(() => {});
+            }
+        }
         const watch = [];
         for (const [cover, r] of rooms) {
-            if (!have || !have[cover]) {
+            const source = this.sourceIdOf(r.station);
+            if (!have || !have[cover] || !haveSrc || !haveSrc[source]) {
                 await this.coverObject(cover, r.station);
             }
             const host = await this.wiimHostOf(r.station);
             if (host) {
-                watch.push({ cover, host, playing: r.playing, watch: [r.station, r.playing, r.title, r.preset] });
+                // the input data point only when the tile has it (saved since 0.96.0) - else it is not subscribed
+                watch.push({ cover, source: r.source === source ? source : '', host, playing: r.playing, watch: [r.station, r.playing, r.title, r.preset] });
             }
         }
         if (!this.covers) {
             this.covers = new WiimCovers({
-                write: (id, url) => this.setForeignStateAsync(id, url, true),
+                write: (id, val) => this.setForeignStateAsync(id, val, true),
                 value: id => {
                     const st = this.liveStates.get(id);
                     return st ? st.val : undefined;

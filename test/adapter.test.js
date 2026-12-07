@@ -2227,7 +2227,7 @@ async function fakeWiim(name) {
             const cmd = u.searchParams.get('command');
             w.asked.push(cmd);
             res.writeHead(200, { 'Content-Type': 'text/html' });
-            res.end(JSON.stringify(cmd === 'getStatusEx' ? { DeviceName: name, uuid: 'x' } : { metaData: { title: 'Song', albumArtURI: w.cover || 'un_known' } }));
+            res.end(JSON.stringify(cmd === 'getStatusEx' ? { DeviceName: name, uuid: 'x' } : cmd === 'getPlayerStatus' ? { status: 'play', mode: w.mode || '10' } : { metaData: { title: 'Song', albumArtURI: w.cover || 'un_known' } }));
             return;
         }
         if (u.pathname === '/art/1.jpg') {
@@ -2470,4 +2470,33 @@ test('adapter: sun.* stays empty without a location', async t => {
     const { adapter } = await startAdapter(t);
     await until(() => adapter.foreign['smartview.0.sun.today'] !== undefined);
     assert.equal(adapter.foreign['smartview.0.sun.today'].val, '');
+});
+
+test('adapter: a WiiM on the TV (HDMI) gets its input data point instead of the old station cover', async t => {
+    const I = 'sonos-radio.0';
+    const wiim = await fakeWiim('WiiM Wohnzimmer');
+    t.after(() => wiim.server.close());
+    const { adapter, api } = await startAdapter(t, {}, a => sonosRadioRooms(a, I, wiim.host));
+    const layout = { pages: [{ id: 'a', name: 'A', tiles: [{ id: 'r', type: 'radio', label: 'Radio', station: `${I}.rooms.wiim_wohnzimmer.station` }] }] };
+    const tile = (await api('layout', { method: 'PUT', body: JSON.stringify(layout) })).body.pages[0].tiles[0];
+    const C = 'smartview.0.covers.sonos-radio_0_wiim_wohnzimmer';
+    const S = 'smartview.0.sources.sonos-radio_0_wiim_wohnzimmer';
+    assert.equal(tile.cover, C);
+    assert.equal(tile.source, S);
+    assert.equal(adapter.objects[S].common.role, 'media.input');
+    assert.ok(adapter.subs.has(S), 'input data point subscribed');
+    // radio with a cover
+    wiim.cover = `${wiim.base}/art/1.jpg`;
+    adapter.change(`${I}.rooms.wiim_wohnzimmer.playing`, true);
+    await until(() => adapter.foreign[C] && adapter.foreign[C].val === wiim.cover);
+    assert.equal((adapter.foreign[S] || {}).val || '', '');
+    // TV switched on: WiiM mode 49 - sonos-radio still says "playing", the title goes
+    wiim.mode = '49';
+    adapter.change(`${I}.rooms.wiim_wohnzimmer.title`, '');
+    await until(() => adapter.foreign[S] && adapter.foreign[S].val === 'TV');
+    assert.equal(adapter.foreign[C].val, '', 'no cover from the TV');
+    // back to the radio
+    wiim.mode = '10';
+    adapter.change(`${I}.rooms.wiim_wohnzimmer.title`, 'Song');
+    await until(() => adapter.foreign[S].val === '' && adapter.foreign[C].val === wiim.cover);
 });

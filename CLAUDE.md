@@ -997,6 +997,17 @@ switches/buttons on them.
   "Saugen, dann Wischen" NOT built: the adapter's default preset says mop_mode 306, but 306 is SmartPlan in a101/a147/a288 -
   encoding not certain. Unit test + Playwright (rmap/mode-preview.js, PC + phone). Not yet confirmed that the owner's robot
   takes set_clean_motor_mode (data point existence not checked live: Chrome was disconnected 7.12.).
+- 0.96.0: owner (7.12. 23:55): on TV (WiiM on HDMI) the radio tile kept "ORF Hitradio OE3". Live: wiim.0 said mode
+  "HDMI", status play, title "unknow"; sonos-radio kept station + preset 1 + playing true (it reports lastUri / lastPreset
+  while status is play). `lib/wiimcover.js` `inputOf()` / `INPUTS` (getPlayerStatus `mode`: 40 Line-In, 41 Bluetooth,
+  43 Optisch, 45 Koaxial, 47 Line-In 2, 49 TV, 51 PC (USB) - 49/45/47/51 from the ioBroker wiim adapter's MODE_MAP, 49
+  matched the owner's WiiM Amp), `wiimNow()` = input or cover. `WiimCovers` writes `source` too (rooms get it only if the
+  tile has `source`). Radio state `source` (r) = `smartview.N.sources.sonos-radio_N_<room>` (role media.input), filled with
+  the cover in `fillCovers()` (also `addCovers()` at start), stale ones removed in `_coverStates()`. app.js `radioSource()`,
+  `radioTitle()` (no title on an input except Bluetooth); `radioText()` shows the input; no preset / station highlight, no
+  Stopp / pause row, big tile only ▶ (`radioStart`) + volume, TV icon; `radioRemember()` skips inputs. Streaming modes
+  (AirPlay, Spotify / TIDAL Connect) left alone - a WiiM preset of a Spotify playlist plays as Spotify Connect too.
+  Known: the Solcast adapter test fails right after midnight (also without this change).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

@@ -155,7 +155,7 @@ function tileIds(t) {
     .concat(t.type === 'robot' ? ['fanStatus', 'water', 'waterStatus', 'mop', 'mopStatus', 'passes', 'passesStatus', 'wearMain', 'wearSide', 'wearFilter', 'dockDust', 'dockClean', 'dockDirty'].map(k => t[k]) : [])
     .concat(t.type === 'blind' ? [t.slat, t.slatStatus] : [])
     .concat(t.type === 'weather' ? [t.wind, t.pvToday, t.pvPower] : [])
-    .concat(['ready', 'openText', 'alarmText', 'station', 'playing', 'volume', 'title', 'group', 'online', 'cover', 'tilt', 'target', 'temp', 'fan', 'preAlarm', 'faultText', 'disabledText', 'lastMsg', 'connection', 'fault', 'disabled'].map(k => t[k]))
+    .concat(['ready', 'openText', 'alarmText', 'station', 'playing', 'volume', 'title', 'group', 'online', 'cover', 'source', 'tilt', 'target', 'temp', 'fan', 'preAlarm', 'faultText', 'disabledText', 'lastMsg', 'connection', 'fault', 'disabled'].map(k => t[k]))
     .concat(t.type === 'fire' ? (t.detectors || []).flatMap(d => [d.state, d.alarm, d.fault, d.off, d.mode]) : [])
     .concat((t.rooms || []).flatMap(r => RADIO_KEYS.map(k => r[k])))
     .concat((t.sensors || []).flatMap(r => [r.humidity, r.temp]))
@@ -2363,7 +2363,7 @@ function alarmCur(t) {
   return out;
 }
 
-const RADIO_KEYS = ['station', 'playing', 'volume', 'title', 'group', 'online', 'preset', 'control', 'cover'];
+const RADIO_KEYS = ['station', 'playing', 'volume', 'title', 'group', 'online', 'preset', 'control', 'cover', 'source'];
 
 /** key of a cover address for ?v= - the same as coverKey() in lib/wiimcover.js (the server keeps the picture only then) */
 function coverKey(url) {
@@ -2425,7 +2425,7 @@ function radioLast() {
 
 /** while a room plays: remember its preset (WiiM app / Sonos favorite) or its station of the sonos-radio list */
 function radioRemember(c) {
-  if (!c.station || !radioPlaying(c)) return;
+  if (!c.station || !radioPlaying(c) || radioSource(c)) return;
   const p = c.preset ? Number(val(c.preset)) || 0 : 0;
   const name = String(val(c.station) || '');
   const now = p > 0 ? { preset: p } : radioStations(c).includes(name) ? { station: name } : null;
@@ -2451,13 +2451,20 @@ function radioStart(c) {
   send(c.playing, true);
 }
 
-/** buttons on a big radio tile: ⏮ ■/▶ ⏭ (prev / next only with the control data point, e.g. WiiM) and − volume + */
+/**
+ * buttons on a big radio tile: ⏮ ■/▶ ⏭ (prev / next only with the control data point, e.g. WiiM) and − volume +.
+ * On an input (TV …) only ▶ (back to the last preset / station) and the volume.
+ */
 function radioTileCtl(c) {
   const btn = (a, v, ic, lbl) => '<button type="button" data-a="' + a + '"' + (v === undefined ? '' : ' data-v="' + v + '"') + ' aria-label="' + lbl + '">' + icon(ic) + '</button>';
   const play = [];
-  if (c.control) play.push(btn('rctl', 'prev', 'prev', 'zurück'));
-  if (c.playing) play.push(radioPlaying(c) ? btn('rstop', undefined, 'stop', 'Stopp') : btn('rstart', undefined, 'play', 'Start'));
-  if (c.control) play.push(btn('rctl', 'next', 'next', 'weiter'));
+  if (radioSource(c)) {
+    play.push(btn('rstart', undefined, 'play', 'Radio / Musik starten'));
+  } else {
+    if (c.control) play.push(btn('rctl', 'prev', 'prev', 'zurück'));
+    if (c.playing) play.push(radioPlaying(c) ? btn('rstop', undefined, 'stop', 'Stopp') : btn('rstart', undefined, 'play', 'Start'));
+    if (c.control) play.push(btn('rctl', 'next', 'next', 'weiter'));
+  }
   const vol = c.volume ? [btn('rvol', -1, 'minus', 'leiser'), '<span class="rvolv">' + Math.round(Number(val(c.volume)) || 0) + ' %</span>', btn('rvol', 1, 'plus', 'lauter')] : [];
   if (!play.length && !vol.length) return '';
   return '<div class="ctl rctlrow"><div class="rgrp">' + play.join('') + '</div>' + (vol.length ? '<div class="rgrp">' + vol.join('') + '</div>' : '') + '</div>';
@@ -2484,6 +2491,22 @@ function radioPlaying(c) {
   return Boolean(c.playing && truthy(val(c.playing)));
 }
 
+/**
+ * Input the WiiM plays from ("TV" = HDMI, "Optisch", "Bluetooth" …; main.js coverStates asks the WiiM), '' = network /
+ * radio. sonos-radio keeps reporting the last station and preset then - so these are not shown while an input plays.
+ */
+function radioSource(c) {
+  if (!c.source || !radioPlaying(c)) return '';
+  return String(val(c.source) || '').trim();
+}
+
+/** the title while it plays - not for a TV / line input (sonos-radio's title is stale or empty there; Bluetooth has one) */
+function radioTitle(c) {
+  if (!radioPlaying(c) || !c.title) return '';
+  const src = radioSource(c);
+  return src && !/bluetooth/i.test(src) ? '' : String(val(c.title) || '');
+}
+
 /** own names of the tile ("Liked Songs=Paul; Chill Mix=Abends"): the name SmartView shows for a preset / station */
 function radioName(c, name) {
   const n = String(name == null ? '' : name);
@@ -2499,6 +2522,7 @@ function radioName(c, name) {
 function radioText(c) {
   const s = st(c.station);
   if (c.online && val(c.online) === false) return 'offline';
+  if (radioSource(c)) return radioSource(c);
   if (radioPlaying(c)) return radioName(c, String(val(c.station) || 'Spielt'));
   return s && !s.missing && s.val !== undefined ? 'Aus' : '–';
 }
@@ -2516,11 +2540,11 @@ function radioPresets(c) {
   const s = c.preset ? st(c.preset) : null;
   const list = s && s.states && typeof s.states === 'object' ? Object.entries(s.states).filter(([k]) => Number(k) > 0) : [];
   if (list.length) {
-    const cur = radioPlaying(c) ? String(val(c.preset)) : '';
+    const cur = radioPlaying(c) && !radioSource(c) ? String(val(c.preset)) : '';
     html += '<p class="muted" style="text-align:center;margin:10px 0 0">Favoriten &amp; Playlists</p><div class="row modes radiost">' +
       list.map(([k, name]) => '<button type="button" data-a="rpreset" data-v="' + esc(k) + '"' + (k === cur ? ' class="primary"' : '') + '>' + esc(radioName(c, name)) + '</button>').join('') + '</div>';
   }
-  if (c.control) {
+  if (c.control && !radioSource(c)) {
     const playing = radioPlaying(c);
     html += '<div class="row"><button type="button" data-a="rctl" data-v="prev" aria-label="zurück">⏮</button>' +
       '<button type="button" data-a="rctl" data-v="' + (playing ? 'pause' : 'resume') + '">' + (playing ? '⏸ Pause' : '▶ Abspielen') + '</button>' +
@@ -3377,9 +3401,9 @@ function fillRow(el, t) {
     }
     case 'radio': {
       const c = radioCur(t);
-      const sub = (c._circs ? [c._circs[c._circ].label] : []).concat(radioPlaying(c) && c.title && val(c.title) ? [String(val(c.title))] : []).join(' · ');
+      const sub = (c._circs ? [c._circs[c._circ].label] : []).concat(radioTitle(c) ? [radioTitle(c)] : []).join(' · ');
       ctl = (c._circs ? '<button type="button" data-a="circ" data-v="1" aria-label="nächster Raum">⇄</button>' : '') + (sub ? '<span class="lsub">' + esc(sub) + '</span>' : '') +
-        (radioPlaying(c) ? '<button type="button" data-a="rstop" aria-label="Stopp">' + icon('stop') + '</button>' : '') + '<span class="lval">' + esc(radioText(c)) + '</span>';
+        (radioPlaying(c) && !radioSource(c) ? '<button type="button" data-a="rstop" aria-label="Stopp">' + icon('stop') + '</button>' : '') + '<span class="lval">' + esc(radioText(c)) + '</span>';
       break;
     }
     case 'wallbox':
@@ -3588,7 +3612,7 @@ function fillTile(el, t) {
     case 'radio': {
       const c = radioCur(t);
       radioRemember(c);
-      const title = radioPlaying(c) && c.title ? String(val(c.title) || '') : '';
+      const title = radioTitle(c);
       const vol = c.volume ? fmt({ decimals: 0, unit: '%' }, c.volume) : null;
       const big = t.size === 'l' || (t.sh || 0) >= 2;
       const ctl = big ? radioTileCtl(c) : '';
@@ -3601,7 +3625,8 @@ function fillTile(el, t) {
       if (cov && big) {
         html = bg + '<div class="rnow"><img class="rcov rart" src="' + esc(cov) + '" alt="Cover"><div class="rtxt"><div class="big">' + esc(radioText(c)) + '</div>' + sub + '</div></div>' + foot + ctl;
       } else {
-        const icx = cov ? '<span class="tic"><img class="rcov rthumb" src="' + esc(cov) + '" alt="Cover"></span>' : ic;
+        // TV sound (HDMI): TV symbol instead of the note
+        const icx = cov ? '<span class="tic"><img class="rcov rthumb" src="' + esc(cov) + '" alt="Cover"></span>' : radioSource(c) === 'TV' ? '<span class="tic">' + icon('tv') + '</span>' : ic;
         // a big tile shows the volume between − and + (not twice)
         html = bg + '<div class="row1">' + icx + '<span class="tval">' + esc(!ctl && vol && vol.text !== '–' && radioPlaying(c) ? vol.text + ' %' : '') + '</span></div>' +
           '<div class="big">' + esc(radioText(c)) + '</div>' + sub + foot + ctl;
@@ -4597,9 +4622,10 @@ function fillSheet(sh, t) {
   } else if (t.type === 'radio') {
     const c = radioCur(t);
     radioRemember(c);
-    const cur = radioPlaying(c) ? String(val(c.station) || '') : '';
+    const src = radioSource(c);
+    const cur = radioPlaying(c) && !src ? String(val(c.station) || '') : '';
     const info = [];
-    if (cur && c.title && val(c.title)) info.push(['Titel', esc(String(val(c.title)))]);
+    if (radioTitle(c)) info.push(['Titel', esc(radioTitle(c))]);
     if (c.group && val(c.group)) info.push(['Zusammen mit', esc(String(val(c.group)))]);
     if (c.online && val(c.online) === false) info.push(['Lautsprecher', '<span class="bad">nicht erreichbar</span>']);
     const vol = Math.round(Number(val(c.volume)) || 0);
@@ -4608,7 +4634,7 @@ function fillSheet(sh, t) {
       '<div class="bigval">' + esc(radioText(c)) + '</div>' +
       (c.hideStations ? '' : '<div class="row modes radiost">' + radioStations(c).map(n => '<button type="button" data-a="rplay" data-v="' + esc(n) + '"' + (n === cur ? ' class="primary"' : '') + '>' + esc(radioName(c, n)) + '</button>').join('') + '</div>') +
       radioPresets(c) +
-      (c.playing ? '<div class="row"><button type="button" data-a="rstop"' + (cur ? '' : ' disabled') + '>' + icon('stop') + 'Stopp</button></div>' : '') +
+      (c.playing && !src ? '<div class="row"><button type="button" data-a="rstop"' + (cur ? '' : ' disabled') + '>' + icon('stop') + 'Stopp</button></div>' : '') +
       (c.volume ? '<div class="row"><button type="button" data-a="rvol" data-v="-1" aria-label="leiser">' + icon('minus') + '</button><span class="bigval sm">' + vol + ' %</span><button type="button" data-a="rvol" data-v="1" aria-label="lauter">' + icon('plus') + '</button></div>' : '') +
       (info.length ? '<div class="mrows sheetrows">' + info.map(([k, v]) => '<div class="mrow"><span>' + k + '</span><b>' + v + '</b></div>').join('') + '</div>' : '');
   } else if (t.type === 'wallbox') {
