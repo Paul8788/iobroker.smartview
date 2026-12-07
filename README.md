@@ -156,7 +156,10 @@ Karte im Bedienfenster:
   Roborock-App nicht löschen lässt. Gereinigt werden nur Räume der Etage, auf der der Roboter gerade steht.
   **Einstellungen** (ab 0.94.0, kommt mit der Vorlage): Im Bedienfenster Knöpfe für Saugstärke, Wassermenge, Wischroute und
   Durchgänge – ein Tipp stellt den Roboter sofort um, markiert ist, was er meldet. Die Knöpfe kommen aus der Werteliste des
-  Adapters. Ob ein Programm aus der Roborock-App eigene Einstellungen hat, entscheidet die App. **Wartung:** Hauptbürste,
+  Adapters. Darüber (ab 0.95.0) der Modus **Saugen / Wischen / Saugen & Wischen** (Roborock `commands.set_clean_motor_mode`):
+  „Saugen“ stellt das Wasser ab, „Wischen“ die Saugstärke; die zuletzt gewählte Stufe kommt beim Zurückschalten wieder.
+  Zeilen, die zum Modus nicht passen, werden ausgeblendet. Ob ein Programm aus der Roborock-App eigene Einstellungen hat,
+  entscheidet die App. **Wartung:** Hauptbürste,
   Seitenbürste und Filter in % (gelb unter 25 %, rot unter 10 %) und die Station (Staubbeutel, Frischwasser, Schmutzwasser).
   Ist etwas voll oder leer bzw. unter 10 %, steht oben im Fenster eine Warnung, und die Kachel wird orange (zeigt sie statt
   des Zustands, solange der Roboter nicht arbeitet). Beides lässt sich in den Kachel-Einstellungen abschalten („nicht

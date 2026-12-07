@@ -96,6 +96,8 @@
                     mopStatus: `${p}.deviceStatus.mop_mode`,
                     passes: `${p}.commands.set_clean_repeat_times`,
                     passesStatus: `${p}.deviceStatus.repeat`,
+                    // Saugen / Wischen / Saugen & Wischen: one JSON {fan_power, mop_mode, water_box_mode}
+                    cleanMode: `${p}.commands.set_clean_motor_mode`,
                     // maintenance: wear in % left, dock: 2 = OK, 1 = full / empty
                     wearMain: `${p}.consumables.main_brush_life`,
                     wearSide: `${p}.consumables.side_brush_life`,

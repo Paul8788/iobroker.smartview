@@ -975,6 +975,48 @@ const ROB_WEAR = [['wearMain', 'Hauptbürste'], ['wearSide', 'Seitenbürste'], [
 const ROB_DOCK = [['dockDust', 'Staubbeutel', 'voll', 'Staubbeutel wechseln'], ['dockClean', 'Frischwasser', 'wenig Wasser', 'Frischwasser nachfüllen'],
   ['dockDirty', 'Schmutzwasser', 'voll oder fehlt', 'Schmutzwasser leeren']];
 
+// cleaning mode (roborock set_clean_motor_mode = one JSON with all three): suction 105 = off (mop only), water 200 = off (vacuum only)
+const ROB_FAN_OFF = 105, ROB_WATER_OFF = 200;
+const ROB_MODES = [['vac', 'Saugen'], ['mop', 'Wischen'], ['both', 'Saugen & Wischen']];
+
+/** last suction / water level that was not "off", per tile (so switching back keeps the owner's level) */
+function robotLast(t) {
+  if (!SV.robLast) {
+    try { SV.robLast = JSON.parse(localStorage.getItem('sv.robLast') || '{}') || {}; } catch (e) { SV.robLast = {}; }
+  }
+  const key = robotKey(t);
+  const m = SV.robLast[key] || (SV.robLast[key] = {});
+  const fan = Number(robotSetting(t, 'fan')), water = Number(robotSetting(t, 'water'));
+  let changed = false;
+  if (Number.isFinite(fan) && fan > 0 && fan !== ROB_FAN_OFF && m.fan !== fan) { m.fan = fan; changed = true; }
+  if (Number.isFinite(water) && water > 0 && water !== ROB_WATER_OFF && m.water !== water) { m.water = water; changed = true; }
+  if (changed) {
+    try { localStorage.setItem('sv.robLast', JSON.stringify(SV.robLast)); } catch (e) { /* private mode */ }
+  }
+  return m;
+}
+
+/** 'vac' | 'mop' | 'both', or null when the tile has no mode command (or it does not exist) */
+function robotMode(t) {
+  if (!t.cleanMode || !st(t.cleanMode) || !t.fan || !t.water) return null;
+  if (Number(robotSetting(t, 'fan')) === ROB_FAN_OFF) return 'mop';
+  if (Number(robotSetting(t, 'water')) === ROB_WATER_OFF) return 'vac';
+  return 'both';
+}
+
+/** JSON for set_clean_motor_mode: the chosen mode with the current / last levels and the current mop route */
+function robotModeValue(t, mode) {
+  const last = robotLast(t);
+  const fan = Number(robotSetting(t, 'fan')), water = Number(robotSetting(t, 'water')), mop = Number(robotSetting(t, 'mop'));
+  const onFan = Number.isFinite(fan) && fan > 0 && fan !== ROB_FAN_OFF ? fan : last.fan || 102;
+  const onWater = Number.isFinite(water) && water > 0 && water !== ROB_WATER_OFF ? water : last.water || 201;
+  return {
+    fan_power: mode === 'mop' ? ROB_FAN_OFF : onFan,
+    mop_mode: Number.isFinite(mop) && mop > 0 ? mop : 300,
+    water_box_mode: mode === 'vac' ? ROB_WATER_OFF : onWater,
+  };
+}
+
 /** choices of a setting: the command's states (else the status data point's), German words; [[value, text]] */
 function robotChoices(t, k) {
   const s = (st(t[k]) && st(t[k]).states) || (st(t[k + 'Status']) && st(t[k + 'Status']).states) || {};
@@ -1003,13 +1045,20 @@ function robotWarnings(t) {
 
 function robotSettings(t) {
   if (t.noSettings) return '';
-  const rows = ROB_SET.filter(([k]) => t[k] && robotChoices(t, k).length).map(([k, label]) => {
-    const cur = String(robotSetting(t, k));
-    return '<div class="robsrow"><span class="robslbl">' + label + '</span><div class="robseg">' +
-      robotChoices(t, k).map(([v, text]) => '<button type="button" data-a="robset" data-k="' + k + '" data-v="' + esc(v) + '"' + (v === cur ? ' class="primary"' : '') + '>' + esc(text) + '</button>').join('') +
-      '</div></div>';
+  const mode = robotMode(t);
+  if (mode) robotLast(t);
+  // with the mode row "off" is chosen there; rows that do not apply to the mode are left out
+  const skip = { fan: mode === 'mop', water: mode === 'vac', mop: mode === 'vac' };
+  const offOf = { fan: String(ROB_FAN_OFF), water: String(ROB_WATER_OFF) };
+  const seg = (k, choices, cur, a) => '<div class="robseg">' + choices.map(([v, text]) => '<button type="button" data-a="' + a + '" data-k="' + k + '" data-v="' + esc(v) + '"' +
+    (v === cur ? ' class="primary"' : '') + '>' + esc(text) + '</button>').join('') + '</div>';
+  const rows = ROB_SET.filter(([k]) => t[k] && !skip[k]).map(([k, label]) => {
+    const choices = robotChoices(t, k).filter(([v]) => !(mode && v === offOf[k]));
+    return choices.length ? '<div class="robsrow"><span class="robslbl">' + label + '</span>' + seg(k, choices, String(robotSetting(t, k)), 'robset') + '</div>' : '';
   }).join('');
-  return rows ? '<div class="robset"><div class="mrow"><span>Einstellungen für die nächste Reinigung</span></div>' + rows + '</div>' : '';
+  // the mode as one full-width segmented row on top (no label: the heading says what it is for)
+  const modeRow = mode ? '<div class="robmode">' + seg('mode', ROB_MODES, mode, 'robmode') + '</div>' : '';
+  return modeRow || rows ? '<div class="robset"><div class="mrow"><span>Einstellungen für die nächste Reinigung</span></div>' + modeRow + rows + '</div>' : '';
 }
 
 function robotMaint(t) {
@@ -3692,6 +3741,17 @@ function bindControls(el, t) {
         return;
       }
       if (t.type === 'robot' && a === 'robroom') return robotToggleRoom(t, b.dataset.v);
+      if (t.type === 'robot' && a === 'robmode') {
+        const v = robotModeValue(t, b.dataset.v);
+        SV.robSet = SV.robSet || {};
+        const at = Date.now();
+        SV.robSet[robotKey(t) + 'fan'] = { v: String(v.fan_power), at };
+        SV.robSet[robotKey(t) + 'water'] = { v: String(v.water_box_mode), at };
+        send(t.cleanMode, JSON.stringify(v));
+        const sh = SV.sheet && SV.sheet.el.querySelector('.sheet');
+        if (sh) fillSheet(sh, SV.sheet.tile);
+        return;
+      }
       if (t.type === 'robot' && a === 'robset') {
         const k = b.dataset.k;
         SV.robSet = SV.robSet || {};

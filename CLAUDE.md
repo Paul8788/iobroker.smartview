@@ -987,6 +987,16 @@ switches/buttons on them.
   (done 6.12. 22:38; robot now also sends room names: floors.0.2 became "Elterbereich", the app's spelling). Unit test +
   Playwright (rmap/erase-preview.js with the owner's zones moved into the rebuilt map). The adapter's own picture
   (mapBase64) still shows the erased parts.
+- 0.95.0: owner asked to choose Saugen / Wischen / Saugen & Wischen -> robot field `cleanMode` (w, roborock template
+  `commands.set_clean_motor_mode`, string with JSON {fan_power, mop_mode, water_box_mode}; adapter 0.7.4 adds it for every V1
+  robot and sends it as [{...}]); in ROBOT_SETTINGS (noSettings drops it). Mode from the status: fan_power 105 = mop only,
+  water_box_mode 200 = vacuum only, else both (same codes in every cleanMotorModePresets of the adapter's profiles). app.js
+  `robotMode()` (only when the data point exists), `robotModeValue()` (chosen mode + current / remembered levels + current mop
+  route), `robotLast()` (last non-off fan / water per tile, localStorage sv.robLast), full-width `.robmode` row on top; with the
+  mode row the "Aus" buttons are left out and rows that do not apply are hidden (vac: no water / route, mop: no suction).
+  "Saugen, dann Wischen" NOT built: the adapter's default preset says mop_mode 306, but 306 is SmartPlan in a101/a147/a288 -
+  encoding not certain. Unit test + Playwright (rmap/mode-preview.js, PC + phone). Not yet confirmed that the owner's robot
+  takes set_clean_motor_mode (data point existence not checked live: Chrome was disconnected 7.12.).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

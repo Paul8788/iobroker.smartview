@@ -100,6 +100,7 @@ const TYPE_FIELDS = {
     ['confirmable', 'Fehler quittierbar (optional)', 'state-r', 'true = Knopf „Fehler quittieren“ erscheint (ohne Datenpunkt: bei jedem Fehler)'],
     ['dirty', 'Sperrzonen nicht synchron (optional)', 'state-r', 'true = Sperrzonen können gerade nicht umgeschaltet werden (Husqvarna stayOutZones.dirty)'],
     ['noSettings', 'Einstellungen (Saugstärke, Wasser, Wischroute, Durchgänge) nicht anzeigen', 'check'],
+    ['cleanMode', 'Modus Saugen / Wischen (optional)', 'state-w', 'Roborock: commands.set_clean_motor_mode – bekommt {"fan_power", "mop_mode", "water_box_mode"}; Saugstärke 105 = nur Wischen, Wasser 200 = nur Saugen'],
     ['fan', 'Saugstärke einstellen (optional)', 'state-w', 'Roborock: commands.set_custom_mode – die Knöpfe kommen aus der Werteliste des Datenpunkts'],
     ['fanStatus', 'Saugstärke jetzt (optional)', 'state-r', 'Roborock: deviceStatus.fan_power – markiert den eingestellten Knopf'],
     ['water', 'Wassermenge einstellen (optional)', 'state-w', 'Roborock: commands.set_water_box_custom_mode'],

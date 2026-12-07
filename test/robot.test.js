@@ -103,7 +103,9 @@ test('Roborock settings + maintenance (0.94.0): filled from the template, writab
     assert.deepEqual([t.wearMain, t.wearSide, t.wearFilter, t.dockDust, t.dockClean, t.dockDirty],
         [`${p}.consumables.main_brush_life`, `${p}.consumables.side_brush_life`, 'javascript.0.meinFilter', `${p}.dockingStationStatus.dustBagStatus`,
             `${p}.dockingStationStatus.clearWaterBoxStatus`, `${p}.dockingStationStatus.dirtyWaterBoxStatus`]);
-    const sets = [`${p}.commands.set_custom_mode`, `${p}.commands.set_water_box_custom_mode`, `${p}.commands.set_mop_mode`, `${p}.commands.set_clean_repeat_times`];
+    assert.equal(t.cleanMode, `${p}.commands.set_clean_motor_mode`, 'mode Saugen / Wischen (0.95.0)');
+    const sets = [`${p}.commands.set_custom_mode`, `${p}.commands.set_water_box_custom_mode`, `${p}.commands.set_mop_mode`, `${p}.commands.set_clean_repeat_times`,
+        `${p}.commands.set_clean_motor_mode`];
     const on = stateIds(cleanLayout({ pages: [{ id: 'p', tiles: [{ id: 'r', type: 'robot', robotSrc: p }] }] }));
     assert.ok(sets.every(id => on.write.includes(id)), 'settings writable');
     assert.ok(on.read.includes(`${p}.dockingStationStatus.dirtyWaterBoxStatus`) && !on.write.includes(`${p}.consumables.main_brush_life`));

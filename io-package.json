@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.94.1",
+    "version": "0.95.0",
     "news": {
+      "0.95.0": {
+        "en": "Robot tile (Roborock): mode Vacuum / Mop / Vacuum & mop in the control sheet (set_clean_motor_mode); the last suction and water level come back when switching back",
+        "de": "Roboter-Kachel (Roborock): Modus Saugen / Wischen / Saugen & Wischen im Bedienfenster (set_clean_motor_mode); die letzte Saugstärke und Wassermenge kommen beim Zurückschalten wieder"
+      },
       "0.94.1": {
         "en": "Robot room map (Roborock): areas removed with the app's map eraser are left out like in the app",
         "de": "Roboter-Raumkarte (Roborock): Bereiche, die in der App mit dem Karten-Radierer entfernt wurden, fehlen wie in der App"

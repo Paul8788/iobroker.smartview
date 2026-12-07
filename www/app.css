@@ -821,6 +821,9 @@ html[data-theme="light"] .wxi .f line { stroke: #9aa5b1; }
 .robslbl { flex: 0 0 92px; color: var(--muted); font-size: 13px; }
 .robseg { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
 .robseg button { padding: 6px 11px; font-size: 13px; }
+.robmode { margin: 10px 0 12px; }
+.robmode .robseg { flex-wrap: nowrap; }
+.robmode .robseg button { flex: 1 1 auto; white-space: nowrap; padding: 8px 10px; font-size: 14px; }
 @media (max-width: 480px) { .robsrow { flex-direction: column; align-items: stretch; gap: 4px; } .robslbl { flex: none; } }
 .robwear { display: grid; grid-template-columns: 1fr 110px 48px; align-items: center; gap: 10px; font-size: 13px; padding: 5px 0; border-bottom: 1px solid var(--line); }
 .robwear b { text-align: right; }
