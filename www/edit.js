@@ -2814,9 +2814,11 @@ const Editor = (() => {
   /**
    * Reorder the children `selector` of `box` by dragging; the new order is written to page.tiles.
    * Mouse: drag after a few pixels. Touch: hold ~0.35 s, then drag (a quick swipe still scrolls).
+   * `line` (page bar): {bar, done(elements)} - one line inside the scrolling `bar`, down or (phone) across.
    */
-  function sortable(box, page, selector) {
+  function sortable(box, page, selector, line) {
     let drag = null;
+    const across = () => getComputedStyle(line.bar).flexDirection === 'row';
 
     const begin = (el, x, y) => {
       const r = el.getBoundingClientRect();
@@ -2832,7 +2834,9 @@ const Editor = (() => {
       const { el, off, x, y } = drag;
       el.style.transform = '';
       const r = el.getBoundingClientRect();
-      el.style.transform = `translate(${x - off.x - r.left}px, ${y - off.y - r.top}px)`;
+      const dx = line && !across() ? 0 : x - off.x - r.left;
+      const dy = line && across() ? 0 : y - off.y - r.top;
+      el.style.transform = `translate(${dx}px, ${dy}px)`;
     };
 
     const free = box.classList.contains('free');
@@ -2840,6 +2844,17 @@ const Editor = (() => {
     const moveTo = (x, y) => {
       drag.x = x;
       drag.y = y;
+      if (line) {
+        // only the position along the bar counts - the pointer may leave it sideways or past its ends
+        const before = [...box.querySelectorAll(selector)].filter(el => {
+          const r = el.getBoundingClientRect();
+          return el !== drag.el && (across() ? r.left + r.width / 2 < x : r.top + r.height / 2 < y);
+        });
+        const prev = before.length ? before[before.length - 1] : null;
+        if (drag.el.previousElementSibling !== prev) box.insertBefore(drag.el, prev ? prev.nextSibling : box.firstChild);
+        place();
+        return;
+      }
       const hit = document.elementFromPoint(x, y);
       if (free) {
         // free grid: an empty cell or another tile (they swap places)
@@ -2863,6 +2878,16 @@ const Editor = (() => {
 
     // near the top or bottom edge the page scrolls along
     const autoScroll = () => {
+      if (line) {
+        const b = line.bar;
+        const r = b.getBoundingClientRect();
+        const dir = (p, from, to) => (p < from + 40 ? -8 : p > to - 40 ? 8 : 0);
+        const was = b.scrollLeft + b.scrollTop;
+        if (across()) b.scrollLeft += dir(drag.x, r.left, r.right);
+        else b.scrollTop += dir(drag.y, r.top, r.bottom);
+        if (b.scrollLeft + b.scrollTop !== was) moveTo(drag.x, drag.y);
+        return;
+      }
       const s = drag.scroll;
       const r = s === document.scrollingElement ? { top: 0, bottom: innerHeight } : s.getBoundingClientRect();
       const dy = drag.y < r.top + 60 ? -12 : drag.y > r.bottom - 60 ? 12 : 0;
@@ -2874,6 +2899,13 @@ const Editor = (() => {
     const finish = () => {
       if (!drag) return;
       clearInterval(drag.timer);
+      if (line) {
+        drag = null;
+        droppedAt = Date.now();
+        line.done([...box.querySelectorAll(selector)]);
+        render();
+        return;
+      }
       if (free) {
         const t = page.tiles.find(x => x.id === drag.el.dataset.tile);
         const target = drag.target;
@@ -3033,6 +3065,27 @@ const Editor = (() => {
     // no context menu / text selection from the long press
     box.addEventListener('contextmenu', e => {
       if (e.target.closest(selector)) e.preventDefault();
+    });
+  }
+
+  /** Page bar: pages in any order (all of them are listed in edit mode, also the hidden ones). */
+  function sortPages(box) {
+    sortable(box, null, '.navitem[data-nav]', {
+      bar: box.parentElement,
+      done: els => {
+        const l = SV.draft;
+        const ids = els.map(el => el.dataset.nav);
+        // the page that opens when the address names none
+        const first = () => l.pages.find(p => !p.hidden) || l.pages[0];
+        const old = l.pages.map(p => p.id).join();
+        const start = first();
+        const shown = SV.page;
+        l.pages.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+        if (l.pages.map(p => p.id).join() === old) return;
+        // opened without a page in the address: keep showing the same page
+        if (shown && currentPage() !== shown) history.replaceState(null, '', '#' + encodeURIComponent(shown.id));
+        toast((first() === start ? 'Seiten verschoben' : 'Beim Öffnen erscheint jetzt zuerst „' + first().name + '“') + ' – „Speichern“ nicht vergessen.');
+      },
     });
   }
 
@@ -3396,5 +3449,5 @@ const Editor = (() => {
     }
   });
 
-  return { start, addTile, editTile, addPage, editPage, planTools, planClick, markerDown, sortable, justDragged };
+  return { start, addTile, editTile, addPage, editPage, planTools, planClick, markerDown, sortable, sortPages, justDragged };
 })();

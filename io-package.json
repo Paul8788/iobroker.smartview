@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.98.0",
+    "version": "0.99.0",
     "news": {
+      "0.99.0": {
+        "en": "Edit mode: pages of the sidebar (phone: bar at the bottom) can be moved to any place by dragging",
+        "de": "Bearbeiten-Modus: Seiten in der Seitenleiste (am Handy Leiste unten) lassen sich durch Ziehen beliebig verschieben"
+      },
       "0.98.0": {
           "en": "Overview tile: line \"Einkaufen: n Artikel\" with the items of the shopping list tiles, only while something is on the list (can be switched off)",
           "de": "Übersichtskachel: Zeile „Einkaufen: n Artikel“ mit den Artikeln der Einkaufslisten-Kacheln, nur solange etwas auf der Liste steht (abwählbar)"

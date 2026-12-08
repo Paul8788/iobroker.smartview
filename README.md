@@ -34,6 +34,9 @@ Instanzen trägt ioBroker das beim Update auf 0.87.1 von selbst ein.
 Oben rechts **✎** antippen:
 
 - **+ Seite** – Name, Symbol und Art: **Kacheln**, **Liste** oder **Grundriss**.
+- **Seiten verschieben:** im Bearbeiten-Modus eine Seite in der Seitenleiste am Griff **⠿** (oder mit der Maus an
+  der ganzen Zeile) an die gewünschte Stelle ziehen, dann **Speichern**. Am Handy die Seite in der unteren Leiste
+  kurz halten, dann ziehen. Die Reihenfolge gilt für alle Geräte; die oberste sichtbare Seite erscheint beim Öffnen.
 - **+ Kachel** – Art wählen, Beschriftung, Datenpunkt mit **📂 Auswählen** (Objektbaum mit Suche),
   Symbol, Größe, und ob die Kachel überall, nur am Handy oder nur am Touch-PC erscheint.
 - Kachel antippen = bearbeiten, ◀ ▶ verschieben, Kopieren, Löschen.

@@ -1034,6 +1034,14 @@ switches/buttons on them.
   count at once; a list in two tiles counts once by bringList), line "Einkaufen: n Artikel – names" (class on, icon cart,
   2-line clamp) only when not empty; `overviewIds()` adds the shopping tiles' ids, `refreshShopping()` calls `refreshOverview()`.
   Unit test + Playwright (scratchpad sv/ov-shop.js: line, tick-off at once, empty -> gone, new item from elsewhere, ovShop off).
+- 0.99.0: owner wanted to move the pages in the left sidebar (Start, Erdgeschoss, …) to any place; until then only ▲ ▼ in the page
+  dialog (still there). app.js `renderNav()` puts the page buttons into `.navlist` (display: contents, new per render, so
+  listeners do not pile up), in edit mode with `data-nav` + a small `.dragh` grip (hidden on phones: hold 350 ms, drag
+  sideways) and keeps the bar's scroll position. edit.js `sortable(box, page, selector, line)`: `line` {bar, done} = one
+  line, only the position along the bar counts (pointer may drift into the page), bar scrolls at its ends; `sortPages()`
+  sorts SV.draft.pages, keeps the shown page when the address has no #page, toast names the new first page when that changed
+  (first visible page = opens first). One order for all devices + Lite. Playwright (scratchpad sv/nav-ui.js: PC mouse, touch,
+  phone, cancel / save, tiles still sort).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

@@ -3106,8 +3106,14 @@ function render() {
 
 function renderNav() {
   const nav = $('nav');
+  // many pages: the bar stays where it was scrolled to
+  const at = { x: nav.scrollLeft, y: nav.scrollTop };
   nav.textContent = '';
   const l = layout();
+  // the pages in a box of their own: edit mode moves them by dragging ("+ Seite" stays at the end)
+  const list = document.createElement('div');
+  list.className = 'navlist';
+  nav.appendChild(list);
   const side = sidePages();
   const inSide = new Set(side ? side.top.concat(side.bottom).map(p => p.id) : []);
   for (const p of l.pages) {
@@ -3118,9 +3124,12 @@ function renderNav() {
     b.className = 'navitem' + (SV.page && p.id === SV.page.id ? ' active' : '');
     b.innerHTML = icon(p.type === 'plan' && p.icon === 'home' ? 'map' : p.icon) + '<span class="lbl">' + esc(p.name) + '</span>';
     b.onclick = () => {
+      if (SV.editing && Editor.justDragged()) return;
       location.hash = encodeURIComponent(p.id);
     };
     if (SV.editing) {
+      b.dataset.nav = p.id;
+      b.insertAdjacentHTML('afterbegin', '<span class="dragh" title="Ziehen zum Verschieben">⠿</span>');
       const cfg = document.createElement('span');
       cfg.className = 'cfg';
       cfg.innerHTML = icon('edit');
@@ -3131,9 +3140,10 @@ function renderNav() {
       };
       b.appendChild(cfg);
     }
-    nav.appendChild(b);
+    list.appendChild(b);
   }
   if (SV.editing) {
+    Editor.sortPages(list);
     const add = document.createElement('button');
     add.type = 'button';
     add.className = 'navitem navadd';
@@ -3141,8 +3151,10 @@ function renderNav() {
     add.onclick = () => Editor.addPage();
     nav.appendChild(add);
   }
-  nav.hidden = !SV.editing && (l.hideNav || nav.children.length < 2);
+  nav.hidden = !SV.editing && (l.hideNav || list.children.length < 2);
   $('app').classList.toggle('nonav', nav.hidden);
+  nav.scrollLeft = at.x;
+  nav.scrollTop = at.y;
 }
 
 function renderPage() {
