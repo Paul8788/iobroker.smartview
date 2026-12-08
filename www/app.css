@@ -978,3 +978,26 @@ button.shopit { cursor: pointer; font: inherit; color: inherit; }
 .histbox .chranges button { padding: 6px 10px; font-size: 14px; }
 .histbox .chperiod { font-size: 13px; margin-bottom: 4px; }
 .histbox.small { margin-top: 12px; }
+
+/* Samsung TV (SmartThings): buttons like the TV's home bar */
+.tvapps { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin: 14px 0 6px; }
+.tvapp { position: relative; aspect-ratio: 16 / 9; padding: 6px 8px; border-radius: 12px; border: 2px solid transparent; background: var(--tvc, #34404e);
+  color: #fff; font-weight: 600; font-size: 16px; line-height: 1.2; display: flex; align-items: center; justify-content: center; text-align: center;
+  overflow: hidden; text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+.tvapp span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+.tvapp img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.tvapp.hasimg span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.tvapp.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.tvapp:active { transform: scale(.97); }
+.tvhint { text-align: center; }
+.tile .tvpw { padding: 4px; border-radius: 50%; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; flex: none; }
+.tile .tvpw .ic { width: 20px; height: 20px; }
+.tile .tvpw.on { color: var(--on); border-color: var(--on); }
+.tile .row1 .tvpw { margin-left: 0; }
+.tile .tvapps.ontile { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px -3px 0; padding: 3px; max-height: 100px; overflow: hidden; flex: 0 1 auto; }
+.tile .tvapps.ontile .tvapp { flex: 1 1 84px; aspect-ratio: auto; height: 44px; font-size: 14px; border-radius: 10px; padding: 4px 6px; }
+/* TV buttons in the tile dialog: label left, field right - one line each */
+.form .tvappsedit .rule { display: grid; grid-template-columns: minmax(110px, 34%) 1fr; column-gap: 12px; row-gap: 6px; align-items: center; }
+.form .tvappsedit .rule > label { margin: 0; }
+.form .tvappsedit .rule > .buttons { grid-column: 1 / -1; }
+.form .tvquick { flex-wrap: wrap; }

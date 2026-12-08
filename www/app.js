@@ -121,7 +121,7 @@ function boolTexts(role) {
   return null;
 }
 
-const DEFAULT_ICON = { weather: 'sun', shopping: 'cart', overview: 'calendar', chart: 'chart', waste: 'trash', firedet: 'smokedet', car: 'car', robot: 'vacuum', color: 'bulb', appliances: 'washer', fire: 'fire', arrive: 'arrive', leave: 'leave', contact: 'contact', climate: 'dehum', radio: 'music', alarm: 'shield', wallbox: 'charger', planview: 'map', gate: 'gate', energy: 'energy', windows: 'window', html: 'grid', page: 'home', multi: 'gauge', switch: 'bulb', dimmer: 'bulb', blind: 'blind', value: 'gauge', button: 'scene', thermostat: 'thermometer', camera: 'cctv', link: 'link', heading: 'info' };
+const DEFAULT_ICON = { weather: 'sun', shopping: 'cart', tv: 'tv', overview: 'calendar', chart: 'chart', waste: 'trash', firedet: 'smokedet', car: 'car', robot: 'vacuum', color: 'bulb', appliances: 'washer', fire: 'fire', arrive: 'arrive', leave: 'leave', contact: 'contact', climate: 'dehum', radio: 'music', alarm: 'shield', wallbox: 'charger', planview: 'map', gate: 'gate', energy: 'energy', windows: 'window', html: 'grid', page: 'home', multi: 'gauge', switch: 'bulb', dimmer: 'bulb', blind: 'blind', value: 'gauge', button: 'scene', thermostat: 'thermometer', camera: 'cctv', link: 'link', heading: 'info' };
 
 function tileIcon(t) {
   // a link in edit mode (raw layout) shows the symbol of its original
@@ -163,6 +163,7 @@ function tileIds(t) {
     .concat((t.devices || []).flatMap(d => [d.state, d.remain]))
     .concat(t.type === 'overview' ? overviewIds(t) : [])
     .concat(t.type === 'shopping' ? [t.content, t.recent, t.translation, t.count, t.connected] : [])
+    .concat(t.type === 'tv' ? [t.inputNow, t.channel] : [])
     .filter(Boolean);
 }
 
@@ -2439,6 +2440,7 @@ function tileState(t, pageId) {
     return t.openColor === 'on' ? 'on' : 'alert';
   }
   if (t.type === 'radio') return radioPlaying(radioCur(t)) ? 'on' : '';
+  if (t.type === 'tv') return TvLogic.power(t, st) === true ? 'on' : '';
   if (t.type === 'fire') {
     const f = fireInfo(t);
     return f.alarm ? 'alert' : f.pre || f.fault || f.offline ? 'warn' : '';
@@ -2498,6 +2500,48 @@ document.addEventListener('click', ev => {
   const ids = m.dataset.missing.split('\n');
   toast((ids.length > 1 ? 'Diese Datenpunkte gibt es nicht' : 'Diesen Datenpunkt gibt es nicht') + ' (✎ Kachel → Feld neu wählen): ' + ids.join(', '), true);
 }, true);
+
+// ---------------- Samsung TV (SmartThings adapter) ----------------
+
+/** buttons like the TV's home bar: own picture or the name on a colour, the one on now is marked; max = first n only */
+function tvButtons(t, max) {
+  const list = TvLogic.entries(t);
+  const act = TvLogic.active(t, st);
+  return list.slice(0, max || list.length).map((e, i) => '<button type="button" class="tvapp' + (i === act ? ' active' : '') + (e.img ? ' hasimg' : '') +
+    '" data-a="tvgo" data-v="' + i + '"' + (e.color ? ' style="--tvc:' + e.color + '"' : '') + ' title="' + esc(e.label) + '">' +
+    (e.img ? '<img src="files/' + encodeURIComponent(e.img) + '" alt="">' : '') + '<span>' + esc(e.label) + '</span></button>').join('');
+}
+
+function tvOffline(t) {
+  return Boolean(t.connected && st(t.connected) && !st(t.connected).missing && val(t.connected) === false);
+}
+
+/** on / off / start a button: runs in the adapter (switches the TV on first, the app follows) */
+function tvCmd(t, action, item) {
+  if (SV.me && SV.me.control === false) return toast('Nur ansehen – du darfst hier nicht schalten', true);
+  if (!SV.ws || SV.ws.readyState !== 1) return toast('Keine Verbindung zum ioBroker', true);
+  const e = action === 'go' ? TvLogic.entries(t)[item] : null;
+  if (action === 'go' && !e) return;
+  const ids = action === 'go' ? [e.input ? t.input : t.app, t.on] : [t[action]];
+  if (!ids[0]) return toast(action === 'go' ? (e.input ? 'Der Fernseher kennt keine Eingangswahl' : 'Der Fernseher kennt keinen App-Start') : 'Der Fernseher kennt diesen Befehl nicht', true);
+  const pid = ids.find(id => id && SV.pinIds && SV.pinIds.has(id)) || ids[0];
+  const wasOn = TvLogic.power(t, st) === true;
+  withPin(pid, pin => {
+    SV.ws.send(JSON.stringify({ type: 'tv', key: colorKey(t), action, item, pin }));
+    if (action === 'go') toast(wasOn ? e.label + ' …' : 'Fernseher wird eingeschaltet – ' + e.label + ' kommt in ein paar Sekunden');
+  });
+}
+
+function tvSheet(t) {
+  const list = TvLogic.entries(t);
+  const p = TvLogic.power(t, st);
+  return '<div class="bigval">' + esc(TvLogic.status(t, st)) + '</div>' +
+    (tvOffline(t) ? '<p class="bad" style="text-align:center">SmartThings ist nicht verbunden</p>' : '') +
+    (list.length ? '<div class="tvapps">' + tvButtons(t) + '</div>' : '<p class="hint">Noch keine Apps oder Eingänge – ✎ Bearbeiten → Kachel → „Apps &amp; Eingänge“.</p>') +
+    (t.on || t.off ? '<div class="row">' + (t.off ? '<button type="button" data-a="tvoff"' + (p === false ? ' disabled' : '') + '>' + icon('power') + 'Aus</button>' : '') +
+      (t.on ? '<button type="button" data-a="tvon"' + (p === true ? ' disabled' : ' class="primary"') + '>' + icon('power') + 'Ein</button>' : '') + '</div>' : '') +
+    (list.length && p !== true ? '<p class="hint tvhint">Ist der Fernseher aus, schaltet SmartView ihn zuerst ein – die App bzw. der Eingang kommt dann nach ein paar Sekunden.</p>' : '');
+}
 
 // ---------------- commands ----------------
 
@@ -3501,7 +3545,7 @@ function renderList(box, page) {
     el.addEventListener('click', e => {
       if (SV.editing) return Editor.justDragged() || Editor.editTile(page, t);
       if (e.target.closest('button, input')) return;
-      if (['camera', 'link', 'page', 'thermostat', 'value', 'multi', 'dimmer', 'blind', 'alarm', 'radio', 'climate', 'contact', 'leave', 'arrive', 'fire', 'firedet', 'color', 'robot', 'car'].includes(t.type)) tileTap(t);
+      if (['camera', 'link', 'page', 'thermostat', 'value', 'multi', 'dimmer', 'blind', 'alarm', 'radio', 'climate', 'contact', 'leave', 'arrive', 'fire', 'firedet', 'color', 'robot', 'car', 'tv'].includes(t.type)) tileTap(t);
     });
     list.appendChild(el);
   }
@@ -3623,6 +3667,9 @@ function fillRow(el, t) {
       ctl = '<span class="lval">' + (c.soc !== null ? c.soc + ' %' : '–') + (c.line ? ' · ' + esc(c.line) : '') + '</span>';
       break;
     }
+    case 'tv':
+      ctl = '<span class="lval">' + esc(TvLogic.status(t, st)) + '</span>';
+      break;
     case 'robot': {
       const r = robotInfo(t);
       ctl = '<span class="lval' + (r.error ? ' bad' : '') + '">' + esc(r.line) + (r.battery !== null ? ' · ' + r.battery + ' %' : '') + '</span>';
@@ -3768,7 +3815,7 @@ function tileTap(t) {
   if (t.type === 'button') return press(t);
   if (t.type === 'camera') return openCam(t.camera, t.label, false, t);
   if (t.type === 'link') return openLink(t);
-  if (t.type === 'blind' || t.type === 'gate' || t.type === 'thermostat' || t.type === 'value' || t.type === 'wallbox' || t.type === 'alarm' || t.type === 'radio' || t.type === 'climate' || t.type === 'contact' || t.type === 'leave' || t.type === 'arrive' || t.type === 'fire' || t.type === 'color' || t.type === 'robot' || t.type === 'car' || t.type === 'firedet') return openSheet(t);
+  if (t.type === 'tv' || t.type === 'blind' || t.type === 'gate' || t.type === 'thermostat' || t.type === 'value' || t.type === 'wallbox' || t.type === 'alarm' || t.type === 'radio' || t.type === 'climate' || t.type === 'contact' || t.type === 'leave' || t.type === 'arrive' || t.type === 'fire' || t.type === 'color' || t.type === 'robot' || t.type === 'car' || t.type === 'firedet') return openSheet(t);
 }
 
 function fillTile(el, t) {
@@ -3810,6 +3857,16 @@ function fillTile(el, t) {
       html = '<div class="row1">' + ic + '<span class="tval">' + (c.soc !== null ? c.soc + ' %' : '–') + '</span></div>' +
         '<div class="carbar"><span style="width:' + (c.soc || 0) + '%"></span></div>' +
         '<div class="tsub">' + esc(c.line) + '</div>' + label;
+      break;
+    }
+    case 'tv': {
+      // big tile (size l or 2 rows): the first buttons right on the tile, like the TV's home bar
+      const big = t.size === 'l' || (t.sh || 0) >= 2;
+      const p = TvLogic.power(t, st);
+      const pw = t.on || t.off ? '<button type="button" class="tvpw' + (p === true ? ' on' : '') + '" data-a="' + (p === true && t.off ? 'tvoff' : 'tvon') + '" aria-label="' + (p === true ? 'Ausschalten' : 'Einschalten') + '">' + icon('power') + '</button>' : '';
+      html = '<div class="row1">' + ic + '<span class="tval' + (tvOffline(t) ? ' bad' : '') + '">' + (tvOffline(t) ? 'offline' : '') + '</span>' + pw + '</div>' +
+        (big && (t.tvApps || []).length ? '<div class="tvapps ontile">' + tvButtons(t, 12) + '</div>' : '') +
+        '<div class="big">' + esc(TvLogic.status(t, st)) + '</div>' + label;
       break;
     }
     case 'robot': {
@@ -4090,6 +4147,10 @@ function bindControls(el, t) {
         send(t.areaId, typedVal(b.dataset.v));
         setTimeout(() => send(t.areaStart, true), 500);
         return;
+      }
+      if (t.type === 'tv' && ['tvgo', 'tvon', 'tvoff'].includes(a)) {
+        if (a === 'tvgo') return tvCmd(t, 'go', Number(b.dataset.v));
+        return tvCmd(t, a === 'tvon' ? 'on' : 'off');
       }
       if (t.type === 'color' && ['con', 'coff', 'cpre', 'cnext'].includes(a)) {
         if (a === 'cpre') return colorCmd(t, 'preset', Number(b.dataset.v));
@@ -4540,6 +4601,8 @@ function fillMarker(el, t) {
     v = n ? n + ' ' + WinLogic.words(t).open : '';
   } else if (t.type === 'overview') {
     v = overviewShort(t);
+  } else if (t.type === 'tv') {
+    v = TvLogic.status(t, st);
   } else if (t.type === 'shopping') {
     const l = shopList(t);
     v = l ? (l.length ? l.length + ' Artikel' : 'leer') : '';
@@ -4812,6 +4875,8 @@ function fillSheet(sh, t) {
       '<div class="row"><button type="button" data-a="off">Aus</button><button type="button" data-a="on" class="primary">Ein</button></div>';
   } else if (t.type === 'car') {
     body = carSheet(t);
+  } else if (t.type === 'tv') {
+    body = tvSheet(t);
   } else if (t.type === 'robot') {
     body = robotSheet(t);
   } else if (t.type === 'color') {

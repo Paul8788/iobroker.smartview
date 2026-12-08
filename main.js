@@ -247,6 +247,8 @@ class SmartView extends utils.Adapter {
                 robotDevices: () => this.robotDevices(),
                 carDevices: () => this.carDevices(),
                 bringLists: () => this.bringLists(),
+                tvDevices: () => this.tvDevices(),
+                tvCommand: (tile, action, item) => this.tvCommand(tile, action, item),
                 applianceDevices: () => this.applianceDevices(),
                 energyDay: (instance, date) => this.energyDay(instance, date),
                 history: (t, hours, end) => this.history(t, hours, end),
@@ -1743,6 +1745,120 @@ class SmartView extends utils.Adapter {
         return out;
     }
 
+    /**
+     * Samsung TVs of the SmartThings adapter (TA2k): devices with the launchApp command, label = the device's name, inputs =
+     * supportedInputSourcesMap of samsungvd.mediaInputSource [{id, name}] (the editor offers them as buttons)
+     */
+    async tvDevices() {
+        const objs = await this.getForeignObjectsAsync('smartthings.*', 'state').catch(() => ({}));
+        const ids = Object.keys(objs || {});
+        const out = [];
+        for (const id of ids.sort()) {
+            const m = /^(smartthings\.\d+\.[\w-]+)\.capabilities\.custom\.launchapp-launchApp$/.exec(id);
+            if (!m) {
+                continue;
+            }
+            const st = await this.getForeignStateAsync(`${m[1]}.general.label`).catch(() => null);
+            const dev = await this.getForeignObjectAsync(m[1]).catch(() => null);
+            const name = (st && st.val) || (dev && dev.common && (typeof dev.common.name === 'object' ? dev.common.name.de || dev.common.name.en : dev.common.name)) || '';
+            out.push({ id: m[1], label: `${name || m[1].split('.')[2]} (${m[1].split('.').slice(0, 2).join('.')})`, inputs: await this.tvInputsOf(m[1], ids) });
+        }
+        return out;
+    }
+
+    /** inputs of a SmartThings TV: [{id, name}] from status.samsungvd.mediaInputSource.supportedInputSourcesMap.value.<id> */
+    async tvInputsOf(dev, ids) {
+        const all = ids || Object.keys((await this.getForeignObjectsAsync(`${dev}.status.*`, 'state').catch(() => ({}))) || {});
+        const pre = `${dev}.status.samsungvd.mediaInputSource.supportedInputSourcesMap.value.`;
+        const out = [];
+        for (const id of all.filter(i => i.startsWith(pre)).sort()) {
+            const key = id.slice(pre.length);
+            if (!/^[\w-]{1,30}$/.test(key)) {
+                continue;
+            }
+            const st = await this.getForeignStateAsync(id).catch(() => null);
+            out.push({ id: key, name: String((st && st.val) || key).slice(0, 40) });
+        }
+        // the TV tuner first, then the HDMI inputs in their order
+        return out.sort((a, b) => (a.id === 'dtv' ? -1 : b.id === 'dtv' ? 1 : a.id.localeCompare(b.id, 'en', { numeric: true })));
+    }
+
+    /** TV tile: data points of the chosen SmartThings TV (only those that exist; the Samsung input command wins) */
+    async fillTv(t) {
+        const dev = String(t.tvDev || '');
+        for (const k of ['power', 'inputNow', 'channel', 'connected', 'on', 'off', 'app', 'input']) {
+            delete t[k];
+        }
+        if (!/^smartthings\.\d+\.[\w-]+$/.test(dev)) {
+            delete t.tvInputs;
+            return;
+        }
+        const objs = await this.getForeignObjectsAsync(`${dev}.*`, 'state').catch(() => ({}));
+        const has = id => Boolean(objs && objs[id]);
+        const pick = (...cands) => cands.map(c => `${dev}.${c}`).find(has);
+        const set = (k, id) => {
+            if (id) {
+                t[k] = id;
+            }
+        };
+        set('power', pick('status.switch.switch.value'));
+        set('on', pick('capabilities.switch-on'));
+        set('off', pick('capabilities.switch-off'));
+        set('app', pick('capabilities.custom.launchapp-launchApp'));
+        set('input', pick('capabilities.samsungvd.mediaInputSource-setInputSource', 'capabilities.mediaInputSource-setInputSource'));
+        set('inputNow', pick('status.samsungvd.mediaInputSource.inputSource.value', 'status.mediaInputSource.inputSource.value'));
+        set('channel', pick('status.tvChannel.tvChannelName.value'));
+        const conn = `${dev.split('.').slice(0, 2).join('.')}.info.connection`;
+        if (await this.getForeignObjectAsync(conn).catch(() => null)) {
+            t.connected = conn;
+        }
+        t.tvInputs = await this.tvInputsOf(dev, Object.keys(objs || {}));
+        this.log.info(`Fernseher ${t.label || dev}: ${['power', 'on', 'off', 'app', 'input'].filter(k => t[k]).length} von 5 Datenpunkten, Eingänge ${t.tvInputs.map(i => i.name).join(', ') || 'keine'}`);
+    }
+
+    /**
+     * TV tile command from the page (server checked the right): on / off, or button `item` of tvApps. When the TV is not on,
+     * it is switched on first and the app / input follows after `tvWakeMs` and once more after `tvAgainMs` (a TV that just
+     * woke up may miss the first one; the same app or input twice does no harm).
+     */
+    async tvCommand(t, action, item) {
+        if (action === 'on' || action === 'off') {
+            if (!t[action]) {
+                throw new Error('Der Fernseher kennt diesen Befehl nicht');
+            }
+            return this.setValue(t[action], true);
+        }
+        const e = (t.tvApps || [])[item];
+        if (!e) {
+            throw new Error('Unbekannte Taste');
+        }
+        const target = e.input ? t.input : t.app;
+        const value = e.input ? String(e.input) : String(e.app || '').split(',')[0].trim();
+        if (!target || !value) {
+            throw new Error(e.input ? 'Der Fernseher kennt keine Eingangswahl' : 'Der Fernseher kennt keinen App-Start');
+        }
+        const st = t.power ? this.liveStates.get(t.power) : null;
+        const on = Boolean(st && String(st.val).toLowerCase() === 'on');
+        const key = `${t.tvDev}`;
+        this.tvTimers = this.tvTimers || new Map();
+        for (const h of this.tvTimers.get(key) || []) {
+            clearTimeout(h);
+        }
+        this.tvTimers.delete(key);
+        const what = `${t.label || 'Fernseher'}: ${e.label || value}`;
+        if (on) {
+            this.log.info(`${what} (${e.input ? 'Eingang' : 'App'} ${value})`);
+            return this.setValue(target, value);
+        }
+        if (!t.on) {
+            throw new Error('Der Fernseher ist aus und kann nicht eingeschaltet werden');
+        }
+        this.log.info(`${what} - Fernseher wird zuerst eingeschaltet`);
+        await this.setValue(t.on, true);
+        const later = ms => setTimeout(() => this.setValue(target, value).catch(err => this.log.warn(`${what}: ${err.message}`)), ms);
+        this.tvTimers.set(key, [later(this.tvWakeMs || 7000), later(this.tvAgainMs || 15000)]);
+    }
+
     /** car tile: empty fields from the data points found below the chosen car */
     async fillCar(t) {
         const p = CarLogic.prefixOf(t.carSrc);
@@ -2180,6 +2296,10 @@ class SmartView extends utils.Adapter {
                 }
                 if (t && t.type === 'car') {
                     await this.fillCar(t);
+                    continue;
+                }
+                if (t && t.type === 'tv') {
+                    await this.fillTv(t);
                     continue;
                 }
                 if (t && t.type === 'chart' && t.record) {
@@ -3963,6 +4083,9 @@ class SmartView extends utils.Adapter {
             clearInterval(this.pingTimer);
             clearTimeout(this.hkTimer);
             clearTimeout(this.sunTimer);
+            for (const hs of (this.tvTimers || new Map()).values()) {
+                hs.forEach(h => clearTimeout(h));
+            }
             if (this.wxDirty) {
                 this.saveWeather();
             }

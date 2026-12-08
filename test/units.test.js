@@ -780,3 +780,47 @@ test('layout: shopping tile derives every data point from the Bring! list', () =
     assert.equal(t[1].add, undefined);
     assert.equal(t[1].content, undefined);
 });
+
+test('layout + TvLogic: TV tile keeps only the TV\'s data points; status, active button and command', () => {
+    const { cleanLayout } = require('../lib/layout');
+    const TvLogic = require('../www/tvlogic');
+    const D = 'smartthings.1.abc-123';
+    const t = cleanLayout({ pages: [{ id: 'p', name: 'P', tiles: [
+        { id: 'a', type: 'tv', tvDev: D, power: `${D}.status.switch.switch.value`, app: 'knx.0.a', on: `${D}.capabilities.switch-on`, connected: 'smartthings.0.info.connection',
+            tvApps: [{ label: 'Netflix', app: ' 3201907018807 , 11101200001', color: '#E50914' }, { input: 'HDMI4' }, { label: 'kaputt', app: 'a;b' }, { label: 'TV', input: 'dtv', img: '../x.png' }],
+            tvInputs: [{ id: 'HDMI4', name: 'Sky' }, { id: 'dtv', name: '' }, { id: 'a/b', name: 'x' }] },
+        { id: 'b', type: 'tv', tvDev: 'javascript.0.x', on: 'javascript.0.x.on' },
+    ] }] }).pages[0].tiles;
+    assert.equal(t[0].on, `${D}.capabilities.switch-on`);
+    assert.equal(t[0].app, undefined);
+    // connection of another instance is not this TV's
+    assert.equal(t[0].connected, undefined);
+    assert.deepEqual(t[0].tvApps, [{ label: 'Netflix', app: '3201907018807,11101200001', color: '#e50914' }, { label: '', input: 'HDMI4' }, { label: 'TV', input: 'dtv' }]);
+    assert.deepEqual(t[0].tvInputs, [{ id: 'HDMI4', name: 'Sky' }, { id: 'dtv', name: 'dtv' }]);
+    assert.equal(t[1].tvDev, undefined);
+    assert.equal(t[1].on, undefined);
+
+    const tile = { ...t[0], inputNow: 'in', channel: 'ch', tvInputs: [{ id: 'HDMI4', name: 'Sky' }, { id: 'dtv', name: 'TV' }] };
+    const vals = {};
+    const st = id => (id in vals ? { val: vals[id] } : null);
+    assert.equal(TvLogic.status(tile, st), '–');
+    vals[tile.power] = 'off';
+    assert.equal(TvLogic.status(tile, st), 'Aus');
+    assert.equal(TvLogic.active(tile, st), -1);
+    vals[tile.power] = 'on';
+    vals.in = 'HDMI4';
+    assert.equal(TvLogic.status(tile, st), 'Sky');
+    assert.equal(TvLogic.active(tile, st), 1);
+    // the TV reports the app: that button wins over the input
+    vals.ch = '11101200001';
+    assert.equal(TvLogic.active(tile, st), 0);
+    assert.equal(TvLogic.status(tile, st), 'Netflix');
+    vals.ch = '';
+    vals.in = 'HDMI3';
+    assert.equal(TvLogic.status(tile, st), 'HDMI3');
+    vals.in = '';
+    assert.equal(TvLogic.status(tile, st), 'Ein');
+    assert.deepEqual(TvLogic.command(tile.tvApps[0]), { target: 'app', value: '3201907018807' });
+    assert.deepEqual(TvLogic.command(tile.tvApps[1]), { target: 'input', value: 'HDMI4' });
+    assert.equal(TvLogic.entries(tile)[1].label, 'Sky');
+});

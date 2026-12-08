@@ -24,6 +24,7 @@ const TYPE_LABELS = {
   weather: 'Wetter & PV-Prognose (Vorhersage für 7 Tage)',
   overview: 'Übersicht / Familienkalender (offene Fenster, Licht, Termine …)',
   shopping: 'Einkaufsliste (Bring!)',
+  tv: 'Fernseher (Samsung über SmartThings – Apps & Eingänge)',
   heading: 'Überschrift',
   energy: 'Energiefluss (PV, Netz, Batterie – Adapter energie)',
   gate: 'Tor / Garagentor',
@@ -266,6 +267,10 @@ const TYPE_FIELDS = {
     ['wxDays', 'Tage auf der Kachel', 'number', 'Standard 7 (heute + 6 Tage), 3 bis 7. Antippen zeigt alle Tage, den Verlauf der nächsten Stunden und die PV-Details.'],
     ['lat', 'Breitengrad (optional)', 'text', 'Leer = Standort aus den ioBroker-Systemeinstellungen (Admin → ⚙ System → Breite / Länge), z. B. 46.62'],
     ['lon', 'Längengrad (optional)', 'text', 'z. B. 14.31'],
+  ],
+  tv: [
+    ['tvDev', 'Fernseher', 'tvdev', 'Die Fernseher kommen vom ioBroker-Adapter „SmartThings“. Ein-/Ausschalten, Apps und Eingänge gehen über die Samsung-Cloud.'],
+    ['tvApps', 'Apps & Eingänge', 'tvapps'],
   ],
   shopping: [
     ['bringList', 'Bring!-Liste', 'bringlist', 'Die Listen kommen vom ioBroker-Adapter „Bring!“. Hinzufügen, Abhaken und Entfernen geht sofort an die Bring!-App.'],
@@ -1081,6 +1086,222 @@ const Editor = (() => {
     if (!value && list.length === 1) s.value = list[0].id;
     else s.value = value || '';
     return s;
+  }
+
+  /** TVs of the SmartThings adapter (value = smartthings.N.<device id>) */
+  let tvList = null;
+  async function tvDevices() {
+    if (!tvList) {
+      try {
+        tvList = (await api('energy')).tvs || [];
+      } catch (e) {
+        tvList = [];
+      }
+      setTimeout(() => (tvList = null), 30000);
+    }
+    return tvList;
+  }
+
+  async function tvDevField(box, value, label, help) {
+    const s = select([['', '(kein Fernseher gewählt)']], value || '');
+    const guide = document.createElement('details');
+    guide.className = 'guide';
+    guide.innerHTML = '<summary>So kommt der Samsung-Fernseher in den ioBroker</summary><ol>' +
+      '<li>Der Fernseher muss in der <b>SmartThings-App</b> eingerichtet sein (mit dem Samsung-Konto angemeldet).</li>' +
+      '<li>ioBroker-Admin → <b>Adapter</b> → <b>„SmartThings“</b> installieren und in der Instanz anmelden.</li>' +
+      '<li>Damit er sich über das Netzwerk einschalten lässt: am Fernseher <b>Einstellungen → Allgemein → Netzwerk → Experteneinstellungen → „Einschalten mit Mobilgerät“</b> aktivieren.</li>' +
+      '<li>Dann erscheint er hier zur Auswahl (Dialog neu öffnen).</li></ol>';
+    field(box, label, s, help);
+    box.appendChild(guide);
+    const list = await tvDevices();
+    guide.open = !list.length;
+    for (const r of list.concat(value && !list.some(r => r.id === value) ? [{ id: value, label: value + ' (nicht gefunden)' }] : [])) {
+      const o = document.createElement('option');
+      o.value = r.id;
+      o.textContent = r.label;
+      s.appendChild(o);
+    }
+    if (!value && list.length === 1) s.value = list[0].id;
+    else s.value = value || '';
+    s.dispatchEvent(new Event('change', { bubbles: true }));
+    return s;
+  }
+
+  /**
+   * Buttons of the TV sheet: name, app (id) or input of the TV, own colour, own picture; + quick buttons for common apps
+   * (TvLogic.APPS) and the inputs of the chosen TV. devSel() = the TV select (filled asynchronously).
+   */
+  function tvAppsField(box, rows, t, devSel) {
+    const wrap = document.createElement('div');
+    wrap.className = 'rules tvappsedit';
+    const guide = document.createElement('details');
+    guide.className = 'guide';
+    guide.innerHTML = '<summary>Apps und Eingänge – so geht’s</summary>' +
+      '<p>Jede Zeile wird im Bedienfenster eine Taste wie auf dem Fernseher. <b>Eingang</b> = z. B. „Sky“ (HDMI) oder „TV“; <b>App</b> = Samsung-App-Nummer.</p>' +
+      '<p>Für bekannte Apps gibt es unten Knöpfe mit der Nummer. Samsung hat für manche Apps je nach Baujahr andere Nummern; startet eine App nicht, ' +
+      'kann die Nummer anders sein (mehrere mit Komma: die erste wird gesendet).</p>' +
+      '<p>Statt Farbe und Name geht auch ein eigenes Bild (z. B. ein Foto vom App-Symbol am Fernseher).</p>';
+    box.appendChild(guide);
+    field(box, 'Apps & Eingänge', wrap);
+    const list = (rows || []).map(r => ({ ...r }));
+    let inputsOf = (t.tvInputs || []).slice();
+    let rowInputs = [];
+    const read = () => rowInputs.map(x => {
+      const o = { label: x.label.value.trim() };
+      if (x.kind.value === 'input') o.input = x.input.value;
+      else o.app = x.app.value.replace(/\s+/g, '');
+      if (x.own.checked) o.color = x.color.value;
+      if (x.img) o.img = x.img;
+      return o;
+    });
+    const store = () => list.splice(0, list.length, ...read());
+    function btn(text, fn, cls) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      if (cls) b.className = cls;
+      b.onclick = fn;
+      return b;
+    }
+    function draw() {
+      wrap.textContent = '';
+      rowInputs = [];
+      list.forEach((r, i) => {
+        const b = document.createElement('div');
+        b.className = 'rule';
+        const x = { img: r.img || '' };
+        x.label = field(b, 'Name auf der Taste', textInput(r.label));
+        x.label.placeholder = r.input ? 'leer = Name vom Fernseher' : 'z. B. Netflix';
+        x.kind = field(b, 'Art', select([['app', 'App'], ['input', 'Eingang (HDMI, TV …)']], r.input ? 'input' : 'app'));
+        const opts = inputsOf.map(n => [n.id, n.name + (n.name !== n.id ? ' (' + n.id + ')' : '')]);
+        if (r.input && !inputsOf.some(n => n.id === r.input)) opts.push([r.input, r.input]);
+        x.input = field(b, 'Eingang', select(opts.length ? opts : [['', '(Fernseher wählen)']], r.input || (opts[0] && opts[0][0]) || ''));
+        x.app = field(b, 'App-Nummer', textInput(r.app || ''), '');
+        x.app.placeholder = 'z. B. 3201907018807';
+        const vis = () => {
+          const inp = x.kind.value === 'input';
+          x.input.style.display = inp ? '' : 'none';
+          x.input.previousElementSibling.style.display = inp ? '' : 'none';
+          x.app.style.display = inp ? 'none' : '';
+          x.app.previousElementSibling.style.display = inp ? 'none' : '';
+        };
+        x.kind.onchange = vis;
+        vis();
+        const crow = document.createElement('div');
+        crow.className = 'chanrow';
+        const own = check('eigene Farbe', Boolean(r.color));
+        x.own = own.input;
+        x.color = document.createElement('input');
+        x.color.type = 'color';
+        x.color.value = r.color || '#34404e';
+        x.color.oninput = () => (x.own.checked = true);
+        crow.appendChild(own);
+        crow.appendChild(x.color);
+        field(b, 'Farbe', crow);
+        // own picture (uploaded like the floor plans, served from files/)
+        const prow = document.createElement('div');
+        prow.className = 'chanrow';
+        const file = document.createElement('input');
+        file.type = 'file';
+        file.accept = 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml';
+        file.hidden = true;
+        const info = document.createElement('span');
+        info.className = 'muted';
+        info.textContent = x.img ? x.img : 'kein Bild';
+        const del = btn('✕ Bild', () => {
+          x.img = '';
+          info.textContent = 'kein Bild';
+          del.hidden = true;
+        });
+        del.hidden = !x.img;
+        file.onchange = async () => {
+          const f = file.files[0];
+          file.value = '';
+          if (!f) return;
+          try {
+            toast('Bild wird hochgeladen …');
+            const res = await fetch('api/upload?name=' + encodeURIComponent(f.name), { method: 'POST', body: f, credentials: 'same-origin' });
+            const j = await res.json();
+            if (!res.ok) throw new Error(j.error || res.status);
+            x.img = j.file;
+            info.textContent = j.file;
+            del.hidden = false;
+          } catch (e) {
+            toast('Hochladen fehlgeschlagen: ' + e.message, true);
+          }
+        };
+        prow.append(btn('Bild wählen …', () => file.click()), del, info, file);
+        field(b, 'Bild (optional)', prow);
+        const tools = document.createElement('div');
+        tools.className = 'buttons';
+        tools.append(
+          btn('↑', () => {
+            store();
+            if (i > 0) list.splice(i - 1, 2, list[i], list[i - 1]);
+            draw();
+          }),
+          btn('↓', () => {
+            store();
+            if (i < list.length - 1) list.splice(i, 2, list[i + 1], list[i]);
+            draw();
+          }),
+          btn('Taste entfernen', () => {
+            store();
+            list.splice(i, 1);
+            draw();
+          }, 'danger'),
+        );
+        b.appendChild(tools);
+        rowInputs.push(x);
+        wrap.appendChild(b);
+      });
+      if (list.length >= 24) return;
+      // quick buttons: common apps (not yet in the list) and the TV's inputs
+      const quick = document.createElement('div');
+      quick.className = 'buttons tvquick';
+      const have = read();
+      for (const a of TvLogic.APPS) {
+        if (have.some(h => h.app && h.app.split(',')[0] === a.app)) continue;
+        quick.appendChild(btn('+ ' + a.label, () => {
+          store();
+          list.push({ label: a.label, app: a.app });
+          draw();
+        }));
+      }
+      for (const n of inputsOf) {
+        if (have.some(h => h.input === n.id)) continue;
+        quick.appendChild(btn('+ ' + n.name, () => {
+          store();
+          list.push({ label: '', input: n.id });
+          draw();
+        }));
+      }
+      quick.appendChild(btn('+ andere App', () => {
+        store();
+        list.push({ label: '', app: '' });
+        draw();
+      }));
+      wrap.appendChild(quick);
+    }
+    draw();
+    // inputs of the chosen TV (the select is filled asynchronously)
+    let tries = 0;
+    const follow = async () => {
+      const sel = devSel();
+      if (!sel) return ++tries < 50 && setTimeout(follow, 200);
+      const load = async () => {
+        const tv = (await tvDevices()).find(x => x.id === sel.value);
+        const next = tv ? tv.inputs || [] : sel.value === t.tvDev ? t.tvInputs || [] : [];
+        if (JSON.stringify(next) === JSON.stringify(inputsOf)) return;
+        store();
+        inputsOf = next;
+        draw();
+      };
+      sel.addEventListener('change', load);
+      load();
+    };
+    follow();
+    return { type: 'custom', get: () => read().filter(r => r.input || r.app) };
   }
 
   /** robot device of the dreame / roborock / roomba / husqvarna-automower adapters (value = device prefix); also sets "Gerät" */
@@ -2283,6 +2504,8 @@ const Editor = (() => {
         else if (kind === 'radioinst') radioField(body, t[key], label, help, !t.station).then(s => (inputs[key] = s));
         else if (kind === 'cardev') carField(body, t[key], label, help).then(s => (inputs[key] = s));
         else if (kind === 'bringlist') bringListField(body, t[key], label, help).then(s => (inputs[key] = s));
+        else if (kind === 'tvdev') tvDevField(body, t[key], label, help).then(s => (inputs[key] = s));
+        else if (kind === 'tvapps') inputs[key] = tvAppsField(body, t[key], t, () => inputs.tvDev);
         else if (kind === 'robotdev') robotField(body, t[key], label, help, () => inputs.robotKind).then(s => (inputs[key] = s));
         else if (kind === 'camera') cameraField(body, t[key]).then(s => (inputs[key] = s));
         else if (kind === 'planpage') inputs[key] = field(body, label, select([['', '(wählen)']].concat(SV.draft.pages.filter(p => p.type === 'plan').map(p => [p.id, p.name])), t[key] || ''), 'Zuerst eine Seite der Art „Grundriss“ anlegen. Beschriftung leer = Name der Seite. In den Seiten-Einstellungen kann die Grundriss-Seite aus der Seitenleiste ausgeblendet werden.');

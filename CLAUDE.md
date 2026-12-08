@@ -1042,6 +1042,25 @@ switches/buttons on them.
   sorts SV.draft.pages, keeps the shown page when the address has no #page, toast names the new first page when that changed
   (first visible page = opens first). One order for all devices + Lite. Playwright (scratchpad sv/nav-ui.js: PC mouse, touch,
   phone, cancel / save, tiles still sort).
+- 0.100.0: owner wanted his Samsung TV on the Entertainment page with tiles like on the TV (Netflix, Sky, Prime …) that start
+  there. Owner's TV: Q80AA 65" (QE65Q80AATXXN, 2021, Tizen) in the SmartThings adapter (TA2k/ioBroker.smartthings 0.3.0: polls
+  every `interval` s + 10 s after a command; a write with ack=false posts {capability, command, arguments: [val]} - booleans
+  without arguments, so only one argument). Inputs from status.samsungvd.mediaInputSource.supportedInputSourcesMap.value.<id>
+  (owner: dtv TV, HDMI2, HDMI3, HDMI4 "Sky" = Sky receiver - Sky is an input there, not an app). Tile `tv` {power, inputNow,
+  channel, connected (r), on, off, app (custom.launchapp launchApp), input (samsungvd.mediaInputSource setInputSource, else
+  mediaInputSource) (w); options tvDev (smartthings.N.<device>), tvApps [{label, app (ids, comma = fallbacks, the first is
+  sent) | input, color, img (upload)}] max 24, tvInputs [{id, name}]}. main `tvDevices()` (devices with launchApp, /api/energy
+  `tvs` with inputs), `fillTv()` in fillDetectors (only existing data points; cleanTile drops anything outside tvDev / its
+  info.connection), `tvCommand()` via ws {type:'tv', key, action on|off|go, item} (server `_tv`: tile in the view, command +
+  switch-on writable, PIN): power 'on' -> command at once, else switch-on, command after `tvWakeMs` 7 s and again after
+  `tvAgainMs` 15 s. `www/tvlogic.js` (UMD: APPS = app ids from the rs.ltd "Samsung Custom Apps" table, power/status/active/
+  entries/command). app.js tile (⏻ button; size l / sh >= 2 shows up to 12 buttons on the tile), row, marker, `tvSheet()`.
+  Buttons show the name on a colour or an own uploaded picture (object-fit contain, the colour fills the rest) - no app logos
+  are shipped or fetched (owner asked for the original pictures: he can upload his own per button). Editor `tvDevField()` (guide:
+  SmartThings app, adapter, "Einschalten mit Mobilgerät"), `tvAppsField()` (rows label | Art App/Eingang | Nummer or input,
+  colour, picture, ↑ ↓; quick buttons for TvLogic.APPS and the TV's inputs). Unit + adapter tests, Playwright (scratchpad
+  tv/demo.js with a simulated TV). Not yet tried on the owner's TV: whether launchApp works there, what inputSource /
+  tvChannelName report while an app runs (status may then still show the last input).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

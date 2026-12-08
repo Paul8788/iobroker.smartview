@@ -2546,3 +2546,84 @@ test('adapter: shopping list tile (Bring!): lists found, only the list commands 
     await until(() => c.msgs.filter(m => m.type === 'error').length === 2);
     assert.equal(adapter.writes.length, 2);
 });
+
+test('adapter: Samsung TV tile (SmartThings): found with its inputs, filled on save, app starts at once or after switching on', async t => {
+    const { adapter, api, port } = await startAdapter(t);
+    adapter.tvWakeMs = 150;
+    adapter.tvAgainMs = 300;
+    const D = 'smartthings.0.af4289c7-71d5-aabf-3722-3f713bd02f4e';
+    adapter.objects[D] = { type: 'device', common: { name: 'Samsung Q80AA 65 TV' } };
+    adapter.add(`${D}.general.label`, { name: 'label', type: 'string', role: 'text', write: false }, 'Samsung Q80AA 65 TV');
+    adapter.add(`${D}.status.switch.switch.value`, { name: 'switch', type: 'string', role: 'state', write: false }, 'off');
+    for (const c of ['switch-on', 'switch-off', 'mediaPlayback-play']) {
+        adapter.add(`${D}.capabilities.${c}`, { name: c, type: 'boolean', role: 'boolean', write: true }, false);
+    }
+    for (const c of ['custom.launchapp-launchApp', 'samsungvd.mediaInputSource-setInputSource', 'mediaInputSource-setInputSource', 'samsungvd.remoteControl-send']) {
+        adapter.add(`${D}.capabilities.${c}`, { name: c, type: 'string', role: 'state', write: true }, '');
+    }
+    adapter.add(`${D}.status.samsungvd.mediaInputSource.inputSource.value`, { name: 'input', type: 'string', role: 'value', write: false }, 'HDMI4');
+    adapter.add(`${D}.status.tvChannel.tvChannelName.value`, { name: 'channel', type: 'string', role: 'value', write: false }, '');
+    for (const [k, v] of [['dtv', 'TV'], ['HDMI2', 'HDMI 2'], ['HDMI4', 'Sky'], ['HDMI10', 'HDMI 10']]) {
+        adapter.add(`${D}.status.samsungvd.mediaInputSource.supportedInputSourcesMap.value.${k}`, { name: k, type: 'string', role: 'value', write: false }, v);
+    }
+    adapter.add('smartthings.0.info.connection', { name: 'connection', type: 'boolean', role: 'indicator.connected', write: false }, true);
+    // a washer of the same adapter has no launchApp: not a TV
+    adapter.add('smartthings.0.washer-1.capabilities.switch-on', { name: 'on', type: 'boolean', role: 'boolean', write: true }, false);
+
+    const tvs = (await api('energy')).body.tvs;
+    assert.equal(tvs.length, 1);
+    assert.equal(tvs[0].id, D);
+    assert.equal(tvs[0].label, 'Samsung Q80AA 65 TV (smartthings.0)');
+    assert.deepEqual(tvs[0].inputs.map(i => i.id), ['dtv', 'HDMI2', 'HDMI4', 'HDMI10']);
+    assert.equal(tvs[0].inputs[2].name, 'Sky');
+
+    // forged data points are replaced by the TV's own
+    const layout = { pages: [{ id: 'p1', name: 'Entertainment', tiles: [{ id: 'tv', type: 'tv', label: 'Fernseher', tvDev: D, app: 'knx.0.EG.Licht.Wohnzimmer',
+        tvApps: [{ label: 'Netflix', app: '3201907018807,11101200001' }, { label: '', input: 'HDMI4' }] }] }] };
+    const saved = await api('layout', { method: 'PUT', body: JSON.stringify(layout) });
+    assert.equal(saved.status, 200);
+    const tile = saved.body.pages[0].tiles[0];
+    assert.equal(tile.app, `${D}.capabilities.custom.launchapp-launchApp`);
+    assert.equal(tile.input, `${D}.capabilities.samsungvd.mediaInputSource-setInputSource`);
+    assert.equal(tile.on, `${D}.capabilities.switch-on`);
+    assert.equal(tile.power, `${D}.status.switch.switch.value`);
+    assert.equal(tile.connected, 'smartthings.0.info.connection');
+    assert.equal(tile.tvInputs.find(i => i.id === 'HDMI4').name, 'Sky');
+
+    const c = wsClient(`ws://127.0.0.1:${port}/ws`);
+    t.after(() => c.ws.close());
+    await c.open;
+    await until(() => c.msgs.some(m => m.type === 'init'));
+    const init = c.msgs.find(m => m.type === 'init');
+    assert.deepEqual(init.writable.filter(id => id.startsWith('smartthings')).sort(), [tile.app, tile.input, tile.off, tile.on].sort());
+    // a plain set of the light through this tile is refused
+    c.ws.send(JSON.stringify({ type: 'set', id: 'knx.0.EG.Licht.Wohnzimmer', val: true }));
+    await until(() => c.msgs.some(m => m.type === 'error'));
+
+    // TV off: switched on first, Netflix (first id) sent after the wake-up time and once more
+    adapter.writes.length = 0;
+    c.ws.send(JSON.stringify({ type: 'tv', key: 'p1/tv', action: 'go', item: 0 }));
+    await until(() => adapter.writes.filter(w => w[0] === tile.app).length === 2, 5000);
+    assert.deepEqual(adapter.writes[0], [tile.on, true, false]);
+    assert.deepEqual(adapter.writes.filter(w => w[0] === tile.app).map(w => w[1]), ['3201907018807', '3201907018807']);
+
+    // TV on: the input at once, no switch-on
+    adapter.change(tile.power, 'on');
+    await until(() => c.msgs.some(m => m.type === 'state' && m.id === tile.power && m.state.val === 'on'));
+    adapter.writes.length = 0;
+    c.ws.send(JSON.stringify({ type: 'tv', key: 'p1/tv', action: 'go', item: 1 }));
+    await until(() => adapter.writes.length === 1);
+    assert.deepEqual(adapter.writes, [[tile.input, 'HDMI4', false]]);
+    await new Promise(r => setTimeout(r, 400));
+    assert.equal(adapter.writes.length, 1);
+
+    // off button, unknown buttons / tiles answer with an error
+    c.ws.send(JSON.stringify({ type: 'tv', key: 'p1/tv', action: 'off' }));
+    await until(() => adapter.writes.length === 2);
+    assert.deepEqual(adapter.writes[1], [tile.off, true, false]);
+    const errs = c.msgs.filter(m => m.type === 'error').length;
+    c.ws.send(JSON.stringify({ type: 'tv', key: 'p1/tv', action: 'go', item: 7 }));
+    c.ws.send(JSON.stringify({ type: 'tv', key: 'p1/nope', action: 'on' }));
+    await until(() => c.msgs.filter(m => m.type === 'error').length === errs + 2);
+    assert.equal(adapter.writes.length, 2);
+});

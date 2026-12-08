@@ -82,6 +82,7 @@ ausschalten.
 | Haus verlassen | – (nutzt die anderen Kacheln) | antippen = Übersicht + offene Fenster, „Haus verlassen“ schaltet (siehe unten) |
 | Übersicht / Familienkalender | Kalender-Links (iCal), optional eigene Werte; alles andere aus den anderen Kacheln | Datum, offene Fenster, Lichter, Alarm, Geräte, Müll, Termine; antippen = 31 Tage (siehe unten) |
 | Einkaufsliste (Bring!) | eine Liste des Adapters „Bring!“ (alles Weitere folgt daraus) | Artikel der Liste; antippen = hinzufügen (mit Vorschlägen), abhaken, entfernen, „Zuletzt verwendet“ (siehe unten) |
+| Fernseher (Samsung über SmartThings) | ein Fernseher des Adapters „SmartThings“ (alles Weitere folgt daraus) + Apps & Eingänge | Ein/Aus, was gerade läuft; Tasten wie am Fernseher (Netflix, Sky über HDMI …), große Kachel zeigt sie direkt (siehe unten) |
 | Wetter & PV-Prognose | nichts nötig (Standort aus den Systemeinstellungen); optional Dachflächen der PV-Anlage, PV-Ertrag heute, eigene Außentemperatur / Wind | Leiste über die ganze Breite: jetzt, 7 Tage, PV heute; antippen = Stundenverlauf, Details, Prognose ↔ tatsächlich (siehe unten) |
 | Wallbox | Wallbox-Instanz (versicharge) und Energie-Instanz, oder Datenpunkte selbst | antippen = Lademodus, Details (siehe unten) |
 | Überschrift | – | – |
@@ -942,6 +943,25 @@ offizielle Schnittstelle – der Adapter nutzt die der Bring!-Web-App; ändert B
 Bring! speichert Artikel unter eigenen (Schweizer) Namen, z. B. „Rüebli“ – SmartView zeigt sie in der Sprache der Liste
 („Karotten“) und schreibt neue Artikel in der Schreibweise des Katalogs („mehl“ → „Mehl“), damit Bring! sie mit Symbol
 einsortiert. Über die Kachel lassen sich nur die Befehle dieser Liste schreiben (Hinzufügen, Abhaken, Entfernen).
+
+### Fernseher (Samsung über SmartThings)
+
+Kachel „Fernseher“ steuert einen Samsung-Fernseher über den ioBroker-Adapter **SmartThings** (`smartthings`, von TA2k):
+ein- und ausschalten, Apps starten (Netflix, Prime Video, YouTube …) und Eingänge wählen (z. B. „Sky“ = Receiver an
+HDMI 4, „TV“ = eingebauter Empfänger). Die Tasten sehen aus wie die Leiste am Fernseher; eine **große Kachel** (Größe
+„groß“ oder 2 Zeilen hoch) zeigt sie direkt, sonst öffnet Antippen das Bedienfenster. Ist der Fernseher aus, schaltet
+SmartView ihn zuerst ein und schickt die App bzw. den Eingang nach ein paar Sekunden (noch einmal etwas später, falls
+der Fernseher den ersten Befehl beim Aufwachen verpasst).
+
+Im Kachel-Dialog den Fernseher wählen und unter **„Apps & Eingänge“** die Tasten zusammenstellen: Knöpfe für bekannte
+Apps (mit der Samsung-App-Nummer) und für die Eingänge, die der Fernseher meldet; dazu eigene Apps mit ihrer Nummer,
+eigene Farbe oder ein eigenes Bild je Taste, Reihenfolge mit ↑ ↓. Samsung verwendet für manche Apps je nach Baujahr
+andere Nummern – startet eine App nicht, ist meist die Nummer eine andere.
+
+Voraussetzungen: der Fernseher ist in der SmartThings-App eingerichtet, der Adapter angemeldet, und am Fernseher ist
+„Einschalten mit Mobilgerät“ aktiv (Einstellungen → Allgemein → Netzwerk → Experteneinstellungen), sonst lässt er sich
+nicht über das Netzwerk einschalten. Alles geht über die Samsung-Cloud (der ioBroker braucht Internet). Über die Kachel
+lassen sich nur die Befehle dieses Fernsehers schreiben (Ein, Aus, App, Eingang).
 
 ### Übersicht / Familienkalender
 

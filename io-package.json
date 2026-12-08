@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.99.0",
+    "version": "0.100.0",
     "news": {
+      "0.100.0": {
+          "en": "New tile Samsung TV (via the SmartThings adapter): on / off, buttons like on the TV for apps (Netflix, Prime Video …) and inputs (e.g. a receiver on HDMI); switches the TV on first when it is off",
+          "de": "Neue Kachel Fernseher (Samsung über den Adapter SmartThings): Ein / Aus, Tasten wie am Fernseher für Apps (Netflix, Prime Video …) und Eingänge (z. B. Receiver an HDMI); schaltet den Fernseher zuerst ein, wenn er aus ist"
+      },
       "0.99.0": {
         "en": "Edit mode: pages of the sidebar (phone: bar at the bottom) can be moved to any place by dragging",
         "de": "Bearbeiten-Modus: Seiten in der Seitenleiste (am Handy Leiste unten) lassen sich durch Ziehen beliebig verschieben"
