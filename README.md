@@ -927,7 +927,8 @@ z. B. „Milch, 2 Liter“; beim Tippen Vorschläge aus „Zuletzt verwendet“ 
 antippen – er wandert wie in der App zu „Zuletzt verwendet“), **ganz entfernen** (✕) und **wieder auf die Liste**
 („Zuletzt verwendet“ antippen). Was SmartView ändert, steht sofort in der Bring!-App und umgekehrt (der Adapter fragt
 alle 90 Sekunden nach, nach jeder Änderung gleich). Auf Touch-Bildschirmen ohne eigene Tastatur (Wand-PC) öffnet sich
-die Bildschirmtastatur, sobald man ins Feld tippt.
+die Bildschirmtastatur, sobald man mit dem Finger ins Feld tippt; wer mit der Maus klickt, schreibt mit der eigenen
+Tastatur (der Knopf „⌨ Bildschirmtastatur“ öffnet sie trotzdem).
 
 Voraussetzung ist der ioBroker-Adapter **Bring!** (`bring`, von foxriver76): im Admin unter Adapter suchen und
 installieren, in der Instanz die **E-Mail und das Passwort des Bring!-Kontos** eintragen. Wer sich bei Bring! mit

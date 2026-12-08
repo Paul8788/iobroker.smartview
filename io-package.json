@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.97.0",
+    "version": "0.97.1",
     "news": {
+      "0.97.1": {
+          "en": "Shopping list: the on-screen keyboard opens by itself only on a finger tap (PCs with a touch-capable screen used with the mouse keep their own keyboard)",
+          "de": "Einkaufsliste: Die Bildschirmtastatur öffnet sich nur bei einem Fingertipp von selbst (PCs mit touchfähigem Bildschirm und Maus behalten ihre eigene Tastatur)"
+      },
       "0.97.0": {
           "en": "New tile shopping list (Bring!, via the bring adapter): items on the tile, add with suggestions, tick off, remove, add again from recently used; on-screen keyboard on touch screens",
           "de": "Neue Kachel Einkaufsliste (Bring!, über den Adapter bring): Artikel auf der Kachel, hinzufügen mit Vorschlägen, abhaken, entfernen, aus „Zuletzt verwendet“ wieder hinzufügen; Bildschirmtastatur an Touch-Bildschirmen"

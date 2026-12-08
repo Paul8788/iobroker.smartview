@@ -88,10 +88,19 @@ const Users = (() => {
     const kb = el('div', 'osk');
     kb.hidden = true;
     form.after(kb);
+    let tapType = '';
     for (const i of inputs) {
       i.addEventListener('focus', () => {
         target = i;
-        if (opts.auto === false && !ownKeyboard && kb.hidden) show(true);
+      });
+      // not opening by itself: only a finger (or pen) tap opens it - PCs with a touch-capable screen used
+      // with mouse and keyboard keep their real keyboard; works again after ▾ (no new focus needed)
+      i.addEventListener('pointerdown', e => {
+        tapType = e.pointerType;
+      });
+      i.addEventListener('click', () => {
+        if (opts.auto === false && kb.hidden && (tapType === 'touch' || tapType === 'pen')) show(true);
+        tapType = '';
       });
     }
     const draw = () => {

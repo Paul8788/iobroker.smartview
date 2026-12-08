@@ -1024,6 +1024,11 @@ switches/buttons on them.
   exported: opens on input focus on touch screens without own keyboard, none at all on phones/tablets; keys fire `input`
   events; comma on the letter layer. Unit + adapter tests, Playwright with a simulated bring adapter (scratchpad
   sv/shop-demo.js: PC, touch PC with keyboard, phone, disconnected). Not yet with the owner's Bring! account.
+- 0.97.1 field: owner's bring adapter is 1.8.4 (stable repo; main.js identical to 1.9.1, bring-shopping 1.5.1 with
+  request-promise sends the same unencoded form bodies), connected, list language with translations. On the owner's normal
+  PC (Chrome reports touch points) a mouse click into the shopping field opened the on-screen keyboard -> users.js
+  `keyboard(form, {auto: false})` opens only on a click whose pointerdown was touch / pen (also after ▾ while the field keeps
+  the focus); the ⌨ button stays. Playwright (sv/shop-demo.js: touch PC tap, ▾ + re-tap, touch-capable PC with mouse).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.
