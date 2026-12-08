@@ -1864,6 +1864,18 @@ function ovWaste() {
   return first ? { ...first, text: WasteLogic.dayText(first.date, today) } : null;
 }
 
+/** what is on the shopping lists (all shopping tiles, a list shown twice counts once): {n, names} or null when empty */
+function ovShop() {
+  const seen = new Set();
+  const names = [];
+  for (const x of ovTiles(['shopping'])) {
+    if (!x.bringList || seen.has(x.bringList)) continue;
+    seen.add(x.bringList);
+    for (const it of shopList(x) || []) if (!names.includes(it.text)) names.push(it.text);
+  }
+  return names.length ? { n: names.length, names } : null;
+}
+
 /** data points of the tiles the overview shows (the tile is redrawn when one of them changes) */
 function overviewIds(t) {
   const types = [];
@@ -1871,6 +1883,7 @@ function overviewIds(t) {
   if (ovOn(t, 'ovLights')) types.push('switch', 'dimmer', 'color');
   if (ovOn(t, 'ovAlarm')) types.push('alarm');
   if (ovOn(t, 'ovApps')) types.push('appliances');
+  if (ovOn(t, 'ovShop')) types.push('shopping');
   return ovTiles(types).flatMap(x => tileIds(x));
 }
 
@@ -1982,6 +1995,11 @@ function overviewHtml(t, full) {
   if (ovOn(t, 'ovWaste')) {
     const w = ovWaste();
     if (w) lines.push(ovLine('on', 'trash', '<b>' + esc(w.text) + ':</b> ' + w.titles.map(esc).join(', ')));
+  }
+  if (ovOn(t, 'ovShop')) {
+    // only when something is to be bought (owner: "nur dass Einkäufe zu tätigen sind")
+    const sh = ovShop();
+    if (sh) lines.push(ovLine('on', 'cart', '<b>Einkaufen: ' + sh.n + ' Artikel</b> – ' + sh.names.map(esc).join(', ')));
   }
   const vals = (t.rows || []).filter(r => r.state).map(r => {
     const f = fmt({ decimals: r.decimals, unit: r.unit }, r.state);
@@ -2258,6 +2276,8 @@ function refreshShopping() {
     const sh = document.querySelector('.sheet');
     if (sh) shopSheet(sh, SV.sheet.tile);
   }
+  // the overview's "Einkaufen" line follows at once (also items ticked off a moment ago)
+  refreshOverview();
 }
 
 // ---------------- household appliances ----------------

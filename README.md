@@ -944,9 +944,10 @@ einsortiert. Über die Kachel lassen sich nur die Befehle dieser Liste schreiben
 
 Kachel „Übersicht / Familienkalender“ zeigt auf einen Blick: das **Datum**, **offene und gekippte Fenster** (mit Namen),
 **eingeschaltete Lichter**, die **Alarmanlage**, **laufende / fertige Haushaltsgeräte**, die **Müllabfuhr heute / morgen**,
+**ob etwas einzukaufen ist** („Einkaufen: 3 Artikel – Milch, Brot, Butter“, nur wenn auf der Einkaufsliste etwas steht),
 eigene **Werte** (z. B. Außentemperatur, Warmwasser) und darunter die **Termine der Familienkalender** der nächsten Tage.
-Fenster, Lichter, Alarm, Geräte und Müll kommen aus den Kacheln, die es schon gibt – nichts muss doppelt eingetragen
-werden. Jeder Teil lässt sich im Kachel-Dialog abwählen; bei Fenstern und Lichtern kann man auch nur bestimmte Kacheln
+Fenster, Lichter, Alarm, Geräte, Müll und Einkaufsliste kommen aus den Kacheln, die es schon gibt – nichts muss doppelt
+eingetragen werden. Jeder Teil lässt sich im Kachel-Dialog abwählen; bei Fenstern und Lichtern kann man auch nur bestimmte Kacheln
 anhaken. Antippen öffnet die nächsten 31 Tage, die offenen Fenster mit „seit …“ und die Taste „Kalender jetzt neu laden“.
 
 Die Termine kommen aus **Kalender-Links (iCal)** – SmartView zeigt sie nur an, ändert nichts:

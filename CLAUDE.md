@@ -1029,6 +1029,11 @@ switches/buttons on them.
   PC (Chrome reports touch points) a mouse click into the shopping field opened the on-screen keyboard -> users.js
   `keyboard(form, {auto: false})` opens only on a click whose pointerdown was touch / pen (also after ▾ while the field keeps
   the focus); the ⌨ button stays. Playwright (sv/shop-demo.js: touch PC tap, ▾ + re-tap, touch-capable PC with mouse).
+- 0.98.0: owner asked to show in the overview tile only that there is shopping to do -> overview option `ovShop` (undefined =
+  shown, like the other ov* ticks): app.js `ovShop()` = items of all shopping tiles (`shopList()`, so just ticked / added ones
+  count at once; a list in two tiles counts once by bringList), line "Einkaufen: n Artikel – names" (class on, icon cart,
+  2-line clamp) only when not empty; `overviewIds()` adds the shopping tiles' ids, `refreshShopping()` calls `refreshOverview()`.
+  Unit test + Playwright (scratchpad sv/ov-shop.js: line, tick-off at once, empty -> gone, new item from elsewhere, ovShop off).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

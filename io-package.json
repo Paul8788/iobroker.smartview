@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.97.1",
+    "version": "0.98.0",
     "news": {
+      "0.98.0": {
+          "en": "Overview tile: line \"Einkaufen: n Artikel\" with the items of the shopping list tiles, only while something is on the list (can be switched off)",
+          "de": "Übersichtskachel: Zeile „Einkaufen: n Artikel“ mit den Artikeln der Einkaufslisten-Kacheln, nur solange etwas auf der Liste steht (abwählbar)"
+      },
       "0.97.1": {
           "en": "Shopping list: the on-screen keyboard opens by itself only on a finger tap (PCs with a touch-capable screen used with the mouse keep their own keyboard)",
           "de": "Einkaufsliste: Die Bildschirmtastatur öffnet sich nur bei einem Fingertipp von selbst (PCs mit touchfähigem Bildschirm und Maus behalten ihre eigene Tastatur)"

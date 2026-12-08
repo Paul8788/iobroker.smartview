@@ -284,6 +284,7 @@ const TYPE_FIELDS = {
     ['ovAlarm', 'Alarmanlage (scharf / unscharf)', 'check', 'Aus den Alarm-Kacheln, bei mehreren Bereichen jeder Bereich.'],
     ['ovApps', 'Laufende und fertige Haushaltsgeräte', 'check', 'Aus den Haushaltsgeräte-Kacheln – Geräte, die aus sind, erscheinen nicht.'],
     ['ovWaste', 'Müllabfuhr heute / morgen', 'check', 'Aus den Müllabfuhr-Kacheln – nur wenn heute oder morgen etwas abgeholt wird.'],
+    ['ovShop', 'Einkaufsliste (nur wenn etwas draufsteht)', 'check', 'Aus den Einkaufslisten-Kacheln (Bring!): „Einkaufen: 3 Artikel – Milch, Brot, Butter“. Ist die Liste leer, erscheint keine Zeile.'],
     ['rows', 'Weitere Werte (optional)', 'rows', 'z. B. Außentemperatur, Warmwasser, Akku vom Auto – stehen als Zeile über dem Kalender.'],
   ],
   windows: [

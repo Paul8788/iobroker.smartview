@@ -114,7 +114,7 @@ test('calendar: day list (today, ongoing, past, multi-day, hide, time texts)', (
 test('calendar: overview tile in the layout (links checked, webcal, colours, parts) and hidden from users who cannot edit', () => {
     const layout = cleanLayout({
         pages: [{ id: 'start', name: 'Start', tiles: [{
-            id: 'ov', type: 'overview', label: 'Familie', ovLights: false, ovDate: true, calDays: 99, hide: 'Namenstag',
+            id: 'ov', type: 'overview', label: 'Familie', ovLights: false, ovShop: false, ovDate: true, calDays: 99, hide: 'Namenstag',
             winTiles: ['w1', 'bad id!'], lightTiles: ['l1'],
             rows: [{ label: 'Außen', state: 'knx.0.Aussentemp', unit: '°C' }],
             calSources: [
@@ -128,6 +128,7 @@ test('calendar: overview tile in the layout (links checked, webcal, colours, par
     const t = layout.pages[0].tiles[0];
     assert.equal(t.type, 'overview');
     assert.equal(t.ovLights, false);
+    assert.equal(t.ovShop, false, 'shopping line can be switched off');
     assert.equal(t.ovDate, true);
     assert.equal(t.ovWindows, undefined, 'not set = shown');
     assert.equal(t.calDays, 31);
