@@ -599,6 +599,34 @@ html[data-theme="light"] .wxi .f line { stroke: #9aa5b1; }
 .wasteerr { margin-top: 6px; font-size: 13px; color: var(--warn); }
 /* overview ("Übersicht"): status lines from other tiles, own values, family calendar */
 .tile.overview { grid-column: span 2; height: auto; overflow: visible; }
+/* shopping list (Bring!): chips on the tile, list to tick off in the sheet */
+.tile.shopping { grid-column: span 2; height: auto; overflow: visible; }
+.tile.shopping.size-l { grid-column: 1 / -1; }
+.lrow.shopping.htmlrow { display: block; }
+.shopchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.shopit { display: inline-flex; align-items: baseline; gap: 5px; padding: 5px 11px; border-radius: 999px; background: rgba(255, 255, 255, .06); border: 1px solid var(--line); font-size: 15px; line-height: 1.25; max-width: 100%; }
+.shopit small { color: var(--muted); font-size: 12px; }
+.shopit.pend { opacity: .55; border-style: dashed; }
+button.shopit { cursor: pointer; font: inherit; color: inherit; }
+.shopmore { align-self: center; color: var(--muted); font-size: 14px; padding: 0 4px; }
+.sheet .shopadd { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 6px; }
+.sheet .shopadd input { flex: 1 1 200px; min-width: 0; font-size: 17px; padding: 12px 14px; }
+.sheet .shopadd button[type="submit"] { flex: none; width: 56px; font-size: 1.6rem; line-height: 1; padding: 0; }
+.sheet .shopadd .osktoggle { flex: 1 1 100%; padding: 8px; }
+.shopsugg { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
+.shopsugg:empty { display: none; }
+.shophint { margin: 2px 0 10px; }
+.shophead { margin: 12px 2px 6px; font-weight: 600; }
+.shophead .hint { font-weight: 400; }
+.shoplist { display: flex; flex-direction: column; gap: 4px; }
+.shoprow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); cursor: pointer; user-select: none; -webkit-user-select: none; }
+.shoprow:active { background: rgba(47, 129, 247, .14); }
+.shoprow.pend { opacity: .55; cursor: default; }
+.shopbox { flex: none; width: 22px; height: 22px; border: 2px solid var(--muted); border-radius: 6px; }
+.shopname { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.shopname small { color: var(--muted); }
+.shoprow .shopdel { flex: none; width: 36px; height: 36px; font-size: 16px; color: var(--muted); }
+.shopchips.recent .shopit { font-size: 14px; }
 .tile.overview.size-l { grid-column: 1 / -1; }
 .lrow.overview.htmlrow { display: block; }
 .ovdate { font-size: 14px; font-weight: 500; color: var(--muted); white-space: nowrap; }

@@ -66,15 +66,18 @@ const Users = (() => {
   // ---------------- on-screen keyboard (touch PC in kiosk mode has none) ----------------
 
   const OSK = {
-    abc: ['1234567890ß', 'qwertzuiopü', 'asdfghjklöä', 'yxcvbnm-.'],
+    abc: ['1234567890ß', 'qwertzuiopü', 'asdfghjklöä', 'yxcvbnm,.-'],
     sym: ['1234567890', '!@#$%&*()=', '+/\\:;\'"?,_', '<>[]{}€§~^|'],
   };
 
   /** Keyboard below the login form on touch screens: opens by itself on touch devices without their own keyboard. */
-  function keyboard(form) {
+  // opts.auto false: not open by itself, only when an input is tapped (shopping list: the list should stay visible)
+  function keyboard(form, opts = {}) {
     const touch = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
     if (!touch) return;
     const ownKeyboard = /iPhone|iPad|iPod|Android|Macintosh/.test(navigator.userAgent); // phones/tablets bring their own
+    // not opening by itself (shopping list): phones and tablets get no extra button either
+    if (opts.auto === false && ownKeyboard) return;
     const inputs = [...form.querySelectorAll('input')];
     let target = inputs.find(i => i === document.activeElement) || inputs[0];
     let layer = 'abc';
@@ -85,7 +88,12 @@ const Users = (() => {
     const kb = el('div', 'osk');
     kb.hidden = true;
     form.after(kb);
-    for (const i of inputs) i.addEventListener('focus', () => (target = i));
+    for (const i of inputs) {
+      i.addEventListener('focus', () => {
+        target = i;
+        if (opts.auto === false && !ownKeyboard && kb.hidden) show(true);
+      });
+    }
     const draw = () => {
       const rows = OSK[layer].map(r => [...r].map(ch => {
         const c = shift && layer === 'abc' ? ch.toUpperCase() : ch;
@@ -130,6 +138,8 @@ const Users = (() => {
           shift = false;
           draw();
         }
+        // like typing on a real keyboard (suggestions listen to it)
+        target.dispatchEvent(new Event('input', { bubbles: true }));
         return;
       }
       const k = b.dataset.k;
@@ -142,6 +152,7 @@ const Users = (() => {
         } catch (err) {
           target.value = target.value.slice(0, -1);
         }
+        target.dispatchEvent(new Event('input', { bubbles: true }));
       } else if (k === 'shift') {
         shift = !shift;
         draw();
@@ -161,7 +172,7 @@ const Users = (() => {
       show(true);
       target.focus();
     };
-    if (!ownKeyboard) show(true);
+    if (!ownKeyboard && opts.auto !== false) show(true);
   }
 
   async function logout() {
@@ -473,5 +484,6 @@ const Users = (() => {
     draw();
   }
 
-  return { showLogin, menuItems, manage, logout, twofa, remote };
+  // keyboard: also used by the shopping list (touch PC without a keyboard)
+  return { showLogin, menuItems, manage, logout, twofa, remote, keyboard };
 })();

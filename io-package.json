@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.96.0",
+    "version": "0.97.0",
     "news": {
+      "0.97.0": {
+          "en": "New tile shopping list (Bring!, via the bring adapter): items on the tile, add with suggestions, tick off, remove, add again from recently used; on-screen keyboard on touch screens",
+          "de": "Neue Kachel Einkaufsliste (Bring!, über den Adapter bring): Artikel auf der Kachel, hinzufügen mit Vorschlägen, abhaken, entfernen, aus „Zuletzt verwendet“ wieder hinzufügen; Bildschirmtastatur an Touch-Bildschirmen"
+      },
       "0.96.0": {
         "en": "Radio tile: when the WiiM plays from an input (TV via HDMI, optical, line-in, Bluetooth …) the tile shows the input instead of the last station / song - SmartView asks the WiiM itself, data point sources.<room>",
         "de": "Webradio-Kachel: spielt der WiiM von einem Eingang (TV über HDMI, Optisch, Line-In, Bluetooth …), zeigt die Kachel den Eingang statt des letzten Senders / Liedes – SmartView fragt den WiiM selbst, Datenpunkt sources.<Raum>"

@@ -64,6 +64,7 @@ const ICON_PATHS = {
   star: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z"/>',
   gauge: '<path d="M4 18a9 9 0 1 1 16 0"/><path d="M12 14l4-5"/><circle cx="12" cy="14" r="1.2"/>',
   chart: '<path d="M4 4v16h16"/><path d="M7 15l4-5 3 3 5-6"/>',
+  cart: '<path d="M2.5 4h2.6l2.4 11h10.3l2.2-7.6H6.3"/><circle cx="9.2" cy="19.3" r="1.4"/><circle cx="16.8" cy="19.3" r="1.4"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M7.5 14h2M11 14h2M14.5 14h2M7.5 17h2M11 17h2"/>',
   // UI
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
@@ -97,7 +98,7 @@ const ICON_LABELS = {
   moon: 'Nacht', bolt: 'Strom', energy: 'Energie', camera: 'Kamera', cctv: 'Überwachungskamera', leave: 'Verlassen', arrive: 'Ankommen', away: 'Haus gesichert', contact: 'Magnetkontakt', dehum: 'Luftentfeuchter', aircon: 'Klimagerät', dome: 'Dome-Kamera', bell: 'Klingel', music: 'Musik', tv: 'TV',
   unlock: 'Schloss offen', trash: 'Mülltonne', smokedet: 'Rauchmelder', heatdet: 'Wärmemelder', callpoint: 'Handmelder', sounder: 'Sounder',
   scene: 'Szene', home: 'Haus', fire: 'Brand', water: 'Wasser', car: 'Auto', charger: 'Wallbox', vacuum: 'Saugroboter', mower: 'Mähroboter', tree: 'Garten', info: 'Info',
-  star: 'Favorit', gauge: 'Anzeige', chart: 'Verlauf', calendar: 'Kalender', washer: 'Waschmaschine', dryer: 'Trockner', dishwasher: 'Geschirrspüler', oven: 'Backofen',
+  star: 'Favorit', gauge: 'Anzeige', chart: 'Verlauf', calendar: 'Kalender', cart: 'Einkaufswagen', washer: 'Waschmaschine', dryer: 'Trockner', dishwasher: 'Geschirrspüler', oven: 'Backofen',
 };
 
 function icon(name, cls) {

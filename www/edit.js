@@ -23,6 +23,7 @@ const TYPE_LABELS = {
   waste: 'Müllabfuhr (Kalender aus der Müll App / iCal)',
   weather: 'Wetter & PV-Prognose (Vorhersage für 7 Tage)',
   overview: 'Übersicht / Familienkalender (offene Fenster, Licht, Termine …)',
+  shopping: 'Einkaufsliste (Bring!)',
   heading: 'Überschrift',
   energy: 'Energiefluss (PV, Netz, Batterie – Adapter energie)',
   gate: 'Tor / Garagentor',
@@ -265,6 +266,11 @@ const TYPE_FIELDS = {
     ['wxDays', 'Tage auf der Kachel', 'number', 'Standard 7 (heute + 6 Tage), 3 bis 7. Antippen zeigt alle Tage, den Verlauf der nächsten Stunden und die PV-Details.'],
     ['lat', 'Breitengrad (optional)', 'text', 'Leer = Standort aus den ioBroker-Systemeinstellungen (Admin → ⚙ System → Breite / Länge), z. B. 46.62'],
     ['lon', 'Längengrad (optional)', 'text', 'z. B. 14.31'],
+  ],
+  shopping: [
+    ['bringList', 'Bring!-Liste', 'bringlist', 'Die Listen kommen vom ioBroker-Adapter „Bring!“. Hinzufügen, Abhaken und Entfernen geht sofort an die Bring!-App.'],
+    ['shopMax', 'Artikel auf der Kachel', 'number', 'Standard 16 – alle stehen im Bedienfenster (Kachel antippen).'],
+    ['shopRecent', '„Zuletzt verwendet“ zum schnellen Wiederhinzufügen zeigen', 'check'],
   ],
   overview: [
     ['calSources', 'Familienkalender', 'calsrc'],
@@ -1041,6 +1047,38 @@ const Editor = (() => {
       s.appendChild(o);
     }
     s.value = value || '';
+    return s;
+  }
+
+  /** list of the Bring! adapter (value = bring.N.<list uuid>), with a short setup guide */
+  async function bringListField(box, value, label, help) {
+    const s = select([['', '(keine Liste gewählt)']], value || '');
+    const guide = document.createElement('details');
+    guide.className = 'guide';
+    guide.innerHTML = '<summary>So kommt Bring! in den ioBroker</summary><ol>' +
+      '<li>ioBroker-Admin → <b>Adapter</b> → nach <b>„Bring“</b> suchen → installieren.</li>' +
+      '<li>In der Instanz <b>bring.0</b> die E-Mail und das Passwort des Bring!-Kontos eintragen und speichern.</li>' +
+      '<li>Wer sich bei Bring! mit <b>Apple, Google oder Facebook</b> anmeldet, hat kein Passwort: in der Bring!-App unter Profil zuerst ein Passwort festlegen.</li>' +
+      '<li>Nach ein bis zwei Minuten erscheinen die Listen hier zur Auswahl (Dialog neu öffnen).</li>' +
+      '<li>Bleibt „nicht verbunden“: Firewall – der ioBroker muss <b>api.getbring.com</b> und <b>web.getbring.com</b> erreichen.</li></ol>' +
+      '<p>Bring! hat keine offizielle Schnittstelle; der Adapter nutzt die der Bring!-Web-App.</p>';
+    field(box, label, s, help);
+    box.appendChild(guide);
+    let list = [];
+    try {
+      list = (await api('energy')).bringLists || [];
+    } catch (e) {
+      // adapter not installed
+    }
+    guide.open = !list.length;
+    for (const r of list.concat(value && !list.some(r => r.id === value) ? [{ id: value, label: value + ' (nicht gefunden)' }] : [])) {
+      const o = document.createElement('option');
+      o.value = r.id;
+      o.textContent = r.label;
+      s.appendChild(o);
+    }
+    if (!value && list.length === 1) s.value = list[0].id;
+    else s.value = value || '';
     return s;
   }
 
@@ -2225,7 +2263,7 @@ const Editor = (() => {
           inputs[key] = { type: 'custom', get: () => [...picked].sort((x, y) => x - y) };
         } else if (kind === 'check') {
           // a new "Haus verlassen" tile starts with the lights ticked, a new chart with the recording
-          const c = check(label, t[key] === undefined && ((t.type === 'leave' && key === 'lightsOff') || (t.type === 'chart' && key === 'record') || (t.type === 'overview' && /^ov[A-Z]/.test(key))) ? true : t[key]);
+          const c = check(label, t[key] === undefined && ((t.type === 'leave' && key === 'lightsOff') || (t.type === 'chart' && key === 'record') || (t.type === 'overview' && /^ov[A-Z]/.test(key)) || (t.type === 'shopping' && key === 'shopRecent')) ? true : t[key]);
           body.appendChild(c);
           inputs[key] = c.input;
           if (help) {
@@ -2243,6 +2281,7 @@ const Editor = (() => {
         else if (kind === 'charger') chargerField(body, t[key], label, help).then(s => (inputs[key] = s));
         else if (kind === 'radioinst') radioField(body, t[key], label, help, !t.station).then(s => (inputs[key] = s));
         else if (kind === 'cardev') carField(body, t[key], label, help).then(s => (inputs[key] = s));
+        else if (kind === 'bringlist') bringListField(body, t[key], label, help).then(s => (inputs[key] = s));
         else if (kind === 'robotdev') robotField(body, t[key], label, help, () => inputs.robotKind).then(s => (inputs[key] = s));
         else if (kind === 'camera') cameraField(body, t[key]).then(s => (inputs[key] = s));
         else if (kind === 'planpage') inputs[key] = field(body, label, select([['', '(wählen)']].concat(SV.draft.pages.filter(p => p.type === 'plan').map(p => [p.id, p.name])), t[key] || ''), 'Zuerst eine Seite der Art „Grundriss“ anlegen. Beschriftung leer = Name der Seite. In den Seiten-Einstellungen kann die Grundriss-Seite aus der Seitenleiste ausgeblendet werden.');

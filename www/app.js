@@ -121,7 +121,7 @@ function boolTexts(role) {
   return null;
 }
 
-const DEFAULT_ICON = { weather: 'sun', overview: 'calendar', chart: 'chart', waste: 'trash', firedet: 'smokedet', car: 'car', robot: 'vacuum', color: 'bulb', appliances: 'washer', fire: 'fire', arrive: 'arrive', leave: 'leave', contact: 'contact', climate: 'dehum', radio: 'music', alarm: 'shield', wallbox: 'charger', planview: 'map', gate: 'gate', energy: 'energy', windows: 'window', html: 'grid', page: 'home', multi: 'gauge', switch: 'bulb', dimmer: 'bulb', blind: 'blind', value: 'gauge', button: 'scene', thermostat: 'thermometer', camera: 'cctv', link: 'link', heading: 'info' };
+const DEFAULT_ICON = { weather: 'sun', shopping: 'cart', overview: 'calendar', chart: 'chart', waste: 'trash', firedet: 'smokedet', car: 'car', robot: 'vacuum', color: 'bulb', appliances: 'washer', fire: 'fire', arrive: 'arrive', leave: 'leave', contact: 'contact', climate: 'dehum', radio: 'music', alarm: 'shield', wallbox: 'charger', planview: 'map', gate: 'gate', energy: 'energy', windows: 'window', html: 'grid', page: 'home', multi: 'gauge', switch: 'bulb', dimmer: 'bulb', blind: 'blind', value: 'gauge', button: 'scene', thermostat: 'thermometer', camera: 'cctv', link: 'link', heading: 'info' };
 
 function tileIcon(t) {
   // a link in edit mode (raw layout) shows the symbol of its original
@@ -162,6 +162,7 @@ function tileIds(t) {
     .concat((t.windows || []).flatMap(w => [w.state, w.tilt]))
     .concat((t.devices || []).flatMap(d => [d.state, d.remain]))
     .concat(t.type === 'overview' ? overviewIds(t) : [])
+    .concat(t.type === 'shopping' ? [t.content, t.recent, t.translation, t.count, t.connected] : [])
     .filter(Boolean);
 }
 
@@ -2020,6 +2021,245 @@ function refreshOverview() {
   }
 }
 
+// ---------------- shopping list (Bring!, adapter bring) ----------------
+
+function shopJson(id) {
+  const v = val(id);
+  if (typeof v !== 'string' || !v) return null;
+  try {
+    return JSON.parse(v);
+  } catch (e) {
+    return null;
+  }
+}
+
+/** Bring's own (Swiss German) names -> names in the list language (adapter state "translation") */
+function shopDict(t) {
+  const d = shopJson(t.translation);
+  return d && typeof d === 'object' && !Array.isArray(d) ? d : {};
+}
+
+/** items of the list (key content) or of "recently used" (key recent); null = not loaded */
+function shopItems(t, key) {
+  const v = shopJson(t[key]);
+  return Array.isArray(v) ? v.filter(x => x && typeof x.name === 'string' && x.name) : null;
+}
+
+function shopName(t, name) {
+  const d = shopDict(t);
+  return typeof d[name] === 'string' && d[name] ? d[name] : name;
+}
+
+function shopKey(t) {
+  return t._ref || (tilePage(t) + '/' + t.id);
+}
+
+/** the adapter sends values unencoded as form data: % & + = would break the request */
+function bringVal(s) {
+  return String(s).replace(/%/g, '%25').replace(/&/g, '%26').replace(/\+/g, '%2B').replace(/=/g, '%3D');
+}
+
+/** what was tapped but not yet confirmed by the next list from Bring! (at most 15 s) */
+function shopPend(t) {
+  SV.shopPend = SV.shopPend || {};
+  const k = shopKey(t);
+  const p = SV.shopPend[k] || (SV.shopPend[k] = { gone: {}, added: [] });
+  const old = Date.now() - 15000;
+  for (const n of Object.keys(p.gone)) if (p.gone[n] < old) delete p.gone[n];
+  p.added = p.added.filter(a => a.ts >= old);
+  return p;
+}
+
+/** list as shown: Bring's items without the ones just ticked off, plus the ones just added (not yet confirmed) */
+function shopList(t) {
+  const items = shopItems(t, 'content');
+  if (!items) return null;
+  const p = shopPend(t);
+  const list = items.filter(x => !p.gone[x.name]).map(x => ({ name: x.name, text: shopName(t, x.name), spec: x.specification || '' }));
+  const have = new Set(list.flatMap(x => [x.name.toLowerCase(), x.text.toLowerCase()]));
+  for (const a of p.added) {
+    if (!have.has(a.text.toLowerCase())) list.push({ name: a.text, text: a.text, spec: a.spec, pending: true });
+  }
+  return list;
+}
+
+/** "recently used": not on the list, newest first as Bring delivers them */
+function shopRecent(t) {
+  const list = shopList(t) || [];
+  const on = new Set(list.flatMap(x => [x.name.toLowerCase(), x.text.toLowerCase()]));
+  return (shopItems(t, 'recent') || []).filter(x => !on.has(x.name.toLowerCase()) && !on.has(shopName(t, x.name).toLowerCase()))
+    .map(x => ({ name: x.name, text: shopName(t, x.name), spec: x.specification || '' }));
+}
+
+function shopState(t) {
+  if (!t.bringList) return { err: 'Keine Bring!-Liste gewählt (✎ → Kachel bearbeiten)' };
+  const c = st(t.connected);
+  if (c && c.missing && st(t.content) && st(t.content).missing) return { err: 'Bring!-Adapter nicht gefunden – ist er installiert?' };
+  if (c && c.val === false) return { warn: 'Bring! nicht verbunden – Anmeldung im Bring!-Adapter prüfen' };
+  return {};
+}
+
+function shopItemHtml(x) {
+  return esc(x.text) + (x.spec ? ' <small>' + esc(x.spec) + '</small>' : '');
+}
+
+/** tile / list row: the items as chips (read only - tap opens the list) */
+function shoppingHtml(t) {
+  const s = shopState(t);
+  const list = shopList(t);
+  const max = t.shopMax || 16;
+  const n = list ? list.length : 0;
+  const sum = s.err ? '' : !list ? '…' : n ? n + ' Artikel' : 'leer';
+  let body;
+  if (s.err) body = '<div class="wasteerr">⚠ ' + esc(s.err) + '</div>';
+  else if (!list) body = '<div class="calempty">Liste wird geladen …</div>';
+  else if (!n) body = '<div class="calempty">Nichts auf der Liste ✓</div>';
+  else {
+    body = '<div class="shopchips">' + list.slice(0, max).map(x => '<span class="shopit' + (x.pending ? ' pend' : '') + '">' + shopItemHtml(x) + '</span>').join('') +
+      (n > max ? '<span class="shopmore">+ ' + (n - max) + ' weitere</span>' : '') + '</div>';
+  }
+  return '<div class="whead">' + tileIc(t) + '<span class="grow">' + esc(t.label || 'Einkaufsliste') + '</span><span class="wsum' + (n ? ' onc' : '') + '">' + esc(sum) + '</span></div>' +
+    (s.warn ? '<div class="wasteerr">⚠ ' + esc(s.warn) + '</div>' : '') + body;
+}
+
+/** suggestions while typing: recently used first, then Bring's catalogue in the list language (from the translation) */
+function shopSuggest(t, q) {
+  q = q.split(',')[0].trim().toLowerCase();
+  if (q.length < 2) return [];
+  const on = new Set((shopList(t) || []).map(x => x.text.toLowerCase()));
+  const seen = new Set();
+  const hits = [];
+  const add = text => {
+    const k = text.toLowerCase();
+    if (seen.has(k) || on.has(k) || !k.includes(q)) return;
+    seen.add(k);
+    hits.push({ text, start: k.startsWith(q) || k.split(/[\s-]/).some(w => w.startsWith(q)) });
+  };
+  for (const x of shopRecent(t)) add(x.text);
+  for (const v of Object.values(shopDict(t))) if (typeof v === 'string' && v) add(v);
+  return hits.sort((a, b) => b.start - a.start).slice(0, 8).map(h => h.text);
+}
+
+/**
+ * written name -> the catalogue's spelling ("mehl" -> "Mehl"), so Bring! knows the item (icon, sorting); the adapter only
+ * translates exact names. Unknown items start with a capital letter (nouns; the screen keyboard starts small).
+ */
+function shopSpell(t, name) {
+  const k = name.toLowerCase();
+  const known = shopRecent(t).map(x => x.text).concat(Object.values(shopDict(t))).find(v => typeof v === 'string' && v.toLowerCase() === k);
+  return known || name.charAt(0).toLocaleUpperCase('de') + name.slice(1);
+}
+
+/** add "Milch, 2 Liter" (Bring finds its own name for "Milch" through the adapter's translation) */
+function shopAdd(t, entry) {
+  const text = String(entry || '').trim();
+  if (!text || !t.add) return;
+  const name = shopSpell(t, text.split(',')[0].trim());
+  if (!name) return;
+  const spec = text.includes(',') ? text.slice(text.indexOf(',') + 1).trim() : '';
+  if (SV.me && SV.me.control === false) return toast('Nur ansehen – du darfst hier nicht schalten', true);
+  shopPend(t).added.push({ text: name, spec, ts: Date.now() });
+  send(t.add, bringVal(spec ? name + ', ' + spec : name));
+  refreshShopping();
+}
+
+/** tick off (-> recently used), remove completely, or take back from recently used; name = Bring's own name */
+function shopCmd(t, kind, name) {
+  if (!name) return;
+  if (SV.me && SV.me.control === false) return toast('Nur ansehen – du darfst hier nicht schalten', true);
+  const p = shopPend(t);
+  if (kind === 'done' || kind === 'remove') p.gone[name] = Date.now();
+  else p.added.push({ text: shopName(t, name), spec: '', ts: Date.now() });
+  send(kind === 'done' ? t.done : kind === 'remove' ? t.remove : t.readd, bringVal(name));
+  refreshShopping();
+}
+
+/** the changing part of the sheet (the input field stays while the list updates) */
+function shopDyn(t) {
+  const s = shopState(t);
+  const list = shopList(t);
+  const ro = SV.me && SV.me.control === false;
+  let html = s.err || s.warn ? '<div class="wasteerr">⚠ ' + esc(s.err || s.warn) + '</div>' : '';
+  if (!list) return html + (s.err ? '' : '<p class="hint">Liste wird geladen …</p>');
+  html += '<div class="shophead">Auf der Liste <b>' + list.length + '</b>' + (list.length && !ro ? '<span class="hint"> – antippen = erledigt</span>' : '') + '</div>';
+  html += list.length ? '<div class="shoplist">' + list.map(x => '<div class="shoprow' + (x.pending ? ' pend' : '') + '"' + (ro || x.pending ? '' : ' data-shop="done" data-n="' + esc(x.name) + '"') + '>' +
+    '<span class="shopbox"></span><span class="shopname">' + shopItemHtml(x) + '</span>' +
+    (ro || x.pending ? '' : '<button type="button" class="iconbtn shopdel" data-shop="remove" data-n="' + esc(x.name) + '" title="Ganz entfernen" aria-label="Ganz entfernen">✕</button>') + '</div>').join('') + '</div>'
+    : '<p class="calempty">Nichts auf der Liste ✓</p>';
+  const recent = t.shopRecent === false ? [] : shopRecent(t);
+  if (recent.length && !ro) {
+    html += '<div class="shophead">Zuletzt verwendet<span class="hint"> – antippen = wieder auf die Liste</span></div>' +
+      '<div class="shopchips recent">' + recent.slice(0, 30).map(x => '<button type="button" class="shopit" data-shop="readd" data-n="' + esc(x.name) + '">' + esc(x.text) + '</button>').join('') + '</div>';
+  }
+  return html;
+}
+
+/** sheet: add field (with suggestions and the on-screen keyboard), list to tick off, recently used */
+function shopSheet(sh, t) {
+  const key = shopKey(t);
+  const dyn = sh.querySelector('.shopdyn');
+  if (dyn && sh._shop === key) {
+    dyn.innerHTML = shopDyn(t);
+    return;
+  }
+  sh._shop = key;
+  const ro = SV.me && SV.me.control === false;
+  sh.innerHTML = '<h3>' + tileIc(t) + '<span class="grow">' + esc(t.label || 'Einkaufsliste') + '</span><button type="button" class="iconbtn" data-close aria-label="Schließen">' + icon('close') + '</button></h3>' +
+    (ro || !t.add ? '' : '<form class="shopadd" autocomplete="off"><input type="text" name="item" maxlength="80" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" placeholder="Artikel hinzufügen, z. B. Milch, 2 Liter" aria-label="Artikel hinzufügen">' +
+      '<button type="submit" class="primary" aria-label="Hinzufügen">+</button><div class="shopsugg"></div></form>' +
+      '<p class="hint shophint">Nach einem Komma steht die Beschreibung (Menge, Marke …). Alles wird sofort in der Bring!-App sichtbar.</p>') +
+    '<div class="shopdyn">' + shopDyn(t) + '</div>';
+  sh.querySelector('[data-close]').onclick = closeSheet;
+  const form = sh.querySelector('.shopadd');
+  if (form) {
+    const input = form.querySelector('input');
+    const sugg = sh.querySelector('.shopsugg');
+    const drawSugg = () => {
+      const list = shopSuggest(t, input.value);
+      sugg.innerHTML = list.map(x => '<button type="button" class="shopit" data-sugg="' + esc(x) + '">+ ' + esc(x) + '</button>').join('');
+    };
+    input.addEventListener('input', drawSugg);
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      shopAdd(t, input.value);
+      input.value = '';
+      drawSugg();
+    });
+    sugg.addEventListener('click', e => {
+      const b = e.target.closest('[data-sugg]');
+      if (!b) return;
+      // the description typed after the comma stays with the suggested name
+      const spec = input.value.includes(',') ? input.value.slice(input.value.indexOf(',') + 1).trim() : '';
+      shopAdd(t, b.dataset.sugg + (spec ? ', ' + spec : ''));
+      input.value = '';
+      drawSugg();
+    });
+    // touch PC on the wall: keyboard on the screen when the field is tapped
+    if (typeof Users !== 'undefined' && Users.keyboard) Users.keyboard(form, { auto: false });
+  }
+  sh.querySelector('.shopdyn').addEventListener('click', e => {
+    const b = e.target.closest('[data-shop]');
+    if (!b) return;
+    e.stopPropagation();
+    shopCmd(t, b.dataset.shop, b.dataset.n);
+  });
+}
+
+/** after a tap: tiles, rows and an open sheet show the change at once */
+function refreshShopping() {
+  for (const el of document.querySelectorAll('.tile.shopping, .lrow.shopping, .marker.shopping')) {
+    const t = findTile(el.dataset.page, el.dataset.tile);
+    if (!t) continue;
+    if (el.classList.contains('lrow')) fillRow(el, t);
+    else if (el.classList.contains('marker')) fillMarker(el, t);
+    else fillTile(el, t);
+  }
+  if (SV.sheet && SV.sheet.tile && SV.sheet.tile.type === 'shopping') {
+    const sh = document.querySelector('.sheet');
+    if (sh) shopSheet(sh, SV.sheet.tile);
+  }
+}
+
 // ---------------- household appliances ----------------
 
 /** status of each device: from the adapter (it remembers "Fertig"), else what the data point says right now */
@@ -2920,7 +3160,7 @@ function freeSpan(t, cols) {
 }
 
 /** tile types whose height follows their content (unless a height is set) */
-const AUTO_H = ['html', 'windows', 'appliances', 'waste', 'overview', 'energy', 'planview', 'chart'];
+const AUTO_H = ['html', 'windows', 'appliances', 'waste', 'overview', 'shopping', 'energy', 'planview', 'chart'];
 
 /** Columns/rows of a tile element; fixed height for normal tiles, minimum height for content tiles. */
 function sizeTile(el, t, w, h, withRow) {
@@ -3321,6 +3561,10 @@ function fillRow(el, t) {
       el.classList.add('htmlrow');
       el.innerHTML = overviewHtml(t, false);
       return;
+    case 'shopping':
+      el.classList.add('htmlrow');
+      el.innerHTML = shoppingHtml(t);
+      return;
     case 'html':
       el.classList.add('htmlrow');
       el.innerHTML = (t.label ? '<div class="hlabel">' + esc(t.label) + '</div>' : '') + '<div class="htmlhost"></div>' + warnMark(t);
@@ -3479,7 +3723,7 @@ function tileTap(t) {
     if (t.target) location.hash = encodeURIComponent(t.target);
     return;
   }
-  if (t.type === 'multi' || t.type === 'energy' || t.type === 'waste' || t.type === 'overview' || t.type === 'chart' || t.type === 'weather') return openSheet(t);
+  if (t.type === 'multi' || t.type === 'energy' || t.type === 'waste' || t.type === 'overview' || t.type === 'shopping' || t.type === 'chart' || t.type === 'weather') return openSheet(t);
   // plan tile: a tap beside the symbols opens the plan page only with the tick "openPlan"
   if (t.type === 'planview') {
     if (t.target && t.openPlan) location.hash = encodeURIComponent(t.target);
@@ -3689,6 +3933,9 @@ function fillTile(el, t) {
       break;
     case 'overview':
       html = overviewHtml(t, false);
+      break;
+    case 'shopping':
+      html = shoppingHtml(t);
       break;
     case 'multi': {
       const rows = t.rows || [];
@@ -4261,6 +4508,9 @@ function fillMarker(el, t) {
     v = n ? n + ' ' + WinLogic.words(t).open : '';
   } else if (t.type === 'overview') {
     v = overviewShort(t);
+  } else if (t.type === 'shopping') {
+    const l = shopList(t);
+    v = l ? (l.length ? l.length + ' Artikel' : 'leer') : '';
   } else if (t.type === 'weather') {
     v = weatherShort(t);
   } else if (t.type === 'waste') {
@@ -4515,6 +4765,7 @@ function fillSheet(sh, t) {
   if (t.type === 'energy') return energySheet(sh, t);
   if (t.type === 'chart') return chartSheet(sh, t);
   if (t.type === 'weather') return weatherSheet(sh, t);
+  if (t.type === 'shopping') return shopSheet(sh, t);
   let body = '';
   if (tileEntries(t)) {
     body = entriesSheet(t);

@@ -78,6 +78,7 @@ ausschalten.
 | Luftentfeuchter / Klimagerät | Ein/Aus, optional Sollwert, Ist-Feuchte / -Temperatur, Betriebsart, Lüfter, Störung / Tank voll | antippen = Ein/Aus, Soll − / +, Betriebsart, Lüfter, Zeitschaltuhr |
 | Haus verlassen | – (nutzt die anderen Kacheln) | antippen = Übersicht + offene Fenster, „Haus verlassen“ schaltet (siehe unten) |
 | Übersicht / Familienkalender | Kalender-Links (iCal), optional eigene Werte; alles andere aus den anderen Kacheln | Datum, offene Fenster, Lichter, Alarm, Geräte, Müll, Termine; antippen = 31 Tage (siehe unten) |
+| Einkaufsliste (Bring!) | eine Liste des Adapters „Bring!“ (alles Weitere folgt daraus) | Artikel der Liste; antippen = hinzufügen (mit Vorschlägen), abhaken, entfernen, „Zuletzt verwendet“ (siehe unten) |
 | Wetter & PV-Prognose | nichts nötig (Standort aus den Systemeinstellungen); optional Dachflächen der PV-Anlage, PV-Ertrag heute, eigene Außentemperatur / Wind | Leiste über die ganze Breite: jetzt, 7 Tage, PV heute; antippen = Stundenverlauf, Details, Prognose ↔ tatsächlich (siehe unten) |
 | Wallbox | Wallbox-Instanz (versicharge) und Energie-Instanz, oder Datenpunkte selbst | antippen = Lademodus, Details (siehe unten) |
 | Überschrift | – | – |
@@ -917,6 +918,26 @@ Die Termine kommen aus einem **Kalender-Link (iCal)** – bei der **Müll App** 
 Gemeinden): am PC <https://app.muellapp.com/web-reminder?channel=calendar> öffnen, Gemeinde, Adresse und Müllarten wählen,
 im Reiter „Kalender Abo/Download“ die „Adresse zum Abonnieren“ kopieren und in der Kachel einfügen. Mehrere Kalender
 (z. B. zwei Häuser) gehen in einer Kachel. Der Adapter lädt die Kalender alle 6 Stunden neu.
+
+### Einkaufsliste (Bring!)
+
+Kachel „Einkaufsliste (Bring!)“ zeigt eine Liste der Bring!-App und ändert sie direkt: Die Kachel zeigt die Artikel
+(mit Beschreibung), antippen öffnet die Liste. Dort: **hinzufügen** (Feld oben, nach einem Komma die Beschreibung,
+z. B. „Milch, 2 Liter“; beim Tippen Vorschläge aus „Zuletzt verwendet“ und dem Bring!-Katalog), **abhaken** (Artikel
+antippen – er wandert wie in der App zu „Zuletzt verwendet“), **ganz entfernen** (✕) und **wieder auf die Liste**
+(„Zuletzt verwendet“ antippen). Was SmartView ändert, steht sofort in der Bring!-App und umgekehrt (der Adapter fragt
+alle 90 Sekunden nach, nach jeder Änderung gleich). Auf Touch-Bildschirmen ohne eigene Tastatur (Wand-PC) öffnet sich
+die Bildschirmtastatur, sobald man ins Feld tippt.
+
+Voraussetzung ist der ioBroker-Adapter **Bring!** (`bring`, von foxriver76): im Admin unter Adapter suchen und
+installieren, in der Instanz die **E-Mail und das Passwort des Bring!-Kontos** eintragen. Wer sich bei Bring! mit
+Apple, Google oder Facebook anmeldet, legt vorher in der Bring!-App ein Passwort fest. Danach im Kachel-Dialog die
+Liste wählen. Die Firewall muss den ioBroker zu `api.getbring.com` und `web.getbring.com` lassen. Bring! hat keine
+offizielle Schnittstelle – der Adapter nutzt die der Bring!-Web-App; ändert Bring! sie, hilft nur ein Adapter-Update.
+
+Bring! speichert Artikel unter eigenen (Schweizer) Namen, z. B. „Rüebli“ – SmartView zeigt sie in der Sprache der Liste
+(„Karotten“) und schreibt neue Artikel in der Schreibweise des Katalogs („mehl“ → „Mehl“), damit Bring! sie mit Symbol
+einsortiert. Über die Kachel lassen sich nur die Befehle dieser Liste schreiben (Hinzufügen, Abhaken, Entfernen).
 
 ### Übersicht / Familienkalender
 

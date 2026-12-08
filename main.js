@@ -246,6 +246,7 @@ class SmartView extends utils.Adapter {
                 fireDevices: () => this.fireDevices(),
                 robotDevices: () => this.robotDevices(),
                 carDevices: () => this.carDevices(),
+                bringLists: () => this.bringLists(),
                 applianceDevices: () => this.applianceDevices(),
                 energyDay: (instance, date) => this.energyDay(instance, date),
                 history: (t, hours, end) => this.history(t, hours, end),
@@ -1721,6 +1722,23 @@ class SmartView extends utils.Adapter {
                 const text = typeof name === 'object' && name ? name.de || name.en || '' : name || '';
                 out.push({ id: p, label: `${text && text !== p.split('.')[2] ? `${text} ` : ''}(${p})` });
             }
+        }
+        return out;
+    }
+
+    /** shopping lists of the Bring! adapter (bring.N.<list uuid> with a content state), name = the list's name in Bring! */
+    async bringLists() {
+        const objs = await this.getForeignObjectsAsync('bring.*', 'state').catch(() => ({}));
+        const out = [];
+        for (const id of Object.keys(objs || {}).sort()) {
+            const m = /^(bring\.\d+)\.([\w-]+)\.content$/.exec(id);
+            if (!m) {
+                continue;
+            }
+            const ch = await this.getForeignObjectAsync(`${m[1]}.${m[2]}`).catch(() => null);
+            const name = ch && ch.common && ch.common.name;
+            const text = typeof name === 'object' && name ? name.de || name.en || '' : name || '';
+            out.push({ id: `${m[1]}.${m[2]}`, label: `${text || m[2]} (${m[1]})` });
         }
         return out;
     }

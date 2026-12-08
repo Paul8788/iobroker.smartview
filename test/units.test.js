@@ -759,3 +759,24 @@ test('backup: the data folder is registered, so iob backup / BackItUp include it
     assert.equal(require('../package.json').version, io.common.version);
     assert.ok(io.common.news[io.common.version], 'news entry for the current version');
 });
+
+test('layout: shopping tile derives every data point from the Bring! list', () => {
+    const { cleanLayout } = require('../lib/layout');
+    const L = 'bring.1.abc-DEF_9';
+    const t = cleanLayout({ pages: [{ id: 'p', name: 'P', tiles: [
+        { id: 'a', type: 'shopping', bringList: L, shopMax: 0, shopRecent: false, readd: 'javascript.0.x' },
+        { id: 'b', type: 'shopping', bringList: 'bring.0.x.content', add: 'knx.0.a' },
+    ] }] }).pages[0].tiles;
+    assert.equal(t[0].bringList, L);
+    assert.equal(t[0].readd, `${L}.saveItem`);
+    assert.equal(t[0].remove, `${L}.removeItem`);
+    assert.equal(t[0].done, `${L}.moveToRecentContent`);
+    assert.equal(t[0].recent, `${L}.recentContent`);
+    assert.equal(t[0].connected, 'bring.1.info.connection');
+    assert.equal(t[0].shopRecent, false);
+    assert.equal(t[0].shopMax, undefined);
+    // no valid list: no data points at all (not the forged one either)
+    assert.equal(t[1].bringList, undefined);
+    assert.equal(t[1].add, undefined);
+    assert.equal(t[1].content, undefined);
+});

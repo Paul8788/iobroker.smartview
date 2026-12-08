@@ -2500,3 +2500,49 @@ test('adapter: a WiiM on the TV (HDMI) gets its input data point instead of the 
     adapter.change(`${I}.rooms.wiim_wohnzimmer.title`, 'Song');
     await until(() => adapter.foreign[S].val === '' && adapter.foreign[C].val === wiim.cover);
 });
+
+test('adapter: shopping list tile (Bring!): lists found, only the list commands writable, strings written as sent', async t => {
+    const { adapter, api, port } = await startAdapter(t);
+    const L = 'bring.0.9b3ba561-02ad-4744-a737-c43a7e5b93ec';
+    adapter.objects[L] = { type: 'channel', common: { name: 'Zuhause' } };
+    adapter.add(`${L}.content`, { name: 'content', type: 'string', role: 'json', write: false }, JSON.stringify([{ name: 'Milch', specification: '2 Liter' }, { name: 'Rüebli', specification: '' }]));
+    adapter.add(`${L}.recentContent`, { name: 'recent', type: 'string', role: 'json', write: false }, JSON.stringify([{ name: 'Eier', specification: '' }]));
+    adapter.add(`${L}.translation`, { name: 'translation', type: 'string', role: 'json', write: false }, JSON.stringify({ Rüebli: 'Karotten' }));
+    adapter.add(`${L}.count`, { name: 'count', type: 'number', role: 'value', write: false }, 2);
+    for (const k of ['saveItem', 'saveItemTranslated', 'moveToRecentContent', 'removeItem']) {
+        adapter.add(`${L}.${k}`, { name: k, type: 'string', role: 'text', write: true }, '');
+    }
+    adapter.add('bring.0.info.connection', { name: 'connection', type: 'boolean', role: 'indicator.connected', write: false }, true);
+    // a second, unrelated string state must not show up as list
+    adapter.add('bring.0.info.user', { name: 'user', type: 'string', role: 'text', write: false }, 'Paul');
+
+    const lists = (await api('energy')).body.bringLists;
+    assert.deepEqual(lists, [{ id: L, label: 'Zuhause (bring.0)' }]);
+
+    // forged data points in the tile are replaced by the ones of the chosen list
+    const layout = { pages: [{ id: 'start', name: 'Start', tiles: [{ id: 'sh', type: 'shopping', bringList: L, add: 'knx.0.EG.Licht.Wohnzimmer', content: 'x.y' }] }] };
+    const saved = await api('layout', { method: 'PUT', body: JSON.stringify(layout) });
+    assert.equal(saved.status, 200);
+    const tile = saved.body.pages[0].tiles[0];
+    assert.equal(tile.add, `${L}.saveItemTranslated`);
+    assert.equal(tile.content, `${L}.content`);
+    assert.equal(tile.connected, 'bring.0.info.connection');
+
+    const c = wsClient(`ws://127.0.0.1:${port}/ws`);
+    t.after(() => c.ws.close());
+    await c.open;
+    await until(() => c.msgs.some(m => m.type === 'init'));
+    const init = c.msgs.find(m => m.type === 'init');
+    assert.deepEqual(init.writable.sort(), [`${L}.moveToRecentContent`, `${L}.removeItem`, `${L}.saveItem`, `${L}.saveItemTranslated`].sort());
+    assert.match(init.states[`${L}.content`].val, /Rüebli/);
+
+    c.ws.send(JSON.stringify({ type: 'set', id: `${L}.saveItemTranslated`, val: 'Brot, vom Bäcker' }));
+    c.ws.send(JSON.stringify({ type: 'set', id: `${L}.moveToRecentContent`, val: 'M%26Ms' }));
+    await until(() => adapter.writes.length === 2);
+    assert.deepEqual(adapter.writes, [[`${L}.saveItemTranslated`, 'Brot, vom Bäcker', false], [`${L}.moveToRecentContent`, 'M%26Ms', false]]);
+    // the list itself and the light are not writable through this tile
+    c.ws.send(JSON.stringify({ type: 'set', id: `${L}.content`, val: '[]' }));
+    c.ws.send(JSON.stringify({ type: 'set', id: 'knx.0.EG.Licht.Wohnzimmer', val: true }));
+    await until(() => c.msgs.filter(m => m.type === 'error').length === 2);
+    assert.equal(adapter.writes.length, 2);
+});

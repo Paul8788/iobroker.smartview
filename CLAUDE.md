@@ -1008,6 +1008,22 @@ switches/buttons on them.
   Stopp / pause row, big tile only ▶ (`radioStart`) + volume, TV icon; `radioRemember()` skips inputs. Streaming modes
   (AirPlay, Spotify / TIDAL Connect) left alone - a WiiM preset of a Spotify playlist plays as Spotify Connect too.
   Known: the Solcast adapter test fails right after midnight (also without this change).
+- 0.97.0: owner asked to integrate the Bring! shopping list app -> tile `shopping` via the adapter `bring` (foxriver76, 1.9.1
+  of 2025-01, read from its npm package: unofficial Bring! web API through bring-shopping 2.0.1, polls every 90 s and 1 s
+  after each command; channel bring.N.<listUuid> with content / recentContent = JSON [{name, specification}] in Bring's own
+  (Swiss German) names, translation = JSON {own name: list language name}, saveItem / saveItemTranslated ("name, spec"),
+  moveToRecentContent (its Translated variant does NOT translate - adapter bug), removeItem, count, info.connection; values go
+  UNENCODED into a form body -> app.js `bringVal()` escapes % & + =). Layout option `bringList` (editor kind `bringlist` =
+  `bringListField()` with a setup guide, list from `/api/energy` `bringLists` = main `bringLists()`); cleanTile derives ALL
+  states from it (forged fields dropped): content, recent, translation, count, connected (r), add = saveItemTranslated, done =
+  moveToRecentContent, remove = removeItem, readd = saveItem (w, raw own names). Options `shopRecent` (undefined = shown),
+  `shopMax` (tile chips, default 16). app.js: `shoppingHtml()` (chips, AUTO_H span 2), `shopSheet()` builds the form once
+  (sh._shop) and only redraws `.shopdyn` on updates (input + focus kept), `shopPend()` hides ticked / shows added items up to
+  15 s until Bring's next list, `shopSuggest()` (recent + translation values, starts-with first), `shopSpell()` (catalogue
+  spelling, else capital first letter - the adapter translates exact names only). www/users.js `keyboard(form, {auto: false})`
+  exported: opens on input focus on touch screens without own keyboard, none at all on phones/tablets; keys fire `input`
+  events; comma on the letter layer. Unit + adapter tests, Playwright with a simulated bring adapter (scratchpad
+  sv/shop-demo.js: PC, touch PC with keyboard, phone, disconnected). Not yet with the owner's Bring! account.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.
