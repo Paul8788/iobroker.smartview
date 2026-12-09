@@ -1497,17 +1497,19 @@ function wxPv(t, d) {
   const tomorrow = i >= 0 ? d.days[i + 1] || null : null;
   const end = tomorrow ? tomorrow.t : now;
   const act = t.pvToday ? wxOwn(t.pvToday, 'energy') : null;
-  let rest = WeatherLogic.pvRest(d.hours, now, end);
-  // fog / clouds the forecast did not see: the rest of today in the ratio of what really came so far
-  const adj = today ? WeatherLogic.restFactor(act, WeatherLogic.pvDone(d.hours, today.t, now)) : null;
-  if (adj !== null && rest !== null) rest = Math.round(rest * adj * 100) / 100;
+  // fog / clouds the forecast did not see: the rest of today in the ratio of what really came so far, exp = whole day
+  // as expected now (real so far + that rest; null until the real yield tells something)
+  const ex = today ? WeatherLogic.todayExpected(d.hours, today.t, now, end, act) : { rest: WeatherLogic.pvRest(d.hours, now, end), adj: null, exp: null };
   // with Solcast: which source today shows and the other one's value (comparison in the sheet)
   const srcName = x => (x && x.src === 'sc' ? 'Solcast' : 'Open-Meteo');
+  // after sunset the day is done: real / forecast again (how good the forecast was) instead of real / real
+  const over = Boolean(today && today.set && now >= today.set);
   return {
     today: today ? today.pv : null,
+    exp: over ? null : ex.exp,
     tomorrow: tomorrow ? tomorrow.pv : null,
-    rest,
-    adj,
+    rest: ex.rest,
+    adj: ex.adj,
     now: WeatherLogic.pvNow(d.hours, now),
     act,
     power: t.pvPower ? wxOwn(t.pvPower, 'power') : null,
@@ -1542,22 +1544,27 @@ function weatherHtml(t, pageId) {
     (sub.length ? '<div class="wxsub">' + esc(sub.join(' · ')) + '</div>' : '') + '</div>';
   const i0 = Math.max(0, WeatherLogic.dayIndex(d.days, now));
   const days = d.days.slice(i0, i0 + (t.wxDays || 7));
+  const p = d.pv ? wxPv(t, d) : null;
+  // today in the day strip: the whole day as expected now once the real yield tells something (same number as the PV box)
+  const dayPv = (x, k) => (k === 0 && p && p.i === i0 && p.exp !== null ? p.exp : x.pv);
   const dayBox = '<div class="wxdays">' + days.map((x, k) => '<div class="wxday' + (k === 0 ? ' today' : '') + '">' +
     '<div class="wd">' + esc(WeatherLogic.dayLabel(x.t, now)) + '</div>' + WeatherLogic.svg(x.code, 1) +
     '<div class="wt"><b>' + WeatherLogic.deg(x.max) + '</b><span>' + WeatherLogic.deg(x.min) + '</span></div>' +
     '<div class="wr">' + wxPrecip(x) + '</div>' +
-    (d.pv ? '<div class="wpv">' + WX_PANEL + WeatherLogic.fmt(x.pv) + '<small>kWh</small></div>' : '') + '</div>').join('') + '</div>';
+    (d.pv ? '<div class="wpv"' + (dayPv(x, k) !== x.pv ? ' title="Prognose für heute: ' + esc(WeatherLogic.fmt(x.pv)) + ' kWh"' : '') + '>' + WX_PANEL + WeatherLogic.fmt(dayPv(x, k)) + '<small>kWh</small></div>' : '') + '</div>').join('') + '</div>';
   let pvBox = '';
-  if (d.pv) {
-    const p = wxPv(t, d);
-    const big = p.act !== null ? WeatherLogic.fmt(p.act) + '<small> / </small>' + WeatherLogic.fmt(p.today) : WeatherLogic.fmt(p.today);
-    const pct = p.act !== null && p.today > 0 ? Math.max(0, Math.min(100, (p.act / p.today) * 100)) : null;
+  if (p) {
+    // during the day: real / expected (real so far + corrected rest) instead of the morning forecast
+    const whole = p.exp !== null ? p.exp : p.today;
+    const big = p.act !== null ? WeatherLogic.fmt(p.act) + '<small> / </small>' + WeatherLogic.fmt(whole) : WeatherLogic.fmt(whole);
+    const pct = p.act !== null && whole > 0 ? Math.max(0, Math.min(100, (p.act / whole) * 100)) : null;
     const line = [];
     if (p.rest !== null && p.rest >= 0.05) line.push('noch <b>' + WeatherLogic.fmt(p.rest) + '</b> kWh');
     if (p.power !== null && p.power >= 0.05) line.push('jetzt <b>' + WeatherLogic.fmt(p.power, p.power < 10 ? 1 : 0) + '</b> kW');
     else if (p.power === null && p.now !== null && p.now >= 0.05) line.push('jetzt ~<b>' + WeatherLogic.fmt(p.now, p.now < 10 ? 1 : 0) + '</b> kW');
-    pvBox = '<div class="wxpv"><div class="pvh">' + WX_PANEL + 'PV heute' + (p.act !== null ? ' (Ist / ' + (p.src || 'Prognose') + ')' : ' (' + (p.src || 'Prognose') + ')') + '</div>' +
-      '<div class="pvbig">' + big + '<small> kWh</small></div>' +
+    const what = p.exp !== null ? 'erwartet' : p.src || 'Prognose';
+    pvBox = '<div class="wxpv"><div class="pvh">' + WX_PANEL + 'PV heute' + (p.act !== null ? ' (Ist / ' + what + ')' : ' (' + what + ')') + '</div>' +
+      '<div class="pvbig"' + (p.exp !== null ? ' title="Prognose für heute' + (p.src ? ' (' + esc(p.src) + ')' : '') + ': ' + esc(WeatherLogic.fmt(p.today)) + ' kWh"' : '') + '>' + big + '<small> kWh</small></div>' +
       (pct !== null ? '<div class="pvbar"><i style="width:' + pct.toFixed(0) + '%"></i></div>' : '') +
       (line.length ? '<div class="pvline">' + line.join(' · ') + '</div>' : '') +
       '<div class="pvline">morgen <b>' + WeatherLogic.fmt(p.tomorrow) + '</b> kWh</div></div>';
@@ -1653,7 +1660,9 @@ function weatherSheet(sh, t) {
     if (d.pv) {
       const p = wxPv(t, d);
       const pv = [];
-      pv.push(['Heute (ganzer Tag' + (p.src ? ', ' + p.src : '') + ')', WeatherLogic.fmt(p.today) + ' kWh']);
+      if (p.exp !== null) pv.push(['Heute erwartet (bisher + angepasster Rest)', WeatherLogic.fmt(p.exp) + ' kWh']);
+      const fcLabel = p.exp !== null ? 'Prognose für heute' + (p.src ? ' (' + p.src + ')' : '') : 'Heute (ganzer Tag' + (p.src ? ', ' + p.src : '') + ')';
+      pv.push([fcLabel, WeatherLogic.fmt(p.today) + ' kWh']);
       if (p.act !== null) pv.push(['Heute bisher erzeugt', WeatherLogic.fmt(p.act) + ' kWh']);
       // rest / power only while the sun can still do something (no rows of zeros at night)
       if (p.rest !== null && p.rest >= 0.05) pv.push(['Heute noch zu erwarten' + (p.adj !== null && Math.abs(p.adj - 1) >= 0.05 ? ' (angepasst: bisher ' + Math.round(p.adj * 100) + ' % der Prognose)' : ''), WeatherLogic.fmt(p.rest) + ' kWh']);

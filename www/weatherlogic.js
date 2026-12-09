@@ -257,6 +257,22 @@
         return round(Math.max(0.1, Math.min(1.5, act / done)), 3);
     }
 
+    /**
+     * today as it goes (fog boundary: no forecast knows in the morning on which side the house will be, the real yield
+     * shows it by mid-morning): rest = forecast from now on in the ratio of what really came so far, exp = real so far +
+     * that rest - the whole day as expected now; null while nothing tells yet (no real value / < 1 kWh forecast so far).
+     * from = start of today, end = start of tomorrow, act = real yield of today (kWh)
+     */
+    function todayExpected(hours, from, now, end, act) {
+        let rest = pvRest(hours, now, end);
+        const adj = restFactor(act, pvDone(hours, from, now));
+        if (adj !== null && rest !== null) {
+            rest = round(rest * adj, 2);
+        }
+        const exp = adj !== null ? round(act + (rest || 0), 2) : null;
+        return { rest, adj, exp };
+    }
+
     /** index of today in days (by time), -1 if the data is old */
     function dayIndex(days, now) {
         for (let j = 0; j < (days || []).length; j++) {
@@ -545,7 +561,7 @@
     }
 
     return {
-        BASE, FACTOR, CODES, SOLCAST, location, planes, factor, urls, pvKw, normalize, learnFactor, dayIndex, pvNow, pvRest, pvDone, restFactor,
+        BASE, FACTOR, CODES, SOLCAST, location, planes, factor, urls, pvKw, normalize, learnFactor, dayIndex, pvNow, pvRest, pvDone, restFactor, todayExpected,
         solcastSitesUrl, solcastForecastUrl, periodMin, solcastMerge, solcastTotal, solcastSlots, withSolcast,
         info, svg, dayLabel, windDir, fmt, deg, dayKeyAt,
     };

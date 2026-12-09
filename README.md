@@ -1020,10 +1020,15 @@ neben der Prognose, und mit dem Haken **„an die echten Erträge anpassen“** 
 mit dem Verhältnis Ertrag ÷ Prognose der **guten** Tage unter den letzten 14 (oberes Viertel, 0,5 – 1,5) – Nebel oder
 Wolken, die das Wettermodell nicht gesehen hat, machen den Ertrag nur kleiner und sollen die Anlage nicht schlechter
 rechnen. Tage mit weniger als einem Viertel der Prognose (Schnee auf den Modulen, Störung) zählen gar nicht.
-Außerdem wird **„heute noch“** nach dem bisherigen Ertrag angepasst: Kam bis jetzt nur 30 % der Prognose (z. B. Nebel),
-wird auch für den Rest des Tages nur 30 % erwartet (ab 1 kWh Prognose bis jetzt).
+Außerdem passt sich **heute** im Lauf des Tages an den bisherigen Ertrag an: Kam bis jetzt nur 30 % der Prognose (z. B.
+Nebel), wird auch für den Rest des Tages nur 30 % erwartet (ab 1 kWh Prognose bis jetzt; mehr als erwartet: bis 150 %).
+Die Kachel zeigt dann **„PV heute (Ist / erwartet)“** = bisher erzeugt + angepasster Rest, auch beim Tag „Heute“ in der
+Leiste; die Prognose selbst steht im Bedienfenster („Prognose für heute“) und als Hinweis beim Darüberfahren. Nach
+Sonnenuntergang zeigt die Kachel wieder Ist / Prognose (wie gut die Prognose war).
 **Nebel / Hochnebel und Schnee auf den Modulen sagen die Wettermodelle oft nicht voraus** – am 2.12.2026 (Nebel den
-ganzen Tag, 6,9 kWh) rechneten alle 12 Modelle bei Open-Meteo 13 – 27 kWh.
+ganzen Tag, 6,9 kWh) rechneten alle 12 Modelle bei Open-Meteo 13 – 27 kWh. An der Nebelgrenze wissen weder die Modelle
+noch Solcast am Morgen, auf welcher Seite das Haus liegen wird (am 4.12.2026 sagte das Modell Hochnebel, es war klar und
+gab 23,5 kWh) – deshalb die Anpassung im Lauf des Tages.
 
 **Solcast als zweite PV-Prognose (optional, kostenlos):** Solcast verfolgt Wolken und Nebel auf Satellitenbildern und
 verbindet das mit mehreren Wettermodellen – liegt der Nebel schon da, sieht Solcast ihn für die nächsten Stunden. Für ein
@@ -1040,7 +1045,8 @@ wartet SmartView bis zum nächsten Tag (UTC). Der Schlüssel steht nur im Layout
 nicht in `weather.json`. Die **Firewall** muss den ioBroker zu `api.solcast.com.au` lassen.
 
 Für Kopfzeile, Skripte oder Logik legt SmartView die Datenpunkte `smartview.0.forecast.*` an (aus der ersten
-Wetter-Kachel): `pvToday` (heute ganzer Tag, kWh), `pvRest` (heute ab jetzt), `pvTomorrow`, `pvNow` (kW) und die Texte
+Wetter-Kachel): `pvToday` (Prognose heute ganzer Tag, kWh), `pvExpected` (heute erwartet = bisher + angepasster Rest;
+bevor der Ertrag etwas zeigt = Prognose), `pvRest` (heute ab jetzt, angepasst), `pvTomorrow`, `pvNow` (kW) und die Texte
 `today` / `tomorrow` (z. B. „Nebel −1° / −3°“).
 
 ### Von unterwegs ohne VPN (eigener VPS-Server, optional)

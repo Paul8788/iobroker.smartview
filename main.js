@@ -3365,6 +3365,7 @@ class SmartView extends utils.Adapter {
         const defs = {
             pvToday: ['PV-Prognose heute (ganzer Tag)', 'number', 'value', 'kWh'],
             pvRest: ['PV-Prognose heute ab jetzt', 'number', 'value', 'kWh'],
+            pvExpected: ['PV heute erwartet (bisher + angepasster Rest)', 'number', 'value', 'kWh'],
             pvTomorrow: ['PV-Prognose morgen', 'number', 'value', 'kWh'],
             pvNow: ['PV-Prognose Leistung jetzt', 'number', 'value.power', 'kW'],
             today: ['Wetter heute', 'string', 'text', ''],
@@ -3386,15 +3387,12 @@ class SmartView extends utils.Adapter {
         const day = k => (i >= 0 && data.days[i + k] ? data.days[i + k] : null);
         const text = d => (d ? `${WeatherLogic.info(d.code, 1).text} ${WeatherLogic.deg(d.max)} / ${WeatherLogic.deg(d.min)}` : '');
         const end = i >= 0 && data.days[i + 1] ? data.days[i + 1].t : now;
-        let rest = data.pv ? WeatherLogic.pvRest(data.hours, now, end) : null;
-        // rest of today in the ratio of what really came so far (fog the forecast did not see)
-        const adj = data.pv && day(0) ? WeatherLogic.restFactor(act, WeatherLogic.pvDone(data.hours, day(0).t, now)) : null;
-        if (adj !== null && rest !== null) {
-            rest = Math.round(rest * adj * 100) / 100;
-        }
+        // rest of today in the ratio of what really came so far (fog the forecast did not see) + the whole day as expected now
+        const ex = data.pv && day(0) ? WeatherLogic.todayExpected(data.hours, day(0).t, now, end, act) : null;
         const vals = {
             pvToday: data.pv && day(0) ? day(0).pv : null,
-            pvRest: rest,
+            pvRest: ex ? ex.rest : data.pv ? WeatherLogic.pvRest(data.hours, now, end) : null,
+            pvExpected: ex && ex.exp !== null ? ex.exp : data.pv && day(0) ? day(0).pv : null,
             pvTomorrow: data.pv && day(1) ? day(1).pv : null,
             pvNow: data.pv ? WeatherLogic.pvNow(data.hours, now) : null,
             today: text(day(0)),

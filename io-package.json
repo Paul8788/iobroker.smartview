@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.100.1",
+    "version": "0.101.0",
     "news": {
+      "0.101.0": {
+          "en": "Weather tile: PV today follows the real yield during the day (real / expected = real so far + corrected rest; the forecast in the sheet), new data point forecast.pvExpected",
+          "de": "Wetter-Kachel: PV heute passt sich im Lauf des Tages an den echten Ertrag an (Ist / erwartet = bisher + angepasster Rest; die Prognose im Bedienfenster), neuer Datenpunkt forecast.pvExpected"
+      },
       "0.100.1": {
           "en": "Radio tile: soundbar symbol instead of the TV while the WiiM plays the TV sound; new symbols soundbar and speaker",
           "de": "Radio-Kachel: Soundbar-Symbol statt Fernseher, während der WiiM den Fernsehton spielt; neue Symbole Soundbar und Lautsprecher"

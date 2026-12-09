@@ -130,6 +130,22 @@ test('weather: rest of today corrected by the real yield so far (fog)', () => {
     assert.equal(W.restFactor(20, 6), 1.5);
 });
 
+test('weather: whole day as expected now (real so far + corrected rest), both ways', () => {
+    const t0 = Date.UTC(2026, 11, 2);
+    const end = t0 + 24 * H;
+    // forecast 16 kWh: 2 kW from 8 to 16 h
+    const hours = [9, 10, 11, 12, 13, 14, 15, 16].map(h => ({ t: t0 + h * H, pv: 2 }));
+    // fog: 2.4 of 8 kWh by noon -> rest 8 x 0.3 = 2.4 -> whole day 4.8 instead of 16
+    assert.deepEqual(W.todayExpected(hours, t0, t0 + 12 * H, end, 2.4), { rest: 2.4, adj: 0.3, exp: 4.8 });
+    // clearer than forecast: 10 of 8 kWh -> rest x 1.25
+    assert.deepEqual(W.todayExpected(hours, t0, t0 + 12 * H, end, 10), { rest: 10, adj: 1.25, exp: 20 });
+    // after sunset nothing is left: expected = what came
+    assert.deepEqual(W.todayExpected(hours, t0, t0 + 20 * H, end, 6.1), { rest: null, adj: 0.381, exp: 6.1 });
+    // too early or no real value: the forecast as it is, no expectation yet
+    assert.deepEqual(W.todayExpected(hours, t0, t0 + 8.4 * H, end, 0.1), { rest: 15.2, adj: null, exp: null });
+    assert.deepEqual(W.todayExpected(hours, t0, t0 + 12 * H, end, null), { rest: 8, adj: null, exp: null });
+});
+
 test('weather: learning from the real yield (median, snow days and other settings left out)', () => {
     const hist = {
         '2026-12-01': { fc: 10, act: 8, sig: 'a' },

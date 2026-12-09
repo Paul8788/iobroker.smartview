@@ -1064,6 +1064,19 @@ switches/buttons on them.
 - 0.100.1: owner wanted a soundbar instead of the TV symbol on the radio tile (Wohnzimmer) while the WiiM plays the TV sound ->
   icons `soundbar` (box with grille on two feet) and `speaker` (in layout ICONS, choosable for any tile); radio tile on input TV
   shows `soundbar`. Playwright (scratchpad demo5.js).
+- 0.101.0: owner (9.12.2026): PV forecast "funktioniert immer noch nicht". Data 5.-8.12. (forecast -> real): Open-Meteo raw
+  12.2/12.9/20.7/8.2, Solcast 25.0/27.0/25.6/10.6, real 6.4/7.9/12.5/6.1 kWh - Solcast (5 fetches a day, satellite) was even
+  further off. Archived Open-Meteo forecasts (historical-forecast-api, from the owner's browser) 2.-8.12.: on 2.12. clear all
+  morning (real: fog, 6.9), on 4.12. low cloud / fog all day (real: clear, 23.5) - the fog boundary runs through the area,
+  no source knows in the morning on which side the house will be. Owner chose: main source back to Open-Meteo (layout
+  pvMain 'openmeteo', Solcast stays for comparison) + today following the real yield: `WeatherLogic.todayExpected(hours,
+  from, now, end, act)` = {rest (scaled by restFactor), adj, exp = act + rest} (null until >= 1 kWh forecast so far), used by
+  app.js `wxPv()` (exp null after sunset -> real / forecast again) and main `weatherStates()`. Tile: "PV heute (Ist /
+  erwartet)", big = act / exp, bar against exp, day strip "Heute" = exp (title = forecast); sheet rows "Heute erwartet
+  (bisher + angepasster Rest)" + "Prognose für heute (src)". New state `forecast.pvExpected` (exp, else the day forecast);
+  pvToday stays the forecast. Learning untouched (factor 0.61 on 9.12. after 6 days; ratio filter 0.25-2 dropped the clear
+  4.12. with 2.09). Unit test + Playwright (scratchpad wx/exp-demo.js, page clock fixed: fog 11:30 / 12:30, clear, early,
+  evening). Range display on fog days (offered as option 3) not built: Open-Meteo gave code 45 on 5 of 7 days.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.
