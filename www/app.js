@@ -3958,8 +3958,8 @@ function fillTile(el, t) {
       if (cov && big) {
         html = bg + '<div class="rnow"><img class="rcov rart" src="' + esc(cov) + '" alt="Cover"><div class="rtxt"><div class="big">' + esc(radioText(c)) + '</div>' + sub + '</div></div>' + foot + ctl;
       } else {
-        // TV sound (HDMI): TV symbol instead of the note
-        const icx = cov ? '<span class="tic"><img class="rcov rthumb" src="' + esc(cov) + '" alt="Cover"></span>' : radioSource(c) === 'TV' ? '<span class="tic">' + icon('tv') + '</span>' : ic;
+        // TV sound (HDMI): soundbar symbol instead of the note (owner: the speaker plays the TV, it is not the TV)
+        const icx = cov ? '<span class="tic"><img class="rcov rthumb" src="' + esc(cov) + '" alt="Cover"></span>' : radioSource(c) === 'TV' ? '<span class="tic">' + icon('soundbar') + '</span>' : ic;
         // a big tile shows the volume between − and + (not twice)
         html = bg + '<div class="row1">' + icx + '<span class="tval">' + esc(!ctl && vol && vol.text !== '–' && radioPlaying(c) ? vol.text + ' %' : '') + '</span></div>' +
           '<div class="big">' + esc(radioText(c)) + '</div>' + sub + foot + ctl;

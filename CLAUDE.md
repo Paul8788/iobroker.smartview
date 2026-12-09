@@ -1061,6 +1061,9 @@ switches/buttons on them.
   colour, picture, ↑ ↓; quick buttons for TvLogic.APPS and the TV's inputs). Unit + adapter tests, Playwright (scratchpad
   tv/demo.js with a simulated TV). Not yet tried on the owner's TV: whether launchApp works there, what inputSource /
   tvChannelName report while an app runs (status may then still show the last input).
+- 0.100.1: owner wanted a soundbar instead of the TV symbol on the radio tile (Wohnzimmer) while the WiiM plays the TV sound ->
+  icons `soundbar` (box with grille on two feet) and `speaker` (in layout ICONS, choosable for any tile); radio tile on input TV
+  shows `soundbar`. Playwright (scratchpad demo5.js).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

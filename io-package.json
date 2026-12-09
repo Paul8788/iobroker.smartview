@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.100.0",
+    "version": "0.100.1",
     "news": {
+      "0.100.1": {
+          "en": "Radio tile: soundbar symbol instead of the TV while the WiiM plays the TV sound; new symbols soundbar and speaker",
+          "de": "Radio-Kachel: Soundbar-Symbol statt Fernseher, während der WiiM den Fernsehton spielt; neue Symbole Soundbar und Lautsprecher"
+      },
       "0.100.0": {
           "en": "New tile Samsung TV (via the SmartThings adapter): on / off, buttons like on the TV for apps (Netflix, Prime Video …) and inputs (e.g. a receiver on HDMI); switches the TV on first when it is off",
           "de": "Neue Kachel Fernseher (Samsung über den Adapter SmartThings): Ein / Aus, Tasten wie am Fernseher für Apps (Netflix, Prime Video …) und Eingänge (z. B. Receiver an HDMI); schaltet den Fernseher zuerst ein, wenn er aus ist"
