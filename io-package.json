@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.102.2",
+    "version": "0.103.0",
     "news": {
+      "0.103.0": {
+        "en": "Robot \"vacuum, then mop\": a window first asks for the suction of run 1 and water + mop route of run 2",
+        "de": "Roboter „Saugen, dann Wischen“: zuerst ein Fenster mit Saugstärke für den 1. und Wasser + Wischroute für den 2. Durchgang"
+      },
       "0.102.2": {
         "en": "Robot window: settings now between the rooms and the clean buttons, heading \"Wie soll gereinigt werden?\"",
         "de": "Roboter-Fenster: Einstellungen stehen jetzt zwischen den Räumen und den Start-Tasten, Überschrift „Wie soll gereinigt werden?“"

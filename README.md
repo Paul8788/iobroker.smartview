@@ -171,7 +171,9 @@ Karte im Bedienfenster:
   dem Modus; ein Tipp auf Saugen / Wischen nimmt dann die zuletzt gewählte normale Stufe, sonst Normal / Mittel / Standard
   (ab 0.102.1). **Saugen, dann Wischen** (ab 0.102.0): Den Schalter dafür hat der Roboter zwar, der Roborock-Adapter
   kann ihn aber nicht setzen. Deshalb macht es SmartView mit zwei Reinigungen hintereinander: Räume antippen, „Saugen, dann
-  Wischen“ – zuerst nur Saugen, und erst wenn der Reinigungsbericht des Roboters sagt, dass das Saugen normal fertig wurde,
+  Wischen“ – ab 0.103.0 kommt zuerst ein Fenster: Saugstärke für das Saugen, Wasser und Wischroute für das Wischen
+  (vorausgewählt: die Stufen am Roboter bzw. die zuletzt gewählten), erst „Starten“ startet. Zuerst wird nur gesaugt, und erst
+  wenn der Reinigungsbericht des Roboters sagt, dass das Saugen normal fertig wurde,
   stellt SmartView auf „nur Wischen“ und schickt ihn noch einmal in dieselben Räume. Danach kommt der vorher eingestellte
   Modus zurück. Wird das Saugen von Hand abgebrochen, wird nicht gewischt. „Ablauf abbrechen“ beendet nur den Ablauf – ein
   laufender Durchgang fährt zu Ende (zum Anhalten die Stopp-Taste). Der Ablauf läuft im Adapter, also auch ohne offenes

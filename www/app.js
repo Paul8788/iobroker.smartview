@@ -1393,11 +1393,73 @@ function robotSeqStart(t) {
   const set = robotPicked(t);
   const rooms = (t.segRooms || []).filter(r => set.has(r.state)).map(r => r.state);
   if (!rooms.length) return;
-  const ids = [t.cleanMode, t.segStart, ...(t.segRooms || []).map(r => r.state)];
-  const pid = ids.find(id => SV.pinIds && SV.pinIds.has(id)) || t.cleanMode;
-  withPin(pid, pin => {
-    SV.ws.send(JSON.stringify({ type: 'robseq', key: robotKey(t), action: 'start', rooms, vac: robotModeValue(t, 'vac'), mop: robotModeValue(t, 'mop'), pin }));
-    toast('Saugen, dann Wischen: ' + (rooms.length === 1 ? '1 Raum' : rooms.length + ' Räume') + ' – zuerst wird gesaugt');
+  // first the levels of both runs (nothing goes to the robot before "Starten")
+  robotSeqAsk(t, rooms).then(lv => {
+    if (!lv) return;
+    if (!SV.ws || SV.ws.readyState !== 1) return toast('Keine Verbindung zum ioBroker', true);
+    const ids = [t.cleanMode, t.segStart, ...(t.segRooms || []).map(r => r.state)];
+    const pid = ids.find(id => SV.pinIds && SV.pinIds.has(id)) || t.cleanMode;
+    withPin(pid, pin => {
+      SV.ws.send(JSON.stringify({ type: 'robseq', key: robotKey(t), action: 'start', rooms, vac: lv.vac, mop: lv.mop, pin }));
+      toast('Saugen, dann Wischen: ' + (rooms.length === 1 ? '1 Raum' : rooms.length + ' Räume') + ' – zuerst wird gesaugt');
+    });
+  });
+}
+
+/** window before "Saugen, dann Wischen": suction for run 1, water + mop route for run 2 (preselected like robotModeValue:
+ *  the robot's level, else the last one chosen on this device, else Normal / Mittel / Standard); resolves {vac, mop} or null */
+function robotSeqAsk(t, rooms) {
+  return new Promise(resolve => {
+    const vac = robotModeValue(t, 'vac'), mop = robotModeValue(t, 'mop');
+    const pick = { fan: vac.fan_power, water: mop.water_box_mode, mop: mop.mop_mode };
+    const row = (k, label, off) => {
+      const ch = robotChoices(t, k).filter(([v]) => Number(v) !== off);
+      return ch.length ? '<div class="robsrow"><span class="robslbl">' + label + '</span><div class="robseg">' + ch.map(([v, text]) =>
+        '<button type="button" data-k="' + k + '" data-v="' + esc(v) + '"' + (Number(v) === pick[k] ? ' class="primary"' : '') + '>' + esc(text) + '</button>').join('') + '</div></div>' : '';
+    };
+    const names = (t.segRooms || []).filter(r => rooms.includes(r.state)).map(r => r.label).join(', ');
+    const ov = document.createElement('div');
+    ov.className = 'overlay seqov';
+    ov.innerHTML = '<div class="sheet seqask"><h3>' + icon('vacuum') + '<span class="grow">Saugen, dann Wischen</span><button type="button" class="iconbtn" data-close aria-label="Abbrechen">' + icon('close') + '</button></h3>' +
+      '<p class="muted seqrooms">' + esc(names) + '</p>' +
+      '<div class="seqstep"><b>1. Saugen</b>' + (row('fan', 'Saugstärke', ROB_FAN_OFF) || '<p class="muted">Saugstärke wie am Roboter eingestellt</p>') + '</div>' +
+      '<div class="seqstep"><b>2. Wischen</b>' + row('water', 'Wasser', ROB_WATER_OFF) + row('mop', 'Wischroute', null) + '</div>' +
+      '<p class="hint">Zuerst wird nur gesaugt. Ist das Saugen fertig, wischt der Roboter dieselben Räume. Danach ist am Roboter wieder eingestellt, was vorher war.</p>' +
+      '<div class="row"><button type="button" data-close>Abbrechen</button><button type="button" class="primary" data-go>Starten</button></div></div>';
+    const done = v => {
+      document.removeEventListener('keydown', key, true);
+      ov.remove();
+      resolve(v);
+    };
+    const key = e => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      done(null);
+    };
+    document.addEventListener('keydown', key, true);
+    ov.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (e.target === ov || (b && b.hasAttribute('data-close'))) return done(null);
+      if (b && b.dataset.k) {
+        pick[b.dataset.k] = Number(b.dataset.v);
+        b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('primary', x === b));
+        return;
+      }
+      if (b && b.hasAttribute('data-go')) {
+        // the levels chosen here are the "last ones" next time (when the robot itself is on SmartPlan or off)
+        const last = robotLast(t);
+        last.fan = pick.fan;
+        last.water = pick.water;
+        if (t.mop) last.mop = pick.mop;
+        try { localStorage.setItem('sv.robLast', JSON.stringify(SV.robLast)); } catch (err) { /* private mode */ }
+        done({
+          vac: { fan_power: pick.fan, mop_mode: pick.mop, water_box_mode: ROB_WATER_OFF },
+          mop: { fan_power: ROB_FAN_OFF, mop_mode: pick.mop, water_box_mode: pick.water },
+        });
+      }
+    });
+    document.body.appendChild(ov);
   });
 }
 

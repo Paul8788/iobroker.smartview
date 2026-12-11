@@ -982,6 +982,13 @@ button.shopit { cursor: pointer; font: inherit; color: inherit; }
 .robseq.bad span:not(.muted) { color: var(--warn); }
 .robseq button { padding: 6px 12px; font-size: 13px; }
 .robseqline { color: var(--accent); font-size: 12px; }
+.seqov { z-index: 1050; }
+.seqask { max-width: 480px; width: 100%; margin: auto; }
+.seqask .seqrooms { margin: 0 0 4px; }
+.seqstep { margin-top: 14px; }
+.seqstep > b { display: block; font-size: 15px; margin-bottom: 2px; }
+.seqask .row { margin-top: 14px; }
+.seqask .row button { flex: 1; }
 .histbox .chtools { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
 .histbox .chranges { display: flex; gap: 4px; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
 .histbox .iconbtn:disabled { opacity: .3; }

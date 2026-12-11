@@ -1108,6 +1108,12 @@ switches/buttons on them.
   SmartView) -> heading "Wie soll gereinigt werden?", and with rooms the settings stand between the room chips and the clean
   buttons (app.js `robotBody()`, `robotRooms(t, middle)` closes `.robrooms` before the settings, buttons in `.robrooms.robgo`);
   robots without rooms keep the settings after map/zones. Playwright (scratchpad rmap/layout-preview.js before/after).
+- 0.103.0: owner: "Saugen, dann Wischen" started at once, nothing to choose (the mode row does not matter for it and hides the
+  water row when "Saugen" is on) -> app.js `robotSeqAsk(t, rooms)`: overlay `.seqov` / `.seqask` (like askPin) with
+  "1. Saugen" Saugstärke and "2. Wischen" Wasser + Wischroute (choices from the commands' lists, off left out; preselected =
+  `robotModeValue()` vac / mop), Abbrechen / Esc / outside = nothing sent; Starten stores the picks in robotLast and sends
+  robseq with vac {fan, route, water 200} / mop {105, route, water}. Nothing goes to the robot while choosing.
+  Playwright (scratchpad rmap/seqask-preview.js, PC + phone).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.
