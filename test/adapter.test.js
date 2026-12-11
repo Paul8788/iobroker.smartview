@@ -2138,6 +2138,76 @@ test('adapter: Roborock rooms of floors.-1 (filed before the adapter knew the ma
     assert.equal(tile.mapMode, 'rooms', 'new Roborock tiles get the room map');
 });
 
+test('adapter: Roborock "Saugen, dann Wischen" - two cleanings from the page, run in the adapter, cancel, old mode back', async t => {
+    const P = 'roborock.0.Devices.abc123';
+    const { api, adapter, port } = await startAdapter(t, {}, a => {
+        a.robSeqOpts = { minute: 60, gap: 0, settle: 0, tickMs: 20 };
+        a.add(`${P}.commands.app_start`, { name: 'Start', type: 'boolean', role: 'button', write: true }, false);
+        a.add(`${P}.commands.app_segment_clean`, { name: 'Segment Cleaning', type: 'boolean', role: 'button', write: true }, false);
+        a.add(`${P}.commands.set_clean_motor_mode`, { name: 'Mode', type: 'string', role: 'value', write: true }, '');
+        a.add(`${P}.deviceStatus.state`, { name: 'State', type: 'number', states: { 8: 'Charging', 18: 'Room Clean' } }, 8);
+        a.add(`${P}.deviceStatus.in_cleaning`, { name: 'In cleaning', type: 'number' }, 0);
+        a.add(`${P}.deviceStatus.fan_power`, { name: 'Fan', type: 'number' }, 102);
+        a.add(`${P}.deviceStatus.water_box_mode`, { name: 'Water', type: 'number' }, 202);
+        a.add(`${P}.deviceStatus.mop_mode`, { name: 'Mop', type: 'number' }, 300);
+        a.add(`${P}.cleaningInfo.records.0.startTime`, { name: 'Start Time', type: 'number' }, 1700000000);
+        a.add(`${P}.cleaningInfo.records.0.finish_reason`, { name: 'finish_reason', type: 'number' }, 56);
+        a.add(`${P}.floors.0.name`, { name: 'Name', type: 'string' }, 'Map 0');
+        a.add(`${P}.floors.0.3`, { name: 'Küche', type: 'boolean', role: 'switch', write: true }, false);
+        a.add(`${P}.floors.0.6`, { name: 'Büro', type: 'boolean', role: 'switch', write: true }, true);
+    });
+    const layout = { pages: [{ id: 'a', name: 'A', tiles: [{ id: 'r', type: 'robot', robotSrc: P }, { id: 'l', type: 'switch', state: 'knx.0.EG.Licht.Wohnzimmer' }] }] };
+    const tile = (await api('layout', { method: 'PUT', body: JSON.stringify(layout) })).body.pages[0].tiles[0];
+    assert.deepEqual([tile.busy, tile.lastStart, tile.lastFinish], [`${P}.deviceStatus.in_cleaning`, `${P}.cleaningInfo.records.0.startTime`, `${P}.cleaningInfo.records.0.finish_reason`]);
+    const kueche = `${P}.floors.0.3`, buero = `${P}.floors.0.6`;
+
+    const c = wsClient(`ws://127.0.0.1:${port}/ws`);
+    t.after(() => c.ws.close());
+    await c.open;
+    await until(() => c.msgs.some(m => m.type === 'init'));
+    assert.deepEqual(c.msgs.find(m => m.type === 'init').robseq, {});
+    const seqMsg = fn => c.msgs.filter(m => m.type === 'robseq').some(m => fn(m.robseq['a/r']));
+    // not a robot tile / unknown action: refused
+    c.ws.send(JSON.stringify({ type: 'robseq', key: 'a/l', action: 'start', rooms: [kueche] }));
+    c.ws.send(JSON.stringify({ type: 'robseq', key: 'a/r', action: 'go' }));
+    await until(() => c.msgs.filter(m => m.type === 'error').length === 2);
+
+    adapter.writes.length = 0;
+    const vac = { fan_power: 103, mop_mode: 300, water_box_mode: 202 };
+    const mop = { fan_power: 103, mop_mode: 301, water_box_mode: 203 };
+    c.ws.send(JSON.stringify({ type: 'robseq', key: 'a/r', action: 'start', rooms: [kueche], vac, mop }));
+    await until(() => adapter.writes.some(w => w[0] === tile.segStart));
+    assert.deepEqual(adapter.writes, [
+        [tile.cleanMode, JSON.stringify({ fan_power: 103, mop_mode: 300, water_box_mode: 200 }), false],
+        [buero, false, false], // rooms sorted by name: Büro, Küche
+        [kueche, true, false],
+        [tile.segStart, true, false],
+    ]);
+    await until(() => seqMsg(s => s && s.step === 1 && s.phase === 'starting'));
+    // the robot cleans, comes back, writes its report: finished -> mopping follows
+    adapter.change(`${P}.deviceStatus.in_cleaning`, 3);
+    adapter.change(`${P}.deviceStatus.state`, 18);
+    await until(() => seqMsg(s => s && s.phase === 'running'));
+    adapter.writes.length = 0;
+    adapter.change(`${P}.deviceStatus.state`, 8);
+    adapter.change(`${P}.deviceStatus.in_cleaning`, 0);
+    adapter.change(`${P}.cleaningInfo.records.0.startTime`, Math.floor(Date.now() / 1000));
+    adapter.change(`${P}.cleaningInfo.records.0.finish_reason`, 56);
+    await until(() => adapter.writes.some(w => w[0] === tile.segStart));
+    assert.deepEqual(adapter.writes.map(w => w.slice(0, 2)), [
+        [tile.cleanMode, JSON.stringify({ fan_power: 105, mop_mode: 301, water_box_mode: 203 })],
+        [tile.segStart, true],
+    ], 'the room switches stand already');
+    await until(() => seqMsg(s => s && s.step === 2));
+    // cancelled before the robot left: the old mode comes back
+    adapter.writes.length = 0;
+    c.ws.send(JSON.stringify({ type: 'robseq', key: 'a/r', action: 'cancel' }));
+    await until(() => adapter.writes.length === 1);
+    assert.deepEqual(adapter.writes[0].slice(0, 2), [tile.cleanMode, JSON.stringify({ fan_power: 102, mop_mode: 300, water_box_mode: 202 })]);
+    await until(() => seqMsg(s => s && s.done && /Abgebrochen/.test(s.text)));
+    assert.equal(adapter.robSeq.runs.size, 0);
+});
+
 test('adapter: robot room map from the roborock map data (only for a robot tile the user can see)', async t => {
     const P = 'roborock.0.Devices.abc123';
     const W = 4, H = 3;

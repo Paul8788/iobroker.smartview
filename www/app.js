@@ -1313,10 +1313,69 @@ function robotRooms(t) {
   const floors = [...new Set(t.segRooms.map(r => r.floor))];
   const chip = r => '<button type="button" data-a="robroom" data-v="' + esc(r.state) + '"' + (picked.has(r.state) ? ' class="primary"' : '') + '>' + esc(r.label) + '</button>';
   const n = t.segRooms.filter(r => picked.has(r.state)).length;
+  const seq = robotSeqOk(t);
+  const run = robotSeqRun(t);
   return '<div class="robrooms"><div class="mrow"><span>Räume</span></div>' +
     floors.map(f => (f ? '<div class="robfloor muted">' + esc(f) + '</div>' : '') + '<div class="robareas">' + t.segRooms.filter(r => r.floor === f).map(chip).join('') + '</div>').join('') +
     (floors.length > 1 ? '<p class="hint">Räume einer Etage auf einmal – der Roboter muss auf dieser Etage stehen.</p>' : '') +
-    '<div class="row"><button type="button" data-a="robclean" class="primary"' + (n ? '' : ' disabled') + '>' + (n ? (n === 1 ? '1 Raum' : n + ' Räume') + ' reinigen' : 'Räume antippen, dann reinigen') + '</button></div></div>';
+    robotSeqBox(t) +
+    '<div class="row robcleanrow"><button type="button" data-a="robclean" class="primary"' + (n && !run ? '' : ' disabled') + '>' + (n ? (n === 1 ? '1 Raum' : n + ' Räume') + ' reinigen' : 'Räume antippen, dann reinigen') + '</button>' +
+    (seq && !run ? '<button type="button" data-a="robseq"' + (n ? '' : ' disabled') + ' title="Erst saugen, dann in einem zweiten Durchgang wischen">Saugen, dann Wischen</button>' : '') + '</div></div>';
+}
+
+// ---- "Saugen, dann Wischen": two cleanings one after the other, run by the adapter (lib/robotseq.js) ----
+
+/** the tile can do it: Roborock with the mode command, rooms and the fields for the cleaning report */
+function robotSeqOk(t) {
+  return Boolean(!t.noSettings && t.cleanMode && t.segStart && t.busy && t.lastStart && t.lastFinish && (t.segRooms || []).length && robotMode(t));
+}
+
+/** order of this tile: running {step, phase, text} or ended {done, ok, text} (shown 15 min), else null */
+function robotSeqState(t) {
+  return (SV.robseq || {})[robotKey(t)] || null;
+}
+
+function robotSeqRun(t) {
+  const s = robotSeqState(t);
+  return s && !s.done ? s : null;
+}
+
+function robotSeqBox(t) {
+  const s = robotSeqState(t);
+  if (!s) return '';
+  if (s.done) return '<div class="robseq ' + (s.ok ? 'ok' : 'bad') + '"><b>Saugen, dann Wischen</b><span>' + esc(s.text) + '</span></div>';
+  const ending = s.phase === 'restore';
+  return '<div class="robseq run"><b>Saugen, dann Wischen</b><span>' + esc(s.text) + '</span>' +
+    (ending ? '<span class="muted">Modus wird zurückgestellt, sobald der Roboter steht</span>' : '<button type="button" data-a="robseqstop">Ablauf abbrechen</button>') + '</div>';
+}
+
+function robotSeqStart(t) {
+  if (SV.me && SV.me.control === false) return toast('Nur ansehen – du darfst hier nicht schalten', true);
+  if (!SV.ws || SV.ws.readyState !== 1) return toast('Keine Verbindung zum ioBroker', true);
+  const set = robotPicked(t);
+  const rooms = (t.segRooms || []).filter(r => set.has(r.state)).map(r => r.state);
+  if (!rooms.length) return;
+  const ids = [t.cleanMode, t.segStart, ...(t.segRooms || []).map(r => r.state)];
+  const pid = ids.find(id => SV.pinIds && SV.pinIds.has(id)) || t.cleanMode;
+  withPin(pid, pin => {
+    SV.ws.send(JSON.stringify({ type: 'robseq', key: robotKey(t), action: 'start', rooms, vac: robotModeValue(t, 'vac'), mop: robotModeValue(t, 'mop'), pin }));
+    toast('Saugen, dann Wischen: ' + (rooms.length === 1 ? '1 Raum' : rooms.length + ' Räume') + ' – zuerst wird gesaugt');
+  });
+}
+
+/** tiles, list rows, markers and an open sheet of robots show the new order state */
+function refreshRobots() {
+  for (const el of document.querySelectorAll('.tile.robot, .lrow.robot, .marker.robot')) {
+    const t = findTile(el.dataset.page, el.dataset.tile);
+    if (!t) continue;
+    if (el.classList.contains('lrow')) fillRow(el, t);
+    else if (el.classList.contains('marker')) fillMarker(el, t);
+    else fillTile(el, t);
+  }
+  if (SV.sheet && SV.sheet.tile && SV.sheet.tile.type === 'robot') {
+    const sh = document.querySelector('.sheet');
+    if (sh) fillSheet(sh, SV.sheet.tile);
+  }
 }
 
 // ---------------- color light (RGBW) ----------------
@@ -3890,6 +3949,7 @@ function fillTile(el, t) {
       const warn = !r.error && !RobotLogic.working(t, st(t.status)) ? robotWarnings(t) : [];
       html = '<div class="row1">' + ic + '<span class="tval' + (r.error ? ' bad' : warn.length ? ' robtilewarn' : '') + '">' +
         (warn.length ? '⚠ ' + esc(warn[0]) + (warn.length > 1 ? ' +' + (warn.length - 1) : '') : esc(r.line)) + '</span></div>' +
+        (robotSeqRun(t) ? '<div class="tsub robseqline">Saugen, dann Wischen · ' + (robotSeqRun(t).phase === 'restore' ? 'Ende' : robotSeqRun(t).step + '/2') + '</div>' : '') +
         '<div class="lbl">' + esc(t.label || '') + (r.battery !== null ? ' · ' + r.battery + ' %' : '') + '</div>' + robotButtons(t, r);
       break;
     }
@@ -4154,6 +4214,12 @@ function bindControls(el, t) {
         }
         setTimeout(() => send(t.segStart, true), 1000);
         toast((set.size === 1 ? '1 Raum wird' : set.size + ' Räume werden') + ' gereinigt');
+        return;
+      }
+      if (t.type === 'robot' && a === 'robseq') return robotSeqStart(t);
+      if (t.type === 'robot' && a === 'robseqstop') {
+        if (!SV.ws || SV.ws.readyState !== 1) return toast('Keine Verbindung zum ioBroker', true);
+        SV.ws.send(JSON.stringify({ type: 'robseq', key: robotKey(t), action: 'cancel' }));
         return;
       }
       if (t.type === 'robot' && a === 'robarea') {
@@ -5452,6 +5518,9 @@ function connect() {
     } else if (msg.type === 'colors') {
       SV.colors = msg.colors || {};
       refreshColors();
+    } else if (msg.type === 'robseq') {
+      SV.robseq = msg.robseq || {};
+      refreshRobots();
     } else if (msg.type === 'dnd') {
       setDnd(msg.dnd);
     } else if (msg.type === 'locks') {
@@ -5464,6 +5533,7 @@ function connect() {
       SV.wx = msg.weather || {};
       SV.cal = msg.calendar || {};
       SV.colors = msg.colors || {};
+      SV.robseq = msg.robseq || {};
       SV.web = msg.web || null;
       SV.pending = msg.pending || {};
       SV.locks = clientLocks(msg.locks);

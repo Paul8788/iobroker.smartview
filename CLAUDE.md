@@ -1081,6 +1081,21 @@ switches/buttons on them.
   (start = 0_userdata trigger -> script -> programs.startProgram), which cleaned the Büro too -> robot option `startLabel`
   (text, max 40, editor "Beschriftung der Start-Taste") used by `robotStartLabel()` for the sheet button and the ▶ title (texts
   now escaped); owner's tile: "Daily Clean". Unit test.
+- 0.102.0: owner wanted the app's "Saugen, dann Wischen" (Roborock). The robot reports it as status `seq_type` (1 = vacuum
+  then mop; app set it, fan/water/mop unchanged), but ioBroker.roborock 0.8.0 (also main) only reads it: no command, no raw
+  command route, and set_clean_motor_mode with seq_type was answered "ok" but ignored (tried 11.12.2026). Owner chose two
+  cleanings one after the other -> `lib/robotseq.js` `RobotSequences` (main `robotSeqs()`, ws {type:'robseq', key, action
+  start|cancel, rooms, vac, mop}, server `_robseq` (tile in the user's view, control + cleanMode/segStart/all room switches
+  writable, PIN), broadcast {type:'robseq'} + init): step 1 = vac mode (water 200 forced), room switches, segStart; step 2
+  only when the robot's NEW cleaning report (`lastStart` changed vs. before the start and not older than 2 min before it,
+  20 s settle: the adapter writes startTime first and finish_reason a moment later, both only on change) has finish_reason
+  52/54-57/61/62 -> waits >= 1 min and until the dock is done (state not 6/15/22/23/26, max 15 min) -> mop mode (fan 105
+  forced), segStart; then the mode read at the start comes back once the robot is idle >= 1 min. Stop by hand (60 …) = no
+  mopping; not started within 3 min / no report 10 min after stopping / 6 h = end. Cancel ends the order only (running
+  cleaning goes on). New robot fields busy (deviceStatus.in_cleaning), lastStart / lastFinish (cleaningInfo.records.0.*) in
+  the roborock template. app.js `robotSeqOk()` (not with noSettings), button next to "… Räume reinigen" (disabled while an
+  order runs), `.robseq` box + "Ablauf abbrechen", tile line "Saugen, dann Wischen · 1/2". Orders are memory only (a
+  SmartView restart ends them). Unit + adapter tests, Playwright (scratchpad rmap/seq-preview.js). Not yet on the real robot.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

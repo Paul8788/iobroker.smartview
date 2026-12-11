@@ -972,6 +972,16 @@ button.shopit { cursor: pointer; font: inherit; color: inherit; }
 .sheet:has(.histbox.small:not([hidden])) { width: min(640px, 100%); }
 .robrooms .robfloor { font-size: 13px; margin: 8px 0 2px; }
 .robrooms button:disabled { opacity: .55; }
+.robcleanrow { flex-wrap: wrap; }
+.robcleanrow button { flex: 1 1 180px; }
+.robseq { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); font-size: 14px; }
+.robseq b { flex: 1 0 100%; font-size: 13px; color: var(--muted); font-weight: 600; }
+.robseq span { flex: 1 1 auto; }
+.robseq.run { border-color: var(--accent); }
+.robseq.ok span { color: var(--ok); }
+.robseq.bad span:not(.muted) { color: var(--warn); }
+.robseq button { padding: 6px 12px; font-size: 13px; }
+.robseqline { color: var(--accent); font-size: 12px; }
 .histbox .chtools { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
 .histbox .chranges { display: flex; gap: 4px; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
 .histbox .iconbtn:disabled { opacity: .3; }

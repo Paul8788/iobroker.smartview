@@ -29,6 +29,7 @@ const WeatherLogic = require('./www/weatherlogic');
 const Calendar = require('./lib/calendar');
 const { ColorLights } = require('./lib/colorlight');
 const { SwitchCtl } = require('./lib/switchctl');
+const { RobotSequences } = require('./lib/robotseq');
 const RobotLogic = require('./www/robotlogic');
 const RobotMap = require('./lib/robotmap');
 const CarLogic = require('./www/carlogic');
@@ -249,6 +250,8 @@ class SmartView extends utils.Adapter {
                 bringLists: () => this.bringLists(),
                 tvDevices: () => this.tvDevices(),
                 tvCommand: (tile, action, item) => this.tvCommand(tile, action, item),
+                robotSeq: (key, action, opts) => this.robotSeq(key, action, opts),
+                robotSeqStatus: () => (this.robSeq ? this.robSeq.status() : {}),
                 applianceDevices: () => this.applianceDevices(),
                 energyDay: (instance, date) => this.energyDay(instance, date),
                 history: (t, hours, end) => this.history(t, hours, end),
@@ -1219,6 +1222,9 @@ class SmartView extends utils.Adapter {
         if (this.alarmPushIds && this.alarmPushIds.has(id)) {
             this.checkAlarmPush();
         }
+        if (this.robSeq && this.robSeq.watches(id)) {
+            this.robSeq.check();
+        }
         if (this.colors) {
             // own writes (feedback, color changer) are no button presses
             this.colors.onState(id, state, Boolean(state && state.from === `system.adapter.${this.namespace}`));
@@ -1857,6 +1863,36 @@ class SmartView extends utils.Adapter {
         await this.setValue(t.on, true);
         const later = ms => setTimeout(() => this.setValue(target, value).catch(err => this.log.warn(`${what}: ${err.message}`)), ms);
         this.tvTimers.set(key, [later(this.tvWakeMs || 7000), later(this.tvAgainMs || 15000)]);
+    }
+
+    // ---------------- robot: "Saugen, dann Wischen" as two cleanings (lib/robotseq.js) ----------------
+
+    robotSeqs() {
+        if (!this.robSeq) {
+            this.robSeq = new RobotSequences(
+                {
+                    get: id => this.liveStates.get(id) || null,
+                    set: (id, val) => this.setValue(id, val, { force: true }),
+                    working: tile => RobotLogic.working(tile, this.stateInfo(tile.status)),
+                    log: this.log,
+                    changed: status => this.server && this.server.robSeqChanged && this.server.robSeqChanged(status),
+                },
+                this.robSeqOpts || {},
+            );
+        }
+        return this.robSeq;
+    }
+
+    /** from the page (server checked the tile and the rights): start {rooms, vac, mop} or cancel the order of tile `key` */
+    robotSeq(key, action, opts = {}) {
+        const t = this.tileByKey(key);
+        if (!t || t.type !== 'robot') {
+            throw new Error('Unbekannte Kachel');
+        }
+        if (action === 'cancel') {
+            return this.robotSeqs().cancel(key, opts.source);
+        }
+        return this.robotSeqs().start(key, t, opts);
     }
 
     /** car tile: empty fields from the data points found below the chosen car */
@@ -4098,6 +4134,9 @@ class SmartView extends utils.Adapter {
             }
             clearInterval(this.dndTimer);
             clearInterval(this.remoteTimer);
+            if (this.robSeq) {
+                this.robSeq.stop();
+            }
             if (this.relay) {
                 this.relay.stop();
             }

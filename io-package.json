@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.101.1",
+    "version": "0.102.0",
     "news": {
+      "0.102.0": {
+        "en": "Roborock: \"vacuum, then mop\" as two cleanings one after the other (mopping only when vacuuming finished normally), run in the adapter",
+        "de": "Roborock: „Saugen, dann Wischen“ als zwei Reinigungen hintereinander (gewischt wird nur, wenn das Saugen normal fertig wurde), läuft im Adapter"
+      },
       "0.101.1": {
         "en": "Robot tile: own text for the start button (e.g. the name of the app program it starts)",
         "de": "Roboter-Kachel: eigene Beschriftung der Start-Taste (z. B. der Name des App-Programms, das sie startet)"

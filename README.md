@@ -166,7 +166,13 @@ Karte im Bedienfenster:
   Adapters. Darüber (ab 0.95.0) der Modus **Saugen / Wischen / Saugen & Wischen** (Roborock `commands.set_clean_motor_mode`):
   „Saugen“ stellt das Wasser ab, „Wischen“ die Saugstärke; die zuletzt gewählte Stufe kommt beim Zurückschalten wieder.
   Zeilen, die zum Modus nicht passen, werden ausgeblendet. Ob ein Programm aus der Roborock-App eigene Einstellungen hat,
-  entscheidet die App. **Wartung:** Hauptbürste,
+  entscheidet die App. **Saugen, dann Wischen** (ab 0.102.0): Den Schalter dafür hat der Roboter zwar, der Roborock-Adapter
+  kann ihn aber nicht setzen. Deshalb macht es SmartView mit zwei Reinigungen hintereinander: Räume antippen, „Saugen, dann
+  Wischen“ – zuerst nur Saugen, und erst wenn der Reinigungsbericht des Roboters sagt, dass das Saugen normal fertig wurde,
+  stellt SmartView auf „nur Wischen“ und schickt ihn noch einmal in dieselben Räume. Danach kommt der vorher eingestellte
+  Modus zurück. Wird das Saugen von Hand abgebrochen, wird nicht gewischt. „Ablauf abbrechen“ beendet nur den Ablauf – ein
+  laufender Durchgang fährt zu Ende (zum Anhalten die Stopp-Taste). Der Ablauf läuft im Adapter, also auch ohne offenes
+  Fenster; ein Neustart von SmartView beendet ihn. Nicht für Programme der Roborock-App (z. B. „Daily Clean“). **Wartung:** Hauptbürste,
   Seitenbürste und Filter in % (gelb unter 25 %, rot unter 10 %) und die Station (Staubbeutel, Frischwasser, Schmutzwasser).
   Ist etwas voll oder leer bzw. unter 10 %, steht oben im Fenster eine Warnung, und die Kachel wird orange (zeigt sie statt
   des Zustands, solange der Roboter nicht arbeitet). Beides lässt sich in den Kachel-Einstellungen abschalten („nicht

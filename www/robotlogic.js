@@ -105,6 +105,10 @@
                     dockDust: `${p}.dockingStationStatus.dustBagStatus`,
                     dockClean: `${p}.dockingStationStatus.clearWaterBoxStatus`,
                     dockDirty: `${p}.dockingStationStatus.dirtyWaterBoxStatus`,
+                    // "Saugen, dann Wischen" (two cleanings, lib/robotseq.js): task running (0 = none), the newest cleaning report
+                    busy: `${p}.deviceStatus.in_cleaning`,
+                    lastStart: `${p}.cleaningInfo.records.0.startTime`,
+                    lastFinish: `${p}.cleaningInfo.records.0.finish_reason`,
                 },
                 // map: own room map from map.mapData (rooms to tap); the adapter's picture stays as mapImage
                 options: { robotKind: 'vacuum', texts: ROBOROCK_TEXTS, runAt: '5;11;16;17;18;29', mapMode: 'rooms' },
