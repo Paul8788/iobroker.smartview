@@ -1095,7 +1095,15 @@ switches/buttons on them.
   cleaning goes on). New robot fields busy (deviceStatus.in_cleaning), lastStart / lastFinish (cleaningInfo.records.0.*) in
   the roborock template. app.js `robotSeqOk()` (not with noSettings), button next to "… Räume reinigen" (disabled while an
   order runs), `.robseq` box + "Ablauf abbrechen", tile line "Saugen, dann Wischen · 1/2". Orders are memory only (a
-  SmartView restart ends them). Unit + adapter tests, Playwright (scratchpad rmap/seq-preview.js). Not yet on the real robot.
+  SmartView restart ends them). Unit + adapter tests, Playwright (scratchpad rmap/seq-preview.js). Field, confirmed (owner,
+  11.12.2026): vacuum 16:31-16:35, mop 16:38-16:41, mode restored 16:44.
+- 0.102.1 field: the robot was on SmartPlan (chosen in the app: status fan 110 / mop 306 / water 209, none of them in the
+  adapter's lists) -> the page took those as "current levels" and sent {110, 306, 200} for vacuum only. app.js `robotValid()`
+  (value in the command's common.states; no list = any > 0), `robotSmart()` (a value outside the list, suction 105 / water 200
+  = off are no SmartPlan) -> `robotMode()` 'smart' (no mode highlighted, hint `.robsmart`), `robotModeValue()` picks
+  current, else last (robotLast now keeps only list values, also mop), else 102 / 202 / 300 (or the middle of the list).
+  Seen once: after a cleaning with levels sent by SmartView the robot reported its app mode (SmartPlan) again by itself.
+  Playwright (scratchpad rmap/smart-preview.js).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

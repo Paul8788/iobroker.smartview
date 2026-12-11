@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.102.0",
+    "version": "0.102.1",
     "news": {
+      "0.102.1": {
+        "en": "Roborock: with SmartPlan chosen in the app, vacuum / mop use normal levels instead of SmartPlan values; SmartPlan is shown",
+        "de": "Roborock: ist in der App SmartPlan gewählt, nehmen Saugen / Wischen normale Stufen statt der SmartPlan-Werte; SmartPlan wird angezeigt"
+      },
       "0.102.0": {
         "en": "Roborock: \"vacuum, then mop\" as two cleanings one after the other (mopping only when vacuuming finished normally), run in the adapter",
         "de": "Roborock: „Saugen, dann Wischen“ als zwei Reinigungen hintereinander (gewischt wird nur, wenn das Saugen normal fertig wurde), läuft im Adapter"

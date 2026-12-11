@@ -166,7 +166,9 @@ Karte im Bedienfenster:
   Adapters. Darüber (ab 0.95.0) der Modus **Saugen / Wischen / Saugen & Wischen** (Roborock `commands.set_clean_motor_mode`):
   „Saugen“ stellt das Wasser ab, „Wischen“ die Saugstärke; die zuletzt gewählte Stufe kommt beim Zurückschalten wieder.
   Zeilen, die zum Modus nicht passen, werden ausgeblendet. Ob ein Programm aus der Roborock-App eigene Einstellungen hat,
-  entscheidet die App. **Saugen, dann Wischen** (ab 0.102.0): Den Schalter dafür hat der Roboter zwar, der Roborock-Adapter
+  entscheidet die App. Ist in der Roborock-App **SmartPlan** gewählt (der Roboter wählt die Stufen selbst), steht das unter
+  dem Modus; ein Tipp auf Saugen / Wischen nimmt dann die zuletzt gewählte normale Stufe, sonst Normal / Mittel / Standard
+  (ab 0.102.1). **Saugen, dann Wischen** (ab 0.102.0): Den Schalter dafür hat der Roboter zwar, der Roborock-Adapter
   kann ihn aber nicht setzen. Deshalb macht es SmartView mit zwei Reinigungen hintereinander: Räume antippen, „Saugen, dann
   Wischen“ – zuerst nur Saugen, und erst wenn der Reinigungsbericht des Roboters sagt, dass das Saugen normal fertig wurde,
   stellt SmartView auf „nur Wischen“ und schickt ihn noch einmal in dieselben Räume. Danach kommt der vorher eingestellte

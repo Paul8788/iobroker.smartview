@@ -993,10 +993,12 @@ function robotLast(t) {
   }
   const key = robotKey(t);
   const m = SV.robLast[key] || (SV.robLast[key] = {});
-  const fan = Number(robotSetting(t, 'fan')), water = Number(robotSetting(t, 'water'));
+  const fan = Number(robotSetting(t, 'fan')), water = Number(robotSetting(t, 'water')), mop = Number(robotSetting(t, 'mop'));
   let changed = false;
-  if (Number.isFinite(fan) && fan > 0 && fan !== ROB_FAN_OFF && m.fan !== fan) { m.fan = fan; changed = true; }
-  if (Number.isFinite(water) && water > 0 && water !== ROB_WATER_OFF && m.water !== water) { m.water = water; changed = true; }
+  // only levels of the lists (SmartPlan's 110 / 209 / 306 are none)
+  if (robotValid(t, 'fan', fan) && fan !== ROB_FAN_OFF && m.fan !== fan) { m.fan = fan; changed = true; }
+  if (robotValid(t, 'water', water) && water !== ROB_WATER_OFF && m.water !== water) { m.water = water; changed = true; }
+  if (t.mop && robotValid(t, 'mop', mop) && m.mop !== mop) { m.mop = mop; changed = true; }
   if (changed) {
     try { localStorage.setItem('sv.robLast', JSON.stringify(SV.robLast)); } catch (e) { /* private mode */ }
   }
@@ -1006,21 +1008,47 @@ function robotLast(t) {
 /** 'vac' | 'mop' | 'both', or null when the tile has no mode command (or it does not exist) */
 function robotMode(t) {
   if (!t.cleanMode || !st(t.cleanMode) || !t.fan || !t.water) return null;
+  if (robotSmart(t)) return 'smart';
   if (Number(robotSetting(t, 'fan')) === ROB_FAN_OFF) return 'mop';
   if (Number(robotSetting(t, 'water')) === ROB_WATER_OFF) return 'vac';
   return 'both';
 }
 
-/** JSON for set_clean_motor_mode: the chosen mode with the current / last levels and the current mop route */
+/** a level the command offers (its list); Roborock SmartPlan's 110 / 209 / 306 are in none. Without a list any number > 0 */
+function robotValid(t, k, v) {
+  const n = Number(v);
+  if (v === null || v === undefined || v === '' || !Number.isFinite(n) || n <= 0) return false;
+  const c = robotChoices(t, k);
+  return !c.length || c.some(([x]) => Number(x) === n);
+}
+
+/** the robot runs a mode the lists do not know: Roborock SmartPlan (chosen in the app, the robot picks the levels) */
+function robotSmart(t) {
+  return ['fan', 'water', 'mop'].some(k => {
+    if (!t[k]) return false;
+    const v = robotSetting(t, k);
+    if (v === null || v === undefined || v === '') return false;
+    const n = Number(v);
+    // "off" (suction 105 is not in the suction list) belongs to the modes
+    return !(k === 'fan' && n === ROB_FAN_OFF) && !(k === 'water' && n === ROB_WATER_OFF) && !robotValid(t, k, n);
+  });
+}
+
+/** JSON for set_clean_motor_mode: the chosen mode with the current / last levels and the current mop route
+ *  (levels outside the lists - SmartPlan - are not taken: last level of the list, else Normal / Mittel / Standard) */
 function robotModeValue(t, mode) {
   const last = robotLast(t);
   const fan = Number(robotSetting(t, 'fan')), water = Number(robotSetting(t, 'water')), mop = Number(robotSetting(t, 'mop'));
-  const onFan = Number.isFinite(fan) && fan > 0 && fan !== ROB_FAN_OFF ? fan : last.fan || 102;
-  const onWater = Number.isFinite(water) && water > 0 && water !== ROB_WATER_OFF ? water : last.water || 201;
+  const pick = (k, cur, off, pref) => {
+    if (robotValid(t, k, cur) && cur !== off) return cur;
+    if (robotValid(t, k, last[k]) && last[k] !== off) return last[k];
+    const c = robotChoices(t, k).map(([v]) => Number(v)).filter(v => v !== off);
+    return !c.length || c.includes(pref) ? pref : c[Math.floor((c.length - 1) / 2)];
+  };
   return {
-    fan_power: mode === 'mop' ? ROB_FAN_OFF : onFan,
-    mop_mode: Number.isFinite(mop) && mop > 0 ? mop : 300,
-    water_box_mode: mode === 'vac' ? ROB_WATER_OFF : onWater,
+    fan_power: mode === 'mop' ? ROB_FAN_OFF : pick('fan', fan, ROB_FAN_OFF, 102),
+    mop_mode: pick('mop', mop, null, 300),
+    water_box_mode: mode === 'vac' ? ROB_WATER_OFF : pick('water', water, ROB_WATER_OFF, 202),
   };
 }
 
@@ -1064,7 +1092,8 @@ function robotSettings(t) {
     return choices.length ? '<div class="robsrow"><span class="robslbl">' + label + '</span>' + seg(k, choices, String(robotSetting(t, k)), 'robset') + '</div>' : '';
   }).join('');
   // the mode as one full-width segmented row on top (no label: the heading says what it is for)
-  const modeRow = mode ? '<div class="robmode">' + seg('mode', ROB_MODES, mode, 'robmode') + '</div>' : '';
+  const modeRow = mode ? '<div class="robmode">' + seg('mode', ROB_MODES, mode, 'robmode') + '</div>' +
+    (mode === 'smart' ? '<p class="hint robsmart">SmartPlan (in der Roborock-App gewählt) – der Roboter wählt Saugstärke, Wasser und Wischroute selbst.</p>' : '') : '';
   return modeRow || rows ? '<div class="robset"><div class="mrow"><span>Einstellungen für die nächste Reinigung</span></div>' + modeRow + rows + '</div>' : '';
 }
 
