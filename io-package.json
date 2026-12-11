@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.102.1",
+    "version": "0.102.2",
     "news": {
+      "0.102.2": {
+        "en": "Robot window: settings now between the rooms and the clean buttons, heading \"Wie soll gereinigt werden?\"",
+        "de": "Roboter-Fenster: Einstellungen stehen jetzt zwischen den Räumen und den Start-Tasten, Überschrift „Wie soll gereinigt werden?“"
+      },
       "0.102.1": {
         "en": "Roborock: with SmartPlan chosen in the app, vacuum / mop use normal levels instead of SmartPlan values; SmartPlan is shown",
         "de": "Roborock: ist in der App SmartPlan gewählt, nehmen Saugen / Wischen normale Stufen statt der SmartPlan-Werte; SmartPlan wird angezeigt"

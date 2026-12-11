@@ -1094,7 +1094,7 @@ function robotSettings(t) {
   // the mode as one full-width segmented row on top (no label: the heading says what it is for)
   const modeRow = mode ? '<div class="robmode">' + seg('mode', ROB_MODES, mode, 'robmode') + '</div>' +
     (mode === 'smart' ? '<p class="hint robsmart">SmartPlan (in der Roborock-App gewählt) – der Roboter wählt Saugstärke, Wasser und Wischroute selbst.</p>' : '') : '';
-  return modeRow || rows ? '<div class="robset"><div class="mrow"><span>Einstellungen für die nächste Reinigung</span></div>' + modeRow + rows + '</div>' : '';
+  return modeRow || rows ? '<div class="robset"><div class="mrow"><span>Wie soll gereinigt werden?</span></div>' + modeRow + rows + '</div>' : '';
 }
 
 function robotMaint(t) {
@@ -1129,7 +1129,15 @@ function robotSheet(t) {
     (r.battery !== null ? '<div class="mrow"><span>Akku</span><b>' + r.battery + ' %</b></div>' : '') +
     '<div class="row robbtns">' + btn('start', robotStartLabel(t, mower), !r.working) + btn('resume', 'Nach Plan') + btn('pause', 'Pause') +
     btn('stop', 'Stopp') + btn('home', mower ? 'Parken' : 'Zur Station', r.working) + btn('homeNext', 'Parken bis Plan') + '</div>' + areas +
-    (t.mapMode === 'rooms' ? robotMap(t) + robotRooms(t) + zones : robotRooms(t) + zones + robotMap(t)) + robotSettings(t) + robotMaint(t);
+    robotBody(t, zones) + robotMaint(t);
+}
+
+/** map, rooms, settings, start: with rooms the settings stand between the rooms and the clean buttons (pick, set, start) */
+function robotBody(t, zones) {
+  const set = robotSettings(t);
+  const rooms = robotRooms(t, set);
+  const after = rooms ? '' : set;
+  return (t.mapMode === 'rooms' ? robotMap(t) + rooms + zones : rooms + zones + robotMap(t)) + after;
 }
 
 /** key of a robot tile for what the sheet keeps (picked rooms, room map); a link acts through its original */
@@ -1336,7 +1344,8 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 /** Roborock: rooms as chips (several at once), then "Räume reinigen" */
-function robotRooms(t) {
+/** rooms of the robot, then `middle` (the settings), then the clean buttons */
+function robotRooms(t, middle) {
   if (!(t.segRooms || []).length || !t.segStart) return '';
   const picked = robotPicked(t);
   const floors = [...new Set(t.segRooms.map(r => r.floor))];
@@ -1347,7 +1356,7 @@ function robotRooms(t) {
   return '<div class="robrooms"><div class="mrow"><span>Räume</span></div>' +
     floors.map(f => (f ? '<div class="robfloor muted">' + esc(f) + '</div>' : '') + '<div class="robareas">' + t.segRooms.filter(r => r.floor === f).map(chip).join('') + '</div>').join('') +
     (floors.length > 1 ? '<p class="hint">Räume einer Etage auf einmal – der Roboter muss auf dieser Etage stehen.</p>' : '') +
-    robotSeqBox(t) +
+    '</div>' + (middle || '') + '<div class="robrooms robgo">' + robotSeqBox(t) +
     '<div class="row robcleanrow"><button type="button" data-a="robclean" class="primary"' + (n && !run ? '' : ' disabled') + '>' + (n ? (n === 1 ? '1 Raum' : n + ' Räume') + ' reinigen' : 'Räume antippen, dann reinigen') + '</button>' +
     (seq && !run ? '<button type="button" data-a="robseq"' + (n ? '' : ' disabled') + ' title="Erst saugen, dann in einem zweiten Durchgang wischen">Saugen, dann Wischen</button>' : '') + '</div></div>';
 }

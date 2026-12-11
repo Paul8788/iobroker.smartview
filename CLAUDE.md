@@ -1104,6 +1104,10 @@ switches/buttons on them.
   current, else last (robotLast now keeps only list values, also mop), else 102 / 202 / 300 (or the middle of the list).
   Seen once: after a cleaning with levels sent by SmartView the robot reported its app mode (SmartPlan) again by itself.
   Playwright (scratchpad rmap/smart-preview.js).
+- 0.102.2: owner did not understand "Einstellungen für die nächste Reinigung" (meant: the cleaning he starts next from
+  SmartView) -> heading "Wie soll gereinigt werden?", and with rooms the settings stand between the room chips and the clean
+  buttons (app.js `robotBody()`, `robotRooms(t, middle)` closes `.robrooms` before the settings, buttons in `.robrooms.robgo`);
+  robots without rooms keep the settings after map/zones. Playwright (scratchpad rmap/layout-preview.js before/after).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.
