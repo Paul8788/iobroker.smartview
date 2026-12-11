@@ -1077,6 +1077,10 @@ switches/buttons on them.
   pvToday stays the forecast. Learning untouched (factor 0.61 on 9.12. after 6 days; ratio filter 0.25-2 dropped the clear
   4.12. with 2.09). Unit test + Playwright (scratchpad wx/exp-demo.js, page clock fixed: fog 11:30 / 12:30, clear, early,
   evening). Range display on fog days (offered as option 3) not built: Open-Meteo gave code 45 on 5 of 7 days.
+- 0.101.1: owner pressed "Reinigen" expecting the rooms picked on the map, but that button starts his Daily Cleaning program
+  (start = 0_userdata trigger -> script -> programs.startProgram), which cleaned the Büro too -> robot option `startLabel`
+  (text, max 40, editor "Beschriftung der Start-Taste") used by `robotStartLabel()` for the sheet button and the ▶ title (texts
+  now escaped); owner's tile: "Daily Clean". Unit test.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

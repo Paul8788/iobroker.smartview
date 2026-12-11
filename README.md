@@ -159,6 +159,8 @@ Karte im Bedienfenster:
   `floors.-1` (legt der Adapter an, solange er die Karte noch nicht kennt) lässt SmartView weg, sobald es eine echte
   Karte gibt. **Räume ausblenden:** Nummern oder Namen mit `;` getrennt, z. B. `4` für einen Rest, der sich in der
   Roborock-App nicht löschen lässt. Gereinigt werden nur Räume der Etage, auf der der Roboter gerade steht.
+  **Start-Taste:** Startet sie ein Programm der Hersteller-App (z. B. über ein Skript), kann sie in den Kachel-Einstellungen
+  eine eigene Beschriftung bekommen (ab 0.101.1, z. B. „Daily Clean“) – so ist klar, dass sie nicht die gewählten Räume reinigt.
   **Einstellungen** (ab 0.94.0, kommt mit der Vorlage): Im Bedienfenster Knöpfe für Saugstärke, Wassermenge, Wischroute und
   Durchgänge – ein Tipp stellt den Roboter sofort um, markiert ist, was er meldet. Die Knöpfe kommen aus der Werteliste des
   Adapters. Darüber (ab 0.95.0) der Modus **Saugen / Wischen / Saugen & Wischen** (Roborock `commands.set_clean_motor_mode`):

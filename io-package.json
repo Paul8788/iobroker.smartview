@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.101.0",
+    "version": "0.101.1",
     "news": {
+      "0.101.1": {
+        "en": "Robot tile: own text for the start button (e.g. the name of the app program it starts)",
+        "de": "Roboter-Kachel: eigene Beschriftung der Start-Taste (z. B. der Name des App-Programms, das sie startet)"
+      },
       "0.101.0": {
           "en": "Weather tile: PV today follows the real yield during the day (real / expected = real so far + corrected rest; the forecast in the sheet), new data point forecast.pvExpected",
           "de": "Wetter-Kachel: PV heute passt sich im Lauf des Tages an den echten Ertrag an (Ist / erwartet = bisher + angepasster Rest; die Prognose im Bedienfenster), neuer Datenpunkt forecast.pvExpected"

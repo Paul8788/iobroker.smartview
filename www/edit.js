@@ -91,6 +91,7 @@ const TYPE_FIELDS = {
     ['error', 'Fehler (optional)', 'state-r', '0 / leer = kein Fehler, sonst rot'],
     ['connected', 'Verbunden (optional)', 'state-r'],
     ['start', 'Taste: Start (Mähen / Reinigen)', 'state-w', 'Bekommt true'],
+    ['startLabel', 'Beschriftung der Start-Taste (optional)', 'text', 'z. B. „Daily Clean“, wenn die Taste ein Programm der Hersteller-App startet; leer = Reinigen / Mähen'],
     ['resume', 'Taste: Nach Plan (optional)', 'state-w'],
     ['pause', 'Taste: Pause (optional)', 'state-w'],
     ['stop', 'Taste: Stopp (optional)', 'state-w'],
