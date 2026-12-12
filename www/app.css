@@ -1018,3 +1018,68 @@ button.shopit { cursor: pointer; font: inherit; color: inherit; }
 .form .tvappsedit .rule > label { margin: 0; }
 .form .tvappsedit .rule > .buttons { grid-column: 1 / -1; }
 .form .tvquick { flex-wrap: wrap; }
+
+/* ---------------- "Sonnenbahn & Energie" (www/skylogic.js): energy panel left, picture right ---------------- */
+.tile.sky { grid-column: 1 / -1; height: calc(3 * var(--th) + 2 * var(--gap)); padding: 0; container-type: inline-size; }
+.lrow.sky.htmlrow { display: block; padding: 0; container-type: inline-size; }
+.skywrap { display: grid; grid-template-columns: minmax(220px, 30%) 1fr; height: 100%; min-height: 0; }
+.lrow.sky .skywrap { height: 340px; }
+.skypanel { padding: 12px 14px; display: flex; flex-direction: column; gap: 5px; overflow: auto; min-width: 0; border-right: 1px solid var(--line); }
+.skyscene { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.skyscene > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.skyhead { font-size: 13px; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
+.skyrow { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; column-gap: 8px; font-size: 14px; min-height: 24px; }
+.skyrow .sl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.skyrow b { font-variant-numeric: tabular-nums; font-weight: 600; }
+.skyrow .skybar { grid-column: 2 / -1; }
+.skyic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); }
+.skyrow.pv.on .skyic, .skyrow.pv.on b { color: #e0a400; }
+.skyrow.grid.imp .skyic, .skyrow.grid.imp b { color: var(--bad); }
+.skyrow.grid.exp .skyic, .skyrow.grid.exp b { color: var(--ok); }
+.skyrow.bat .skyic { color: #12a594; }
+.skyrow.cons.on .skyic { color: #8e7cf0; }
+.skybar { display: block; height: 4px; border-radius: 2px; background: rgba(128, 128, 128, .22); overflow: hidden; margin: 1px 0 3px; }
+.skybar u { display: block; height: 100%; background: #e0a400; border-radius: 2px; text-decoration: none; }
+.skyrow.bat .skybar u { background: #12a594; }
+.skytoday { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.skytoday span { display: flex; flex-direction: column; min-width: 0; }
+.skytoday small { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skytoday b { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.skyfc { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.skyfc b { color: var(--fg); font-weight: 600; }
+.skycar { all: unset; box-sizing: border-box; display: block; margin-top: auto; padding: 9px 10px; border-radius: 12px; background: rgba(128, 128, 128, .12); border: 1px solid var(--line); cursor: pointer; }
+.skycar .skycarhead { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; column-gap: 8px; }
+.skycar .skycarhead b { font-size: 18px; font-weight: 700; }
+.skycar .skybar { height: 6px; border-radius: 3px; margin: 6px 0 4px; }
+.skycar .skybar u { background: var(--ok); }
+.skycar.charging .skyic { color: var(--ok); }
+.skycar small { color: var(--muted); font-size: 12px; }
+.skysvg .skytxt { fill: #fff; font-family: inherit; font-size: 1em; font-weight: 600; paint-order: stroke; stroke: rgba(0, 0, 0, .45); stroke-width: 3px; }
+.skysvg .skytxt.small { font-size: .87em; }
+.skysvg .skytxt.chip { font-size: 13px; }
+/* movement in few steps a second (an SVG is repainted as a whole - keeps slow kiosk PCs light) */
+.skysvg .cloud { animation: skydrift 160s steps(160) infinite alternate; }
+.skysvg .cloud.c1 { animation-duration: 210s; animation-timing-function: steps(210); }
+.skysvg .cloud.c2 { animation-duration: 260s; animation-timing-function: steps(260); }
+.skysvg .rainfall { animation: skyrain 1.2s steps(6) infinite; }
+.skysvg .snowfall { animation: skysnow 8s steps(32) infinite; }
+.skysvg .cable.on { animation: skycable 1.5s steps(6) infinite; }
+.skysvg.still .cloud, .skysvg.still .rainfall, .skysvg.still .snowfall, .skysvg.still .cable { animation: none; }
+@keyframes skydrift { from { transform: translateX(-40px); } to { transform: translateX(40px); } }
+@keyframes skyrain { from { transform: translateY(-24px); } to { transform: translateY(0); } }
+@keyframes skysnow { from { transform: translateY(-40px); } to { transform: translateY(0); } }
+@keyframes skycable { to { stroke-dashoffset: -30; } }
+@media (prefers-reduced-motion: reduce) { .skysvg .cloud, .skysvg .rainfall, .skysvg .snowfall, .skysvg .cable { animation: none; } }
+/* narrow (phone): picture on top, panel below */
+@container (max-width: 620px) {
+  .skywrap { grid-template-columns: 1fr; grid-template-rows: minmax(200px, 1fr) auto; }
+  .skyscene { order: -1; min-height: 200px; }
+  .skypanel { border-right: none; border-top: 1px solid var(--line); overflow: visible; }
+  .skytoday { grid-template-columns: repeat(4, 1fr); }
+}
+@media (max-width: 699px) { .tile.sky { height: auto !important; } .tile.sky .skywrap { height: auto; } .tile.sky .skyscene { height: 230px; } }
+.sheet.skysheet { width: min(1100px, 100%); }
+.skysheet .skyhead { display: none; }
+.skysheet .skywrap.big { height: min(440px, 60vh); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin-bottom: 12px; }
+@media (max-width: 699px) { .skysheet .skyhead { display: none; }
+.skysheet .skywrap.big { height: auto; } .skysheet .skyscene { height: 240px; } }

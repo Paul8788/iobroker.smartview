@@ -539,6 +539,24 @@ Antippen öffnet die große Ansicht mit Tageskurve (‹ › blättert durch die 
 Modbus-Faktoren, die Darstellung (rund/eckig, Linien, Animation, Symbole) und die Anordnung der Symbole
 („Anordnen“ auf der Seite /flow des Adapters) stellt man im Adapter energie ein, nicht in SmartView. Größe „groß“ = volle Breite.
 
+### Sonnenbahn & Energie
+
+Kachel-Art **„Sonnenbahn & Energie“**: links ein **Energie-Fenster** (Sonne/PV, Haus, Netzbezug oder Einspeisung,
+Batterie und die Verbraucher aus dem Adapter **energie**, dazu die Tageswerte PV heute, Bezug, Einspeisung, Autarkie und
+die PV-Erwartung der Wetter-Kachel) mit einer **Karte für das Auto** (Akku in %, Reichweite, lädt / angesteckt – Tippen
+öffnet die Auto-Kachel), rechts ein **Bild mit dem Haus**: Himmel nach Tageszeit, die **Sonnenbahn von heute**
+(schon gelaufener Teil durchgezogen, der Rest gestrichelt, ↑ Aufgang und ↓ Untergang, Höchststand), die Sonne an ihrem
+Platz mit Höhe in Grad, Wolken, Nebel, Regen oder Schnee nach dem Wetter, Mond und Sterne in der Nacht, beleuchtete Fenster.
+Die PV-Felder auf dem Dach leuchten nach der aktuellen Leistung (aufgeteilt nach dem Licht auf die Dachseiten der
+Wetter-Kachel), das Auto steht vor dem Haus und hängt beim Laden am Kabel der Wallbox.
+
+Einstellungen: **Energie-Instanz** (energie.N), **Wetter-Kachel** (Wetter und Dachflächen; leer = die erste), **Auto-Kachel**
+(eine Kachel „Auto“, z. B. mit dem Tesla-Adapter) und **„Ohne Bewegung“** (Wolken, Regen, Schnee und Ladekabel bleiben
+still – für langsame Bildschirme; bewegt wird sonst nur in wenigen Schritten pro Sekunde). Die Sonnenbahn rechnet der
+Adapter aus dem Standort der ioBroker-Systemeinstellungen (der Standort selbst geht nicht an die Seite). Im freien Raster
+ist die Kachel automatisch über die ganze Breite und 3 Reihen hoch; am Handy steht das Bild oben und das Energie-Fenster
+darunter. Antippen öffnet die große Ansicht mit der Tageskurve. Das Bild ist eine eigene Zeichnung (keine Fremdgrafik).
+
 ### Verlauf / Diagramm
 
 Kachel **„Verlauf / Diagramm“**: Werte über die Zeit als Kurve, z. B. Außen- und Innentemperatur, PV-Leistung oder

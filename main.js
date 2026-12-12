@@ -34,6 +34,7 @@ const RobotLogic = require('./www/robotlogic');
 const RobotMap = require('./lib/robotmap');
 const CarLogic = require('./www/carlogic');
 const { sunTimes } = require('./lib/sun');
+const { skyInfo } = require('./lib/sky');
 const { CHOICES, LABELS, defaultType, cleanChoice, toDevice, devicesFor, toTile } = require('./lib/homekit');
 
 const CAMERA_ID = /^livecam\.\d+\.cameras\.[^.]+$/;
@@ -270,6 +271,7 @@ class SmartView extends utils.Adapter {
                 calendar: () => this.calendarInfo(),
                 calendarRefresh: () => this.refreshCalendars(true),
                 weather: () => this.weatherInfo(),
+                sky: () => this.skyData || null,
                 weatherRefresh: () => this.refreshWeather(true),
                 appAck: key => this.appAck(key),
                 colors: () => this.colorLights().status(),
@@ -858,6 +860,11 @@ class SmartView extends utils.Adapter {
         }
         const loc = this.timers && this.timers.location;
         const vals = { sunrise: '', sunset: '', today: '' };
+        // the sun's path of today for the "Sonnenbahn" tiles (only the path goes to the page, not the location)
+        this.skyData = loc ? skyInfo(Date.now(), loc.latitude, loc.longitude) : null;
+        if (this.server && this.server.skyChanged) {
+            this.server.skyChanged(this.skyData);
+        }
         if (loc) {
             const { rise, set } = sunTimes(Date.now(), loc.latitude, loc.longitude);
             vals.sunrise = hhmm(rise);

@@ -1,0 +1,429 @@
+'use strict';
+
+/*
+ * "Sonnenbahn & Energie": the picture of the tile - sky by time of day and weather, the sun's path of today with the sun's
+ * place now, the moon at night, the house with its PV roof planes and the car. Pure functions (page + unit tests), the
+ * drawing is one SVG string that the page rebuilds only when something visible changed (minute, weather, light, car).
+ *
+ * Own work for SmartView (no code of other projects). The adapter sends the path (lib/sky.js), never the location.
+ */
+(function (root, factory) {
+    if (typeof module === 'object' && module.exports) {
+        module.exports = factory();
+    } else {
+        root.SkyLogic = factory();
+    }
+})(typeof self !== 'undefined' ? self : this, function () {
+    const H = 520; // height of the picture in its own units; the width follows the tile (aspect ratio)
+    const HORIZON = 372;
+    const GROUND = 478; // front corner of the house / wheels of the car
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const r1 = v => Math.round(v * 10) / 10;
+
+    /** weather code (WMO, Open-Meteo) -> what the picture shows */
+    function kind(code) {
+        const c = Number(code);
+        if (!Number.isFinite(c)) return 'clear';
+        if (c === 45 || c === 48) return 'fog';
+        if (c >= 95) return 'storm';
+        if ((c >= 71 && c <= 77) || c === 85 || c === 86) return 'snow';
+        if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
+        if (c === 3) return 'cloudy';
+        if (c === 1 || c === 2) return 'partly';
+        return 'clear';
+    }
+
+    /** '#rrggbb' mixed: a + (b - a) * k */
+    function mix(a, b, k) {
+        const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+        const x = p(a);
+        const y = p(b);
+        return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * clamp(k, 0, 1)).toString(16).padStart(2, '0')).join('');
+    }
+
+    // sky colours (top, bottom) by the sun's elevation: night, blue hour, golden hour, day - clear / grey (overcast, fog)
+    const KEYS = [
+        { el: -12, clear: ['#070d22', '#16223f'], grey: ['#0d1220', '#1c2130'] },
+        { el: -4, clear: ['#1d2a57', '#5b4a78'], grey: ['#262b3a', '#4a4b57'] },
+        { el: 3, clear: ['#3a5da0', '#f2a66a'], grey: ['#59616f', '#a39a92'] },
+        { el: 14, clear: ['#3f7fcb', '#a8d3f4'], grey: ['#7d8996', '#c3cbd2'] },
+    ];
+
+    /** sky gradient [top, bottom] for the elevation, grey 0..1 (overcast / fog) */
+    function skyColors(el, grey) {
+        const e = Number.isFinite(el) ? el : -20;
+        let i = 0;
+        while (i < KEYS.length - 1 && e > KEYS[i + 1].el) i++;
+        const a = KEYS[i];
+        const b = KEYS[Math.min(i + 1, KEYS.length - 1)];
+        const k = a === b ? 0 : clamp((e - a.el) / (b.el - a.el), 0, 1);
+        const g = clamp(grey || 0, 0, 1);
+        return [0, 1].map(j => mix(mix(a.clear[j], b.clear[j], k), mix(a.grey[j], b.grey[j], k), g));
+    }
+
+    /** 0 (night) .. 1 (day) - for walls, ground, windows */
+    function daylight(el) {
+        return clamp(((Number.isFinite(el) ? el : -20) + 6) / 14, 0, 1);
+    }
+
+    /** sun position at `now` from the day's path [[t, az, el], …] (linear between the points); null without a path */
+    function at(path, now) {
+        if (!Array.isArray(path) || !path.length) return null;
+        if (now <= path[0][0]) return { az: path[0][1], el: path[0][2] };
+        for (let i = 1; i < path.length; i++) {
+            const [t1, az1, el1] = path[i];
+            if (now <= t1) {
+                const [t0, az0, el0] = path[i - 1];
+                const k = (now - t0) / (t1 - t0 || 1);
+                let da = az1 - az0;
+                if (da > 180) da -= 360;
+                if (da < -180) da += 360;
+                return { az: (az0 + da * k + 360) % 360, el: el0 + (el1 - el0) * k };
+            }
+        }
+        const p = path[path.length - 1];
+        return { az: p[1], el: p[2] };
+    }
+
+    /**
+     * place in the picture: east-north-east (70°) left .. west-north-west (290°) right, 0° on the horizon; `span` = the
+     * elevation at the top of the picture (from today's highest point, at least 45° - so a winter day still fills the sky)
+     */
+    function project(az, el, w, span) {
+        const x = w * 0.05 + ((clamp(az, 70, 290) - 70) / 220) * w * 0.9;
+        const y = HORIZON - (el / (span || 68)) * (HORIZON - 52);
+        return { x: r1(x), y: r1(y) };
+    }
+
+    /** elevation at the top of the picture for a day's highest point */
+    function span(top) {
+        return Math.max(45, (top && top.el ? top.el : 45) * 1.18);
+    }
+
+    /**
+     * light on a roof plane 0..1: cosine of the angle between sun and plane normal (0 when the sun is behind it or down).
+     * plane: {az (compass, south 180), tilt}
+     */
+    function planeLight(sun, plane) {
+        if (!sun || sun.el <= 0) return 0;
+        const R = Math.PI / 180;
+        const tilt = (Number(plane.tilt) || 0) * R;
+        const c = Math.sin(sun.el * R) * Math.cos(tilt) + Math.cos(sun.el * R) * Math.sin(tilt) * Math.cos((sun.az - plane.az) * R);
+        return clamp(c, 0, 1);
+    }
+
+    /** the moon's lit part as a path (phase 0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter) */
+    function moonPath(cx, cy, r, phase) {
+        const p = ((Number(phase) % 1) + 1) % 1;
+        const rx = r1(Math.abs(Math.cos(2 * Math.PI * p)) * r);
+        const top = cx + ' ' + r1(cy - r);
+        const bottom = cx + ' ' + r1(cy + r);
+        if (p < 0.5) {
+            // waxing: right limb lit, terminator right of the centre while crescent
+            return 'M' + top + 'A' + r + ' ' + r + ' 0 0 1 ' + bottom + 'A' + rx + ' ' + r + ' 0 0 ' + (p < 0.25 ? 0 : 1) + ' ' + top + 'Z';
+        }
+        return 'M' + top + 'A' + r + ' ' + r + ' 0 0 0 ' + bottom + 'A' + rx + ' ' + r + ' 0 0 ' + (p > 0.75 ? 1 : 0) + ' ' + top + 'Z';
+    }
+
+    /** "07:41" */
+    function hhmm(ms) {
+        const d = new Date(ms);
+        return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+
+    // small deterministic "random" numbers for stars, clouds, drops (same picture on every redraw)
+    function seq(seed) {
+        let s = seed >>> 0 || 1;
+        return () => {
+            s = (s * 1664525 + 1013904223) >>> 0;
+            return s / 4294967296;
+        };
+    }
+
+    const lerp = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+    const pt = p => r1(p.x) + ' ' + r1(p.y);
+    const poly = ps => ps.map(pt).join(' ');
+
+    /** a soft cloud of four ellipses at (x, y), size s */
+    function cloud(x, y, s, fill, op) {
+        return '<g opacity="' + op + '" fill="' + fill + '">' +
+            [[0, 0, 46, 18], [-30, 6, 30, 14], [30, 6, 34, 15], [6, -12, 30, 18]]
+                .map(([dx, dy, rx, ry]) => '<ellipse cx="' + r1(x + dx * s) + '" cy="' + r1(y + dy * s) + '" rx="' + r1(rx * s) + '" ry="' + r1(ry * s) + '"/>').join('') + '</g>';
+    }
+
+    /**
+     * The picture as SVG.
+     * m: {w (width in units; height is 520), now, sky: {path, rise, set, top, moon}, wx: {code, cloud} | null,
+     *     planes: [{az (compass), tilt}] (up to 2: left = more to the east), pv: 0..1 share of the plant producing now | null,
+     *     car: {soc, charging, plugged} | null, anim: true}
+     */
+    function svg(m) {
+        const w = Math.round(clamp(Number(m.w) || 1000, 460, 2400));
+        const now = m.now || Date.now();
+        const sky = m.sky || null;
+        const sun = sky ? at(sky.path, now) : null;
+        const el = sun ? sun.el : -20;
+        const wx = m.wx || {};
+        const k = kind(wx.code);
+        const cloudPct = Number.isFinite(Number(wx.cloud)) ? Number(wx.cloud) : { clear: 5, partly: 40, cloudy: 95, fog: 100, rain: 90, snow: 90, storm: 100 }[k];
+        const grey = k === 'fog' || k === 'storm' ? 0.9 : k === 'rain' || k === 'snow' || k === 'cloudy' ? 0.75 : clamp((cloudPct - 50) / 60, 0, 0.5);
+        const [top, bottom] = skyColors(el, grey);
+        const day = daylight(el);
+        const rnd = seq(1234);
+        const sp = span(sky && sky.top);
+        // own ids per picture: several pictures on one page (tile + sheet) must not share their gradients
+        const u = 's' + String(m.uid || 'x').replace(/[^\w-]/g, '');
+        const id = n => n + '-' + u;
+        const out = [];
+        // texts keep a readable size on small pictures (m.ts = picture units per 1/520 of the height, 1 = 520 px high)
+        const ts = clamp(Number(m.ts) || 1, 1, 2.6);
+        out.push('<svg class="skysvg' + (m.anim === false ? ' still' : '') + '" viewBox="0 0 ' + w + ' ' + H + '" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sonnenbahn" font-size="' + r1(15 * ts) + '">');
+        out.push('<defs>' +
+            '<linearGradient id="' + id('skyg') + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + top + '"/><stop offset="1" stop-color="' + bottom + '"/></linearGradient>' +
+            '<radialGradient id="' + id('sung') + '"><stop offset="0" stop-color="#fff6c8" stop-opacity=".95"/><stop offset=".35" stop-color="#ffd36b" stop-opacity=".45"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>' +
+            '<linearGradient id="' + id('fogg') + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9edf1" stop-opacity="0"/><stop offset=".55" stop-color="#e9edf1" stop-opacity=".78"/><stop offset="1" stop-color="#e9edf1" stop-opacity=".9"/></linearGradient>' +
+            '<linearGradient id="' + id('groundg') + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + mix(k === 'snow' ? '#4a5160' : '#1e2a1f', k === 'snow' ? '#e6ebf0' : '#6f8f52', day) + '"/><stop offset="1" stop-color="' + mix(k === 'snow' ? '#353b47' : '#141c15', k === 'snow' ? '#cdd5dd' : '#4c6a39', day) + '"/></linearGradient>' +
+            '<linearGradient id="' + id('panelg') + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2d4f7c"/><stop offset="1" stop-color="#16283f"/></linearGradient>' +
+            '</defs>');
+        out.push('<rect width="' + w + '" height="' + H + '" fill="url(#' + id('skyg') + ')"/>');
+
+        // stars + moon at night
+        if (el < -3) {
+            const starOp = clamp((-3 - el) / 8, 0, 1) * (1 - clamp(cloudPct / 100, 0, 0.9));
+            if (starOp > 0.05) {
+                let st = '<g class="stars" fill="#ffffff" opacity="' + r1(starOp) + '">';
+                for (let i = 0; i < Math.round(w / 22); i++) {
+                    st += '<circle cx="' + r1(rnd() * w) + '" cy="' + r1(rnd() * (HORIZON - 80)) + '" r="' + r1(0.6 + rnd() * 1.3) + '"/>';
+                }
+                out.push(st + '</g>');
+            }
+            if (sky && sky.moon !== undefined) {
+                const mx = r1(w * 0.8);
+                const my = 92;
+                const mOp = k === 'fog' || k === 'storm' ? 0.35 : cloudPct > 80 ? 0.5 : 1;
+                out.push('<g class="moon" opacity="' + mOp + '"><circle cx="' + mx + '" cy="' + my + '" r="22" fill="#2a3352" opacity=".55"/>' +
+                    '<path d="' + moonPath(mx, my, 22, sky.moon) + '" fill="#f1eedb"/></g>');
+            }
+        }
+
+        // today's path: passed part solid, the rest dashed; sunrise / sunset on the horizon, the highest point (labels are
+        // drawn after the mountains, `late`)
+        const late = [];
+        const ends = [];
+        // centred texts stay inside the picture (about 0.6 em per character)
+        const half = (txt, em) => txt.length * 4.6 * ts * (em || 1) + 4;
+        const fitX = (x, txt, em) => clamp(x, half(txt, em), w - half(txt, em));
+        const label = (x, y, txt, anchor, cls) => '<text x="' + r1(anchor === 'middle' ? fitX(x, txt, cls ? 0.87 : 1) : x) + '" y="' + r1(y) + '" text-anchor="' + anchor + '" class="skytxt' + (cls ? ' ' + cls : '') + '">' + txt + '</text>';
+        let sunLbl = null;
+        if (sky && Array.isArray(sky.path)) {
+            const dim = el < -1 ? ' opacity=".45"' : '';
+            const vis = sky.path.filter(p => p[2] > -0.9);
+            const done = vis.filter(p => p[0] <= now).map(p => project(p[1], p[2], w, sp));
+            const todo = vis.filter(p => p[0] >= now).map(p => project(p[1], p[2], w, sp));
+            if (sun && sun.el > -0.9 && done.length && todo.length) {
+                const s = project(sun.az, sun.el, w, sp);
+                done.push(s);
+                todo.unshift(s);
+            }
+            if (todo.length > 1) out.push('<polyline class="skypath todo" points="' + poly(todo) + '" fill="none" stroke="#ffffff" stroke-opacity=".6" stroke-width="2.5" stroke-dasharray="7 9" stroke-linecap="round"' + dim + '/>');
+            if (done.length > 1) out.push('<polyline class="skypath done" points="' + poly(done) + '" fill="none" stroke="#ffd36b" stroke-opacity=".9" stroke-width="3.5" stroke-linecap="round"' + dim + '/>');
+            if (sky.rise && sky.set && sky.set > sky.rise) {
+                const rp = at(sky.path, sky.rise);
+                const spp = at(sky.path, sky.set);
+                const a = project(rp.az, 0, w, sp);
+                const b = project(spp.az, 0, w, sp);
+                late.push('<g class="skyends"><circle cx="' + a.x + '" cy="' + (HORIZON + 2) + '" r="5" fill="#ffd36b" stroke="#000" stroke-opacity=".3"/><circle cx="' + b.x + '" cy="' + (HORIZON + 2) + '" r="5" fill="#ff9e5e" stroke="#000" stroke-opacity=".3"/></g>');
+                // the times are written last: above the roof where the house stands in front of the point
+                ends.push({ x: a.x, txt: '↑ ' + hhmm(sky.rise) }, { x: b.x, txt: '↓ ' + hhmm(sky.set) });
+            }
+            // highest point: only while the sun is not standing right there (its own label says the elevation)
+            if (sky.top && sky.top.el > 0 && Math.abs(now - sky.top.t) > 50 * 60000) {
+                const tp = project(sky.top.az, sky.top.el, w, sp);
+                late.push(label(tp.x, tp.y - 12, 'Höchststand ' + Math.round(sky.top.el) + '° · ' + hhmm(sky.top.t), 'middle'));
+            }
+        }
+
+        // the sun (behind the clouds and the mountains when low)
+        if (sun && sun.el > -2) {
+            const s = project(sun.az, sun.el, w, sp);
+            const op = k === 'fog' ? 0.45 : k === 'storm' || k === 'rain' || k === 'snow' ? 0.35 : cloudPct > 80 ? 0.5 : 1;
+            out.push('<g class="sun" opacity="' + op + '"><circle cx="' + s.x + '" cy="' + s.y + '" r="78" fill="url(#' + id('sung') + ')"/>' +
+                '<circle cx="' + s.x + '" cy="' + s.y + '" r="21" fill="#fff1b0" stroke="#ffd36b" stroke-width="3"/></g>');
+            // elevation under the sun, written with the other texts at the end (left out where it would cover one)
+            if (sun.el > 3) sunLbl = { x: s.x, y: s.y + 26 + 14 * ts, txt: Math.round(sun.el) + '°' };
+        }
+
+        // clouds (more with more cloud cover), grey veil when overcast
+        const nClouds = k === 'fog' ? 0 : k === 'clear' ? (cloudPct > 20 ? 1 : 0) : Math.round(clamp(cloudPct, 0, 100) / 22) + (k === 'storm' ? 1 : 0);
+        if (nClouds > 0) {
+            const fill = mix('#4a5268', k === 'rain' || k === 'storm' || k === 'snow' ? '#aeb6c1' : '#ffffff', day);
+            let cl = '<g class="clouds">';
+            for (let i = 0; i < nClouds; i++) {
+                const x = w * (0.12 + ((i * 0.23 + rnd() * 0.12) % 0.8));
+                const y = 70 + rnd() * 120;
+                cl += '<g class="cloud c' + (i % 3) + '">' + cloud(x, y, 1 + rnd() * 0.7, fill, r1(0.75 + rnd() * 0.2)) + '</g>';
+            }
+            out.push(cl + '</g>');
+        }
+        if (grey > 0.6) out.push('<rect width="' + w + '" height="' + HORIZON + '" fill="' + mix('#20242e', '#9aa3ad', day) + '" opacity="' + r1((grey - 0.6) * 0.9) + '"/>');
+
+        // mountains (two layers) and the ground
+        const hills = (base, amp, seed, color) => {
+            const r = seq(seed);
+            let d = 'M0 ' + HORIZON;
+            const n = Math.max(6, Math.round(w / 110));
+            for (let i = 0; i <= n; i++) {
+                const x = (i / n) * w;
+                d += ' L' + r1(x) + ' ' + r1(base - amp * (0.35 + r() * 0.65));
+            }
+            return '<path d="' + d + ' L' + w + ' ' + HORIZON + ' Z" fill="' + color + '"/>';
+        };
+        out.push(hills(HORIZON, 70, 7, mix('#1b2235', k === 'snow' ? '#c9d2dc' : '#8ea0b8', day * (1 - grey * 0.3))));
+        out.push(hills(HORIZON + 4, 34, 11, mix('#131a24', k === 'snow' ? '#dfe5ea' : '#5d7a5a', day)));
+        out.push('<rect y="' + HORIZON + '" width="' + w + '" height="' + (H - HORIZON) + '" fill="url(#' + id('groundg') + ')"/>');
+        out.push(late.join(''));
+
+        // fog behind the house (bank over the valley)
+        if (k === 'fog') out.push('<rect class="fogband back" y="' + (HORIZON - 90) + '" width="' + w + '" height="150" fill="url(#' + id('fogg') + ')"/>');
+
+        // the house: two walls seen from the south corner, hip roof with the PV planes on the two front faces
+        // smaller on narrow pictures (phone), on the left so the sun's path of a winter day stays free
+        const hs = clamp(w / 1250, 0.6, 0.88);
+        const xh = clamp(w * 0.17, 175 * hs + 12, w - 420 * hs);
+        const F = { x: xh, y: GROUND };
+        const L = { x: xh - 165 * hs, y: GROUND - 46 * hs };
+        const R = { x: xh + 145 * hs, y: GROUND - 42 * hs };
+        const up = (p, d) => ({ x: p.x, y: p.y - d });
+        const wallH = 96 * hs;
+        const Ft = up(F, wallH);
+        const Lt = up(L, wallH);
+        const Rt = up(R, wallH);
+        const C = { x: (Lt.x + Rt.x) / 2, y: (Lt.y + Rt.y) / 2 };
+        const A = { x: C.x, y: C.y - 118 * hs };
+        const ext = (p, k2) => ({ x: p.x + (p.x - C.x) * k2, y: p.y + (p.y - C.y) * k2 + 6 * hs });
+        const Le = ext(Lt, 0.08);
+        const Fe = ext(Ft, 0.08);
+        const Re = ext(Rt, 0.08);
+        // walls lit by the sun: left wall faces south-east, right wall south-west
+        const wallLight = face => (sun && sun.el > 0 ? 0.75 + 0.25 * Math.cos(((sun.az - face) * Math.PI) / 180) : 0.6);
+        const wallCol = face => mix('#3b4150', mix('#b9b2a6', '#f1ece3', wallLight(face)), day);
+        out.push('<g class="house">');
+        out.push('<polygon points="' + poly([L, F, Ft, Lt]) + '" fill="' + wallCol(135) + '"/>');
+        out.push('<polygon points="' + poly([F, R, Rt, Ft]) + '" fill="' + wallCol(225) + '"/>');
+        const lit = el < -2 ? '#ffd27a' : mix('#3a4a63', '#9cc6ea', day);
+        const winOn = (a, b, u0, u1, v0, v1) => {
+            // window in the wall a..b (bottom edge), u along, v up (0..1 of the wall height)
+            const p = (u, v) => up(lerp(a, b, u), v * wallH);
+            return '<polygon points="' + poly([p(u0, v0), p(u1, v0), p(u1, v1), p(u0, v1)]) + '" fill="' + lit + '" stroke="' + mix('#20242c', '#6b6458', day) + '" stroke-width="2"/>';
+        };
+        out.push(winOn(L, F, 0.12, 0.34, 0.35, 0.75) + winOn(L, F, 0.52, 0.8, 0.35, 0.75) + winOn(F, R, 0.18, 0.45, 0.35, 0.75));
+        // door on the right wall
+        const dp = (u, v) => up(lerp(F, R, u), v * wallH);
+        out.push('<polygon points="' + poly([dp(0.62, 0), dp(0.8, 0), dp(0.8, 0.68), dp(0.62, 0.68)]) + '" fill="' + mix('#2a221d', '#6d4c3d', day) + '"/>');
+        // roof faces
+        const roofCol = mix('#2a2d36', '#8b5a4a', day);
+        out.push('<polygon points="' + poly([Le, Fe, A]) + '" fill="' + roofCol + '"/>');
+        out.push('<polygon points="' + poly([Fe, Re, A]) + '" fill="' + mix('#22252d', '#76493c', day) + '"/>');
+        // PV fields: glow by the share of the plant producing now, split by the light on each plane
+        const planes = (Array.isArray(m.planes) ? m.planes : []).slice(0, 2);
+        const lights = planes.map(p => planeLight(sun, p));
+        const lsum = lights.reduce((a, b) => a + b, 0);
+        const pv = m.pv === null || m.pv === undefined ? null : clamp(Number(m.pv) || 0, 0, 1);
+        const field = (a, b, i) => {
+            const q = (u, v) => lerp(lerp(a, b, u), A, v);
+            const u0 = 0.16;
+            const u1 = 0.84;
+            const v0 = 0.12;
+            const v1 = 0.58;
+            let g = '<polygon points="' + poly([q(u0, v0), q(u1, v0), q(u1, v1), q(u0, v1)]) + '" fill="url(#' + id('panelg') + ')" stroke="#9fb6d4" stroke-opacity=".7" stroke-width="1.5"/>';
+            g += '<g stroke="#9fb6d4" stroke-opacity=".45" stroke-width="1">';
+            for (let c = 1; c < 5; c++) {
+                const u = u0 + ((u1 - u0) * c) / 5;
+                g += '<line x1="' + r1(q(u, v0).x) + '" y1="' + r1(q(u, v0).y) + '" x2="' + r1(q(u, v1).x) + '" y2="' + r1(q(u, v1).y) + '"/>';
+            }
+            for (let r = 1; r < 3; r++) {
+                const v = v0 + ((v1 - v0) * r) / 3;
+                g += '<line x1="' + r1(q(u0, v).x) + '" y1="' + r1(q(u0, v).y) + '" x2="' + r1(q(u1, v).x) + '" y2="' + r1(q(u1, v).y) + '"/>';
+            }
+            g += '</g>';
+            // share of this plane: the real production split by the light, else the light itself
+            const share = planes.length ? (lsum > 0 ? lights[i] / lsum : 0.5) * planes.length : 1;
+            const glow = pv === null ? (lights[i] || 0) * (1 - grey * 0.6) : clamp(pv * share, 0, 1);
+            if (glow > 0.02) g += '<polygon class="pvglow" points="' + poly([q(u0, v0), q(u1, v0), q(u1, v1), q(u0, v1)]) + '" fill="#ffe9a3" opacity="' + r1(glow * 0.6) + '"/>';
+            return g;
+        };
+        out.push(field(Le, Fe, 0) + field(Fe, Re, 1));
+        out.push('</g>');
+
+        // the car in front of the house (own simple drawing), charging cable from the wallbox on the right wall
+        if (m.car) {
+            const cx = R.x + 40 * hs;
+            const gy = GROUND + 4;
+            const s = 1.15 * hs;
+            const P = (x, y) => r1(cx + x * s) + ' ' + r1(gy - y * s);
+            const body = 'M' + P(0, 14) + ' L' + P(4, 30) + ' L' + P(40, 36) + ' L' + P(70, 58) + ' L' + P(132, 60) + ' L' + P(168, 40) + ' L' + P(188, 34) + ' L' + P(192, 16) + ' L' + P(186, 10) + ' L' + P(6, 8) + ' Z';
+            const glass = 'M' + P(76, 54) + ' L' + P(130, 55) + ' L' + P(158, 40) + ' L' + P(52, 38) + ' Z';
+            const carCol = mix('#4b5160', '#e9edf2', day);
+            const ch = Boolean(m.car.charging);
+            const plug = ch || m.car.plugged === true;
+            if (plug) {
+                const wb = up(lerp(F, R, 0.92), 30 * hs);
+                out.push('<rect x="' + r1(wb.x - 9 * hs) + '" y="' + r1(wb.y - 16 * hs) + '" width="' + r1(18 * hs) + '" height="' + r1(28 * hs) + '" rx="4" fill="' + mix('#2b2f38', '#5b6472', day) + '"/>');
+                out.push('<path class="cable' + (ch ? ' on' : '') + '" d="M' + r1(wb.x) + ' ' + r1(wb.y + 12 * hs) + ' C ' + r1(wb.x + 10) + ' ' + r1(GROUND + 14) + ', ' + P(-10, 2) + ', ' + P(4, 22) + '" fill="none" stroke="' + (ch ? '#3fcf7a' : '#8a929e') + '" stroke-width="3.5" stroke-linecap="round"' + (ch ? ' stroke-dasharray="8 7"' : '') + '/>');
+            }
+            out.push('<g class="car"><ellipse cx="' + r1(cx + 96 * s) + '" cy="' + r1(gy + 2) + '" rx="' + r1(100 * s) + '" ry="7" fill="#000" opacity=".25"/>' +
+                '<path d="' + body + '" fill="' + carCol + '" stroke="' + mix('#20242c', '#9aa3ae', day) + '" stroke-width="1.5"/>' +
+                '<path d="' + glass + '" fill="' + mix('#11151c', '#2c3a4c', day) + '"/>' +
+                [38, 152].map(x => '<circle cx="' + r1(cx + x * s) + '" cy="' + r1(gy - 9 * s) + '" r="' + r1(14 * s) + '" fill="#1b1d22"/><circle cx="' + r1(cx + x * s) + '" cy="' + r1(gy - 9 * s) + '" r="' + r1(6 * s) + '" fill="#9aa1ab"/>').join('') + '</g>');
+            if (m.car.soc !== null && m.car.soc !== undefined) {
+                const soc = clamp(Math.round(m.car.soc), 0, 100);
+                // below the car, or beside it when the picture is too low for that (phone)
+                const below = gy + 12 + 26 * ts <= H;
+                const bx = below ? cx + 96 * s - 42 * ts : cx + 196 * s + 6;
+                const by = below ? gy + 12 : gy - 30 * s - 12 * ts;
+                out.push('<g class="carsoc" transform="translate(' + r1(bx) + ' ' + r1(by) + ') scale(' + r1(ts * 100) / 100 + ')"><rect width="84" height="24" rx="12" fill="#0b0f16" opacity=".62"/>' +
+                    '<rect x="8" y="16" width="68" height="4" rx="2" fill="#ffffff" opacity=".25"/>' +
+                    '<rect x="8" y="16" width="' + r1(0.68 * soc) + '" height="4" rx="2" fill="' + (soc < 20 ? '#ff6b6b' : '#3fcf7a') + '"/>' +
+                    '<text x="42" y="13" text-anchor="middle" class="skytxt chip">' + (ch ? '⚡ ' : '') + soc + ' %</text></g>');
+            }
+        }
+
+        for (const e of ends) {
+            const behind = e.x > Math.min(Le.x, L.x) - 34 && e.x < Math.max(Re.x, R.x) + 34;
+            e.y = behind ? A.y - 12 : HORIZON - 12;
+            e.x = fitX(e.x, e.txt);
+            out.push(label(e.x, e.y, e.txt, 'middle'));
+        }
+        if (sunLbl && !ends.some(e => Math.abs(e.x - sunLbl.x) < half(e.txt) + half(sunLbl.txt, 0.87) && Math.abs(e.y - sunLbl.y) < 20 * ts)) {
+            out.push(label(sunLbl.x, sunLbl.y, sunLbl.txt, 'middle', 'small'));
+        }
+
+        // fog in front, rain / snow on top
+        if (k === 'fog') out.push('<rect class="fogband front" y="' + (GROUND - 70) + '" width="' + w + '" height="' + (H - GROUND + 70) + '" fill="url(#' + id('fogg') + ')" opacity=".75"/>');
+        if (k === 'rain' || k === 'storm' || k === 'snow') {
+            const n = Math.round(w / (k === 'snow' ? 16 : 20));
+            let g = '<g class="' + (k === 'snow' ? 'snowfall' : 'rainfall') + '">';
+            for (let i = 0; i < n; i++) {
+                const x = rnd() * w;
+                const y = rnd() * H;
+                g += k === 'snow'
+                    ? '<circle cx="' + r1(x) + '" cy="' + r1(y) + '" r="' + r1(1.6 + rnd() * 1.8) + '" fill="#ffffff" opacity=".85"/>'
+                    : '<line x1="' + r1(x) + '" y1="' + r1(y) + '" x2="' + r1(x - 5) + '" y2="' + r1(y + 16) + '" stroke="#cfe0f5" stroke-opacity=".6" stroke-width="1.6"/>';
+            }
+            out.push(g + '</g>');
+        }
+        if (!sky) out.push('<text x="' + r1(w / 2) + '" y="40" text-anchor="middle" class="skytxt">Kein Standort in den ioBroker-Systemeinstellungen</text>');
+        out.push('</svg>');
+        return out.join('');
+    }
+
+    /** what the picture depends on, to rebuild it only when needed (minute of the sun, weather, light, car) */
+    function key(m) {
+        const sun = m.sky ? at(m.sky.path, m.now) : null;
+        return [Math.round(m.w / 10), m.sky ? m.sky.day : '', sun ? Math.round(sun.el * 2) + '/' + Math.round(sun.az) : '', m.wx ? kind(m.wx.code) + '/' + Math.round((Number(m.wx.cloud) || 0) / 10) : '',
+            m.pv === null || m.pv === undefined ? '' : Math.round(m.pv * 20), m.car ? [Math.round(m.car.soc || 0), Boolean(m.car.charging), m.car.plugged].join('/') : '', m.anim === false ? 's' : '', Math.round((Number(m.ts) || 1) * 10)].join('|');
+    }
+
+    return { H, HORIZON, kind, mix, skyColors, daylight, at, project, span, planeLight, moonPath, hhmm, svg, key };
+});

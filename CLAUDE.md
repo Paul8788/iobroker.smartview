@@ -1114,6 +1114,22 @@ switches/buttons on them.
   `robotModeValue()` vac / mop), Abbrechen / Esc / outside = nothing sent; Starten stores the picks in robotLast and sends
   robseq with vac {fan, route, water 200} / mop {105, route, water}. Nothing goes to the robot while choosing.
   Playwright (scratchpad rmap/seqask-preview.js, PC + phone).
+- 0.104.0: owner saw "Helios" (ReikanYsora/Helios, Home Assistant Lovelace card, GPL-3.0 - nothing copied, runs only in HA /
+  lovelace) and wanted such a view with the sun path plus an own energy panel on the left with his Tesla -> tile `sky` {state =
+  `<energie.N>.live` (forced like energy); options instance, wxTile (weather tile id, empty = first), carTile, skyStill}.
+  `lib/sky.js` (sunPosition = simplified Astronomical Almanac, moonPhase, `skyInfo(now, lat, lon)` = {day, rise, set, top, path
+  [[t, az, el]] every 10 min local midnight..midnight, moon}); main `updateSun()` sets `skyData` (start + after midnight), server
+  init `sky` + {type:'sky'} broadcast (only the path, never the location). `www/skylogic.js` (UMD, own drawing): `svg(m)` m = {w (units,
+  height H 520), ts (text scale = 520 / px height), now, sky, wx {code, cloud}, planes [{az compass, tilt}], pv 0..1, car {soc,
+  charging, plugged}, anim, uid (gradient ids unique per picture)}; sky colours by elevation, path solid (passed) / dashed, ↑ ↓ times
+  drawn last (above the roof where the house hides the point, kept inside the picture), sun degrees left out where they would cover a
+  time, clouds / fog bands / rain / snow, moon phase + stars, house (hip roof, two PV faces glowing by pv x light per plane), own
+  generic car + wallbox cable, SoC chip below or (low picture) beside the car; `key(m)` = rebuild only on visible change.
+  app.js `skyTile()` (panel + scene, one ResizeObserver), `skyPanel()` (energie s/today rows, weather tile expectation, car card
+  button -> car sheet), `skySheet()` (big + energie day chart), `refreshSky()` every 60 s and on weather/sky messages, `skyShort()`.
+  CSS: animations with steps() (repaints few per second on the kiosk Celeron), `.still` / prefers-reduced-motion, container query
+  < 620 px = picture on top. Unit tests test/sky.test.js + adapter test, Playwright (scratchpad sky/real.js, preview.js). Not yet
+  with the owner's energie / Tesla data.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

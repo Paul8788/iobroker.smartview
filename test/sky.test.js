@@ -1,0 +1,139 @@
+'use strict';
+// "Sonnenbahn & Energie": sun position / path (lib/sky.js), picture (www/skylogic.js), layout of the tile type
+const test = require('node:test');
+const assert = require('node:assert');
+const { sunPosition, moonPhase, skyInfo } = require('../lib/sky');
+const SkyLogic = require('../www/skylogic');
+const { cleanLayout, stateIds } = require('../lib/layout');
+
+const VIENNA = [48.21, 16.37];
+const KLAGENFURT = [46.62, 14.31];
+
+test('sky: elevation at true noon matches 90° - latitude + declination', () => {
+    // solar noon in Vienna is about 11:55 UTC; declination +23.4 (June), 0 (March), -23.4 (December)
+    const noon = (y, m, d) => {
+        let best = { el: -90 };
+        for (let min = 10 * 60; min < 13 * 60; min += 2) {
+            const p = sunPosition(Date.UTC(y, m - 1, d, 0, min), ...VIENNA);
+            if (p.el > best.el) best = p;
+        }
+        return best;
+    };
+    const june = noon(2026, 6, 21);
+    const march = noon(2026, 3, 20);
+    const dec = noon(2026, 12, 21);
+    assert.ok(Math.abs(june.el - (90 - 48.21 + 23.44)) < 0.6, `June ${june.el}`);
+    assert.ok(Math.abs(march.el - (90 - 48.21)) < 0.8, `March ${march.el}`);
+    assert.ok(Math.abs(dec.el - (90 - 48.21 - 23.44)) < 0.6, `December ${dec.el}`);
+    // at noon the sun stands in the south
+    assert.ok(Math.abs(dec.az - 180) < 3, `azimuth ${dec.az}`);
+    // morning = east, evening = west
+    assert.ok(sunPosition(Date.UTC(2026, 5, 21, 5, 0), ...VIENNA).az < 110);
+    assert.ok(sunPosition(Date.UTC(2026, 5, 21, 17, 0), ...VIENNA).az > 250);
+});
+
+test('sky: path of the day with sunrise / sunset / highest point', () => {
+    const now = new Date(2026, 11, 12, 12, 0).getTime();
+    const s = skyInfo(now, ...KLAGENFURT);
+    assert.equal(s.path.length, 145, 'every 10 minutes from midnight to midnight');
+    assert.ok(s.rise < s.top.t && s.top.t < s.set);
+    assert.ok(s.top.el > 18 && s.top.el < 23, `top ${s.top.el}`);
+    assert.ok(Math.abs(s.top.az - 180) < 4);
+    // the path crosses the horizon near sunrise / sunset
+    const near = (t) => SkyLogic.at(s.path, t).el;
+    assert.ok(Math.abs(near(s.rise) + 0.8) < 1.2, `at rise ${near(s.rise)}`);
+    assert.ok(Math.abs(near(s.set) + 0.8) < 1.2, `at set ${near(s.set)}`);
+    assert.equal(s.day, '2026-12-12');
+    assert.ok(s.moon >= 0 && s.moon < 1);
+    assert.equal(JSON.stringify(s).includes('46.62'), false, 'no location in the data');
+});
+
+test('sky: moon phase', () => {
+    // full moon 24.12.2026 ~ 01:28 UTC, new moon 9.12.2026 ~ 00:52 UTC
+    assert.ok(Math.abs(moonPhase(Date.UTC(2026, 11, 24, 1, 28)) - 0.5) < 0.03);
+    const nm = moonPhase(Date.UTC(2026, 11, 9, 0, 52));
+    assert.ok(nm < 0.03 || nm > 0.97, `new moon ${nm}`);
+});
+
+test('sky: picture for day / night / weather / car, ids unique per picture', () => {
+    const noon = new Date(2026, 11, 12, 12, 10).getTime();
+    const sky = skyInfo(noon, ...KLAGENFURT);
+    const base = { w: 1400, ts: 1, now: noon, sky, wx: { code: 0, cloud: 5 }, planes: [{ az: 117, tilt: 20 }, { az: 208, tilt: 20 }], pv: 0.6, car: { soc: 63, charging: true, plugged: true }, uid: 'a' };
+    const day = SkyLogic.svg(base);
+    assert.match(day, /^<svg class="skysvg"/);
+    assert.match(day, /class="sun"/);
+    assert.match(day, /↑ \d\d:\d\d/);
+    assert.match(day, /↓ \d\d:\d\d/);
+    assert.match(day, /⚡ 63 %/);
+    assert.match(day, /class="cable on"/);
+    assert.match(day, /class="pvglow"/);
+    assert.doesNotMatch(day, /class="moon"/);
+    // every id ends with the picture's uid (several pictures on one page)
+    const ids = [...day.matchAll(/ id="([^"]+)"/g)].map(x => x[1]);
+    assert.ok(ids.length > 3 && ids.every(i => i.endsWith('-sa')), ids.join(' '));
+    assert.equal(new Set(ids).size, ids.length);
+    // night: moon and stars, no sun glow on the panels, car parked without cable
+    const night = new Date(2026, 11, 12, 21, 30).getTime();
+    const n = SkyLogic.svg({ ...base, now: night, pv: 0, car: { soc: 90, charging: false, plugged: false } });
+    assert.match(n, /class="moon"/);
+    assert.doesNotMatch(n, /class="pvglow"/);
+    assert.doesNotMatch(n, /class="cable/);
+    assert.match(n, />90 %</);
+    // fog: fog bands, no clouds; rain: falling lines; animations can be switched off
+    const fog = SkyLogic.svg({ ...base, wx: { code: 45, cloud: 100 } });
+    assert.match(fog, /fogband/);
+    assert.doesNotMatch(fog, /class="cloud/);
+    assert.match(SkyLogic.svg({ ...base, wx: { code: 63, cloud: 100 } }), /class="rainfall"/);
+    assert.match(SkyLogic.svg({ ...base, anim: false }), /class="skysvg still"/);
+    // without a location: a hint instead of the path
+    assert.match(SkyLogic.svg({ ...base, sky: null }), /Kein Standort/);
+    assert.equal(SkyLogic.kind(45), 'fog');
+    assert.equal(SkyLogic.kind(95), 'storm');
+    assert.equal(SkyLogic.kind(73), 'snow');
+});
+
+test('sky: the picture is only rebuilt when something visible changed', () => {
+    const t0 = new Date(2026, 11, 12, 12, 10).getTime();
+    const sky = skyInfo(t0, ...KLAGENFURT);
+    const m = { w: 1400, ts: 1, now: t0, sky, wx: { code: 0, cloud: 5 }, planes: [], pv: 0.5, car: { soc: 63, charging: true, plugged: true } };
+    const k = SkyLogic.key(m);
+    assert.equal(SkyLogic.key({ ...m, now: t0 + 30000 }), k, '30 s later: same picture');
+    assert.notEqual(SkyLogic.key({ ...m, now: t0 + 40 * 60000 }), k, 'the sun moved');
+    assert.notEqual(SkyLogic.key({ ...m, car: { ...m.car, soc: 64 } }), k);
+    assert.notEqual(SkyLogic.key({ ...m, wx: { code: 45, cloud: 100 } }), k);
+    assert.notEqual(SkyLogic.key({ ...m, w: 900 }), k);
+});
+
+test('sky: texts stay inside the picture, sunrise time goes above the roof', () => {
+    // summer evening on a narrow picture: sunset far right
+    const t = new Date(2027, 5, 21, 15, 20).getTime();
+    const sky = skyInfo(t, ...KLAGENFURT);
+    const w = 660;
+    const svg = SkyLogic.svg({ w, ts: 1.7, now: t, sky, wx: { code: 1, cloud: 10 }, planes: [], pv: null, car: null });
+    for (const [, x, txt] of svg.matchAll(/<text x="([\d.]+)"[^>]*class="skytxt"[^>]*>([^<]+)</g)) {
+        const half = txt.length * 4.6 * 1.7;
+        assert.ok(Number(x) - half >= 0 && Number(x) + half <= w, `${txt} at ${x}`);
+    }
+});
+
+test('sky: layout keeps the tile, forces energie live data, drops a forged weather tile id', () => {
+    const l = cleanLayout({
+        pages: [{
+            id: 'e', name: 'Energie', tiles: [
+                { id: 's', type: 'sky', label: 'Energie jetzt', instance: 'energie.1', state: 'knx.0.Licht', wxTile: 'wx', carTile: 'car', skyStill: true },
+                { id: 's2', type: 'sky', wxTile: '../x"><script>' },
+            ],
+        }],
+    });
+    const [a, b] = l.pages[0].tiles;
+    assert.equal(a.type, 'sky');
+    assert.equal(a.state, 'energie.1.live');
+    assert.equal(a.wxTile, 'wx');
+    assert.equal(a.carTile, 'car');
+    assert.equal(a.skyStill, true);
+    assert.ok(!b.wxTile);
+    assert.ok(!b.state, 'no instance = no data point');
+    const ids = stateIds(l);
+    assert.ok(ids.read.includes('energie.1.live'));
+    assert.ok(!ids.write.includes('energie.1.live'), 'read only');
+});

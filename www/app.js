@@ -121,7 +121,7 @@ function boolTexts(role) {
   return null;
 }
 
-const DEFAULT_ICON = { weather: 'sun', shopping: 'cart', tv: 'tv', overview: 'calendar', chart: 'chart', waste: 'trash', firedet: 'smokedet', car: 'car', robot: 'vacuum', color: 'bulb', appliances: 'washer', fire: 'fire', arrive: 'arrive', leave: 'leave', contact: 'contact', climate: 'dehum', radio: 'music', alarm: 'shield', wallbox: 'charger', planview: 'map', gate: 'gate', energy: 'energy', windows: 'window', html: 'grid', page: 'home', multi: 'gauge', switch: 'bulb', dimmer: 'bulb', blind: 'blind', value: 'gauge', button: 'scene', thermostat: 'thermometer', camera: 'cctv', link: 'link', heading: 'info' };
+const DEFAULT_ICON = { sky: 'sun', weather: 'sun', shopping: 'cart', tv: 'tv', overview: 'calendar', chart: 'chart', waste: 'trash', firedet: 'smokedet', car: 'car', robot: 'vacuum', color: 'bulb', appliances: 'washer', fire: 'fire', arrive: 'arrive', leave: 'leave', contact: 'contact', climate: 'dehum', radio: 'music', alarm: 'shield', wallbox: 'charger', planview: 'map', gate: 'gate', energy: 'energy', windows: 'window', html: 'grid', page: 'home', multi: 'gauge', switch: 'bulb', dimmer: 'bulb', blind: 'blind', value: 'gauge', button: 'scene', thermostat: 'thermometer', camera: 'cctv', link: 'link', heading: 'info' };
 
 function tileIcon(t) {
   // a link in edit mode (raw layout) shows the symbol of its original
@@ -155,6 +155,7 @@ function tileIds(t) {
     .concat(t.type === 'robot' ? ['fanStatus', 'water', 'waterStatus', 'mop', 'mopStatus', 'passes', 'passesStatus', 'wearMain', 'wearSide', 'wearFilter', 'dockDust', 'dockClean', 'dockDirty'].map(k => t[k]) : [])
     .concat(t.type === 'blind' ? [t.slat, t.slatStatus] : [])
     .concat(t.type === 'weather' ? [t.wind, t.pvToday, t.pvPower] : [])
+    .concat(t.type === 'sky' ? skyIds(t) : [])
     .concat(['ready', 'openText', 'alarmText', 'station', 'playing', 'volume', 'title', 'group', 'online', 'cover', 'source', 'tilt', 'target', 'temp', 'fan', 'preAlarm', 'faultText', 'disabledText', 'lastMsg', 'connection', 'fault', 'disabled'].map(k => t[k]))
     .concat(t.type === 'fire' ? (t.detectors || []).flatMap(d => [d.state, d.alarm, d.fault, d.off, d.mode]) : [])
     .concat((t.rooms || []).flatMap(r => RADIO_KEYS.map(k => r[k])))
@@ -465,6 +466,13 @@ function wbStatusText(t) {
 }
 
 /** the car tile linked to a wallbox tile (any page) */
+/** ids a "Sonnenbahn" tile is redrawn on: energie's live data (own state), the car tile, the weather tile's PV values */
+function skyIds(t) {
+  const car = skyCar(t);
+  const wt = skyWx(t);
+  return (car ? [car.soc, car.range, car.charging, car.power, car.plugged] : []).concat(wt ? [wt.pvToday, wt.pvPower] : []);
+}
+
 function wbCar(t) {
   if (!t.carTile) return null;
   for (const p of layout().pages) for (const x of p.tiles) if (x.id === t.carTile && x.type === 'car') return x;
@@ -3399,6 +3407,7 @@ const autoRows = new WeakMap();
 function freeSpan(t, cols) {
   if (t.type === 'heading') return { w: cols, h: 1 };
   if (t.type === 'weather') return { w: Math.min(t.sw || cols, cols), h: t.sh || (t.size === 'l' ? 2 : 1) };
+  if (t.type === 'sky') return { w: Math.min(t.sw || cols, cols), h: t.sh || 3 };
   const s = AUTO_H.includes(t.type)
     ? { w: t.size === 'l' ? cols : t.type === 'planview' ? 3 : 2, h: autoRows.get(t) || 1 }
     : { w: t.size === 'w' || t.size === 'l' ? 2 : 1, h: t.size === 'l' ? 2 : 1 };
@@ -3718,7 +3727,7 @@ function renderList(box, page) {
     el.addEventListener('click', e => {
       if (SV.editing) return Editor.justDragged() || Editor.editTile(page, t);
       if (e.target.closest('button, input')) return;
-      if (['camera', 'link', 'page', 'thermostat', 'value', 'multi', 'dimmer', 'blind', 'alarm', 'radio', 'climate', 'contact', 'leave', 'arrive', 'fire', 'firedet', 'color', 'robot', 'car', 'tv'].includes(t.type)) tileTap(t);
+      if (['camera', 'link', 'page', 'thermostat', 'value', 'multi', 'dimmer', 'blind', 'alarm', 'radio', 'climate', 'contact', 'leave', 'arrive', 'fire', 'firedet', 'color', 'robot', 'car', 'tv', 'sky'].includes(t.type)) tileTap(t);
     });
     list.appendChild(el);
   }
@@ -3775,6 +3784,7 @@ function renderHtml(host, value) {
 
 function fillRow(el, t) {
   if (t.type === 'energy') return energyTile(el, t);
+  if (t.type === 'sky') return skyTile(el, t);
   if (t.type === 'chart') return chartTile(el, t);
   const stt = tileState(t);
   el.classList.toggle('on', stt === 'on');
@@ -3975,7 +3985,7 @@ function tileTap(t) {
     if (t.target) location.hash = encodeURIComponent(t.target);
     return;
   }
-  if (t.type === 'multi' || t.type === 'energy' || t.type === 'waste' || t.type === 'overview' || t.type === 'shopping' || t.type === 'chart' || t.type === 'weather') return openSheet(t);
+  if (t.type === 'multi' || t.type === 'energy' || t.type === 'sky' || t.type === 'waste' || t.type === 'overview' || t.type === 'shopping' || t.type === 'chart' || t.type === 'weather') return openSheet(t);
   // plan tile: a tap beside the symbols opens the plan page only with the tick "openPlan"
   if (t.type === 'planview') {
     if (t.target && t.openPlan) location.hash = encodeURIComponent(t.target);
@@ -3993,6 +4003,7 @@ function tileTap(t) {
 
 function fillTile(el, t) {
   if (t.type === 'energy') return energyTile(el, t);
+  if (t.type === 'sky') return skyTile(el, t);
   if (t.type === 'chart') return chartTile(el, t);
   if (t.type === 'planview') return planTile(el, t);
   pushMark(el, t);
@@ -4616,7 +4627,7 @@ const LAYERS = [
   ['energie', 'Energie', 'bolt'],
   ['sonstiges', 'Sonstiges', 'info'],
 ];
-const LAYER_TYPE = { firedet: 'brand', fire: 'brand', contact: 'fenster', climate: 'klima', alarm: 'sicherheit', camera: 'kamera', blind: 'beschattung', thermostat: 'klima', gate: 'fenster', windows: 'fenster', energy: 'energie', wallbox: 'energie', dimmer: 'licht', color: 'licht' };
+const LAYER_TYPE = { firedet: 'brand', fire: 'brand', contact: 'fenster', climate: 'klima', alarm: 'sicherheit', camera: 'kamera', blind: 'beschattung', thermostat: 'klima', gate: 'fenster', windows: 'fenster', energy: 'energie', sky: 'energie', wallbox: 'energie', dimmer: 'licht', color: 'licht' };
 const LAYER_ICON = {
   bulb: 'licht', lamp: 'licht', walllamp: 'licht', ceiling: 'licht', lantern: 'licht',
   blind: 'beschattung', awning: 'beschattung',
@@ -4788,6 +4799,8 @@ function fillMarker(el, t) {
     v = l ? (l.length ? l.length + ' Artikel' : 'leer') : '';
   } else if (t.type === 'weather') {
     v = weatherShort(t);
+  } else if (t.type === 'sky') {
+    v = skyShort(t);
   } else if (t.type === 'waste') {
     const d = wasteData(t);
     const today = WasteLogic.dayKey(new Date());
@@ -4912,6 +4925,239 @@ function energySheet(sh, t) {
     // live values only while "today" is shown
     if (!sh._ef.date) EnergyView.stats(sh.querySelector('.estats'), d.today, d.s.battery !== null);
   }
+}
+
+// ---------------- "Sonnenbahn & Energie": house, sun path, weather, car (www/skylogic.js) + energy panel ----------------
+
+/** the weather tile the picture takes weather + roof planes from: the chosen one, else (or if gone) the first */
+function skyWx(t) {
+  let first = null;
+  for (const p of layout().pages) {
+    for (const x of p.tiles) {
+      if (x.type !== 'weather') continue;
+      if (t.wxTile && x.id === t.wxTile) return x;
+      if (!first) first = x;
+    }
+  }
+  return first;
+}
+
+/** the car tile shown in front of the house and in the panel */
+function skyCar(t) {
+  if (!t.carTile) return null;
+  for (const p of layout().pages) for (const x of p.tiles) if (x.id === t.carTile && x.type === 'car') return x;
+  return null;
+}
+
+/** kWp of the weather tile's roof planes (null without planes) */
+function skyKwp(wt) {
+  const k = ((wt && wt.planes) || []).reduce((a, p) => a + (Number(p.kwp) || 0), 0);
+  return k > 0 ? k : null;
+}
+
+/** what the picture shows (www/skylogic.js svg()) for a scene of wpx x hpx pixels */
+function skyModel(t, wpx, hpx, uid) {
+  const wt = skyWx(t);
+  const w = wt ? wxInfo(wt) : null;
+  const d = w && w.data;
+  let wx = null;
+  if (d) {
+    const n = wxNow(wt, d);
+    wx = { code: n.code, cloud: d.now && Number.isFinite(d.now.cloud) ? d.now.cloud : null };
+  }
+  // roof planes: Open-Meteo direction (south 0, east -90) -> compass; the more eastern one is the left roof face
+  const planes = ((wt && wt.planes) || []).map(p => ({ az: 180 + (Number(p.azimuth) || 0), tilt: Number(p.tilt) || 0 })).sort((a, b) => a.az - b.az);
+  // share of the plant producing now: energie's PV power, else the weather tile's own PV power
+  const e = energyData(t);
+  let kw = e && e.s && Number.isFinite(e.s.pv) ? e.s.pv / 1000 : null;
+  if (kw === null && wt && wt.pvPower) kw = wxOwn(wt.pvPower, 'power');
+  const cap = skyKwp(wt) || (wt && Number(wt.pvMax)) || null;
+  const car = skyCar(t);
+  const c = car ? carInfo(car) : null;
+  return {
+    w: (SkyLogic.H * (wpx || 900)) / (hpx || 320),
+    ts: SkyLogic.H / (hpx || 320),
+    now: Date.now(),
+    sky: SV.sky || null,
+    wx,
+    planes,
+    pv: kw !== null && cap ? Math.max(0, Math.min(1, kw / (cap * 0.8))) : null,
+    car: c ? { soc: c.soc, charging: c.charging, plugged: c.plug } : null,
+    anim: !t.skyStill,
+    uid,
+  };
+}
+
+/** the energy panel on the left: now (PV, house, grid, battery, consumers of energie), today, the car */
+function skyPanel(t) {
+  const fmtW = EnergyView.fmtW;
+  const ic = name => '<svg viewBox="0 0 24 24" class="skyic" aria-hidden="true">' + (EnergyView.ICON[name] || EnergyView.ICON.other) + '</svg>';
+  const row = (cls, icn, label, value, extra) => '<div class="skyrow ' + cls + '">' + ic(icn) + '<span class="sl">' + esc(label) + '</span><b>' + esc(value) + '</b>' + (extra || '') + '</div>';
+  const bar = pct => '<i class="skybar"><u style="width:' + Math.round(Math.max(0, Math.min(100, pct))) + '%"></u></i>';
+  const d = energyData(t);
+  const s = d && d.s;
+  let h = '<div class="skyhead">' + esc(t.label || 'Energie jetzt') + '</div>';
+  if (!t.instance) {
+    h += '<p class="hint">Keine Energie-Instanz gewählt (✎)</p>';
+  } else if (!s) {
+    h += '<p class="hint">Warte auf den Adapter „energie“ …</p>';
+  } else {
+    const cap = skyKwp(skyWx(t));
+    h += row('pv' + (s.pv >= 10 ? ' on' : ''), 'sun', 'Sonne', fmtW(s.pv), cap ? bar((s.pv / (cap * 1000)) * 100) : '');
+    if (Number.isFinite(s.house)) h += row('house', 'house', 'Haus', fmtW(s.house));
+    if (s.grid !== null && s.grid !== undefined) {
+      const imp = s.grid > 10;
+      const exp = s.grid < -10;
+      h += row('grid' + (imp ? ' imp' : exp ? ' exp' : ''), 'grid', imp ? 'Netzbezug' : exp ? 'Einspeisung' : 'Netz', fmtW(Math.abs(s.grid)));
+    }
+    if (s.battery !== null && s.battery !== undefined) {
+      const what = Math.abs(s.battery) < 10 ? 'Batterie' : s.battery > 0 ? 'Batterie lädt' : 'Batterie entlädt';
+      h += row('bat', 'battery', what + (s.soc !== null && s.soc !== undefined ? ' · ' + s.soc + ' %' : ''), fmtW(Math.abs(s.battery)), s.soc !== null && s.soc !== undefined ? bar(s.soc) : '');
+    }
+    for (const c of s.consumers || []) h += row('cons' + (c.w >= 10 ? ' on' : ''), c.icon || 'other', c.name || 'Verbraucher', fmtW(c.w));
+    const td = d.today;
+    if (td) {
+      const cell = (label, v) => '<span><small>' + label + '</small><b>' + esc(v) + '</b></span>';
+      h += '<div class="skytoday">' + cell('PV heute', EnergyView.fmtKwh(td.pv)) + cell('Bezug', EnergyView.fmtKwh(td.import)) +
+        cell('Einspeisung', EnergyView.fmtKwh(td.export)) + (td.autarky !== null && td.autarky !== undefined ? cell('Autarkie', td.autarky + ' %') : '') + '</div>';
+    }
+  }
+  // the weather tile's expectation for today (follows the real yield during the day, 0.101.0)
+  const wt = skyWx(t);
+  const w = wt ? wxInfo(wt) : null;
+  if (w && w.data && w.data.pv) {
+    const p = wxPv(wt, w.data);
+    const whole = p.exp !== null ? p.exp : p.today;
+    if (whole !== null && whole !== undefined) h += '<div class="skyfc">' + ic('sun') + '<span>' + (p.exp !== null ? 'Heute erwartet' : 'Prognose heute') + ' <b>' + esc(WeatherLogic.fmt(whole)) + ' kWh</b> · morgen <b>' + esc(WeatherLogic.fmt(p.tomorrow)) + ' kWh</b></span></div>';
+  }
+  const car = skyCar(t);
+  if (car) {
+    const c = carInfo(car);
+    h += '<button type="button" class="skycar' + (c.charging ? ' charging' : '') + '" data-skycar="' + esc(car.id) + '">' +
+      '<span class="skycarhead">' + ic('car') + '<span class="sl">' + esc(car.label || 'Auto') + '</span><b>' + (c.soc !== null ? c.soc + ' %' : '–') + '</b></span>' +
+      bar(c.soc || 0) + (c.line || c.chg ? '<small>' + esc(c.line || c.chg) + '</small>' : '') + '</button>';
+  }
+  return h;
+}
+
+/** draws the picture (only when something visible changed) and the panel into a .skywrap box */
+function skyRender(box, t, uid) {
+  const scene = box.querySelector('.skyscene');
+  const r = scene.getBoundingClientRect();
+  const m = skyModel(t, r.width, r.height, uid);
+  const key = SkyLogic.key(m);
+  if (box._skyKey !== key) {
+    scene.innerHTML = SkyLogic.svg(m);
+    box._skyKey = key;
+  }
+  const panel = box.querySelector('.skypanel');
+  const html = skyPanel(t);
+  if (panel._html !== html) {
+    panel.innerHTML = html;
+    panel._html = html;
+  }
+}
+
+/** one ResizeObserver for all pictures: a new size = a new picture (the width in units follows the aspect ratio) */
+function skyObserve(box, redraw) {
+  if (!window.ResizeObserver) return;
+  if (!SV.skyRo) {
+    SV.skyRo = new ResizeObserver(entries => {
+      for (const en of entries) {
+        const b = en.target;
+        if (!b.isConnected) {
+          SV.skyRo.unobserve(b);
+          continue;
+        }
+        const k = Math.round(en.contentRect.width / 6) + 'x' + Math.round(en.contentRect.height / 6);
+        if (b._skySize !== k) {
+          b._skySize = k;
+          if (b._skyRedraw) b._skyRedraw();
+        }
+      }
+    });
+  }
+  box._skyRedraw = redraw;
+  SV.skyRo.observe(box.querySelector('.skyscene'));
+}
+
+function skyTile(el, t) {
+  el.classList.add('sky', 'tap');
+  if (el.classList.contains('lrow')) el.classList.add('htmlrow');
+  if (!el._skyBox || !el.contains(el._skyBox)) {
+    el.innerHTML = '<div class="skywrap"><div class="skypanel"></div><div class="skyscene"></div></div>';
+    el._skyBox = el.querySelector('.skywrap');
+    // the car card opens the car tile
+    el._skyBox.addEventListener('click', e => {
+      const b = e.target.closest('[data-skycar]');
+      if (!b || SV.editing) return;
+      const car = skyCar(t);
+      if (car) openSheet(car);
+    });
+    const scene = el._skyBox.querySelector('.skyscene');
+    skyObserve(el._skyBox, () => {
+      const tt = findTile(el.dataset.page, el.dataset.tile);
+      el._skyBox._skyKey = '';
+      if (tt) skyRender(el._skyBox, tt, (el.dataset.page || '') + '-' + tt.id);
+    });
+    scene._skyRedraw = el._skyBox._skyRedraw;
+  }
+  dragHandle(el);
+  skyRender(el._skyBox, t, (el.dataset.page || '') + '-' + t.id);
+}
+
+/** large view: picture + panel side by side, today's curve of energie below */
+function skySheet(sh, t) {
+  sh.classList.add('skysheet');
+  if (!sh._sky) {
+    sh.innerHTML = '<h3>' + tileIc(t) + '<span class="grow">' + esc(t.label || 'Sonnenbahn & Energie') + '</span><button type="button" class="iconbtn" data-close aria-label="Schließen">' + icon('close') + '</button></h3>' +
+      '<div class="skywrap big"><div class="skypanel"></div><div class="skyscene"></div></div>' +
+      (t.instance ? '<div class="echead"><b>Tagesverlauf heute</b></div><div class="echart skychart"></div>' : '');
+    sh.querySelector('[data-close]').onclick = closeSheet;
+    const box = sh.querySelector('.skywrap');
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-skycar]');
+      const car = b && skyCar(t);
+      if (car) openSheet(car);
+    });
+    sh._sky = { box, chartAt: 0 };
+    skyObserve(box, () => {
+      box._skyKey = '';
+      skyRender(box, t, 'sheet-' + t.id);
+    });
+  }
+  skyRender(sh._sky.box, t, 'sheet-' + t.id);
+  const ch = sh.querySelector('.skychart');
+  if (ch && Date.now() - sh._sky.chartAt > 300000) {
+    energyCss();
+    sh._sky.chartAt = Date.now();
+    api('energy/day?instance=' + encodeURIComponent(t.instance))
+      .then(day => (day.error ? Promise.reject(new Error(day.error)) : EnergyView.chart(ch, day)))
+      .catch(e => (ch.innerHTML = '<p class="muted">' + esc(e.message) + '</p>'));
+  }
+}
+
+/** sun moved on / new weather / new day: redraw every picture */
+function refreshSky() {
+  for (const el of document.querySelectorAll('.tile.sky, .lrow.sky')) {
+    const t = findTile(el.dataset.page, el.dataset.tile);
+    if (t) skyTile(el, t);
+  }
+  if (SV.sheet && SV.sheet.tile && SV.sheet.tile.type === 'sky') {
+    const sh = SV.sheet.el.querySelector('.sheet');
+    if (sh) skySheet(sh, SV.sheet.tile);
+  }
+}
+
+/** short text for plan symbols: "PV 4,2 kW · Auto 63 %" */
+function skyShort(t) {
+  const d = energyData(t);
+  const parts = [];
+  if (d && d.s && Number.isFinite(d.s.pv)) parts.push('PV ' + EnergyView.fmtW(d.s.pv));
+  const car = skyCar(t);
+  const c = car ? carInfo(car) : null;
+  if (c && c.soc !== null) parts.push((car.label || 'Auto') + ' ' + c.soc + ' %');
+  return parts.join(' · ');
 }
 
 // ---------------- charts (www/chartview.js, data from /api/history) ----------------
@@ -5040,6 +5286,7 @@ function fillSheet(sh, t) {
   if (t.type === 'energy') return energySheet(sh, t);
   if (t.type === 'chart') return chartSheet(sh, t);
   if (t.type === 'weather') return weatherSheet(sh, t);
+  if (t.type === 'sky') return skySheet(sh, t);
   if (t.type === 'shopping') return shopSheet(sh, t);
   let body = '';
   if (tileEntries(t)) {
@@ -5610,6 +5857,10 @@ function connect() {
     } else if (msg.type === 'weather') {
       SV.wx = msg.weather || {};
       refreshWx();
+      refreshSky();
+    } else if (msg.type === 'sky') {
+      SV.sky = msg.sky || null;
+      refreshSky();
     } else if (msg.type === 'pushlog') {
       if (typeof Meldungen !== 'undefined') Meldungen.load();
     } else if (msg.type === 'pending') {
@@ -5631,6 +5882,7 @@ function connect() {
       SV.apps = msg.apps || {};
       SV.waste = msg.waste || {};
       SV.wx = msg.weather || {};
+      SV.sky = msg.sky || null;
       SV.cal = msg.calendar || {};
       SV.colors = msg.colors || {};
       SV.robseq = msg.robseq || {};
@@ -5778,6 +6030,8 @@ async function start() {
   setInterval(refreshWaste, 600000);
   // weather: PV "noch / jetzt", the running hour and the day move on without a new forecast
   setInterval(refreshWx, 60000);
+  // sun path: the sun moves on (the picture is only rebuilt when something visible changed)
+  setInterval(refreshSky, 60000);
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
   try {
     await loadLayout();

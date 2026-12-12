@@ -2542,6 +2542,33 @@ test('adapter: sun.* stays empty without a location', async t => {
     assert.equal(adapter.foreign['smartview.0.sun.today'].val, '');
 });
 
+test('adapter: the sun path of today goes to the page (init), the location itself does not', async t => {
+    const { adapter, port, api } = await startAdapter(t, {}, a => {
+        a.objects['system.config'] = { type: 'config', common: { latitude: 46.62, longitude: 14.31 } };
+    });
+    await until(() => adapter.skyData);
+    await api('layout', { method: 'PUT', body: JSON.stringify({ pages: [{ id: 'e', name: 'Energie', tiles: [{ id: 's', type: 'sky', instance: 'energie.0', state: 'knx.0.x' }] }] }) });
+    const c = wsClient(`ws://127.0.0.1:${port}/ws`);
+    t.after(() => c.ws.close());
+    await c.open;
+    await until(() => c.msgs.some(m => m.type === 'init'));
+    const init = c.msgs.find(m => m.type === 'init');
+    assert.ok(init.sky && init.sky.path.length > 100, 'path of the day');
+    assert.equal(init.sky.rise, adapter.skyData.rise);
+    assert.ok(init.sky.top.el > 0);
+    assert.ok(!JSON.stringify(init.sky).includes('46.62'), 'no location in the page data');
+    assert.equal((await api('layout')).body.layout.pages[0].tiles[0].state, 'energie.0.live', 'state is always energie live data');
+    // a new day (updateSun after midnight) is pushed to the page
+    adapter.updateSun();
+    await until(() => c.msgs.some(m => m.type === 'sky'));
+});
+
+test('adapter: without a location there is no sun path', async t => {
+    const { adapter } = await startAdapter(t);
+    await until(() => adapter.foreign['smartview.0.sun.today'] !== undefined);
+    assert.equal(adapter.skyData, null);
+});
+
 test('adapter: a WiiM on the TV (HDMI) gets its input data point instead of the old station cover', async t => {
     const I = 'sonos-radio.0';
     const wiim = await fakeWiim('WiiM Wohnzimmer');

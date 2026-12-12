@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.103.0",
+    "version": "0.104.0",
     "news": {
+      "0.104.0": {
+        "en": "New tile \"Sonnenbahn & Energie\": energy panel with car card on the left, house with today's sun path, weather, PV panels and car on the right",
+        "de": "Neue Kachel „Sonnenbahn & Energie“: links Energie-Fenster mit Auto-Karte, rechts das Haus mit der Sonnenbahn von heute, Wetter, PV-Feldern und Auto"
+      },
       "0.103.0": {
         "en": "Robot \"vacuum, then mop\": a window first asks for the suction of run 1 and water + mop route of run 2",
         "de": "Roboter „Saugen, dann Wischen“: zuerst ein Fenster mit Saugstärke für den 1. und Wasser + Wischroute für den 2. Durchgang"

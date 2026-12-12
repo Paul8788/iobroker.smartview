@@ -27,6 +27,7 @@ const TYPE_LABELS = {
   tv: 'Fernseher (Samsung über SmartThings – Apps & Eingänge)',
   heading: 'Überschrift',
   energy: 'Energiefluss (PV, Netz, Batterie – Adapter energie)',
+  sky: 'Sonnenbahn & Energie (Haus, Sonne, Wetter, Auto)',
   gate: 'Tor / Garagentor',
   planview: 'Grundriss / Lageplan (Grundriss-Seite als Kachel)',
   wallbox: 'Wallbox (Laden, PV-Überschuss)',
@@ -448,6 +449,12 @@ const TYPE_FIELDS = {
     ['mode', 'Lademodus (optional)', 'state-w'],
     ['ctrl', 'Laderegelung (Text, optional)', 'state-r'],
     ['current', 'Ladestrom in A (optional)', 'state-w', 'Mit − / + einstellbar, wenn der Lademodus „Manuell“ ist oder es keinen Lademodus gibt'],
+  ],
+  sky: [
+    ['instance', 'Energie-Instanz (für das Energie-Fenster links)', 'energy', 'PV, Haus, Netz, Batterie und Verbraucher vom Adapter „energie“.'],
+    ['wxTile', 'Wetter-Kachel', 'wxtile', 'Wetter im Bild und die Dachflächen (Richtung, Neigung) kommen aus der Wetter-Kachel. Leer = die erste Wetter-Kachel.'],
+    ['carTile', 'Auto-Kachel (optional)', 'cartile', 'Das Auto steht vor dem Haus und links im Energie-Fenster (Akku, Reichweite, Laden). Antippen öffnet die Auto-Kachel. Ohne Auto-Kachel: unter „Art“ eine Kachel „Auto“ anlegen (z. B. für den Tesla).'],
+    ['skyStill', 'Ohne Bewegung (Wolken, Regen, Schnee, Ladekabel)', 'check', 'Für langsame Geräte – das Bild ändert sich trotzdem jede Minute mit dem Sonnenstand.'],
   ],
   energy: [
     ['instance', 'Energie-Instanz', 'energy'],
@@ -2449,6 +2456,9 @@ const Editor = (() => {
         } else if (kind === 'cartile') {
           const cars = SV.draft.pages.flatMap(p => p.tiles.filter(x => x.type === 'car').map(x => [x.id, (x.label || 'Auto') + ' (' + p.name + ')']));
           inputs[key] = field(body, label, select([['', '(keine)']].concat(cars), t[key] || ''), help);
+        } else if (kind === 'wxtile') {
+          const wx = SV.draft.pages.flatMap(p => p.tiles.filter(x => x.type === 'weather').map(x => [x.id, (x.label || 'Wetter') + ' (' + p.name + ')']));
+          inputs[key] = field(body, label, select([['', wx.length ? '(die erste Wetter-Kachel)' : '(keine Wetter-Kachel vorhanden)']].concat(wx), t[key] || ''), help);
         } else if (kind === 'channels') {
           // which ways this tile's messages take (not set = all that are set up under "Allgemein")
           const ch = t[key] || { app: true, telegram: true, whatsapp: true };
