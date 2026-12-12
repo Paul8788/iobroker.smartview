@@ -92,6 +92,22 @@ test('sky: picture for day / night / weather / car, ids unique per picture', () 
     assert.equal(SkyLogic.kind(73), 'snow');
 });
 
+test('sky: car as SUV in its own colour with black rims, sedan stays the default', () => {
+    const t = new Date(2026, 11, 12, 12, 10).getTime();
+    const m = { w: 1400, ts: 1, now: t, sky: skyInfo(t, ...KLAGENFURT), wx: { code: 0, cloud: 5 }, planes: [], pv: 0.5, uid: 'c' };
+    const suv = SkyLogic.svg({ ...m, car: { soc: 63, charging: true, plugged: true, body: 'suv', color: '#f2f4f6', rims: 'black' } });
+    assert.match(suv, /class="car suv"/);
+    assert.match(suv, /fill="#f2f4f6"/, 'white body at day');
+    assert.match(suv, /fill="#0b0c0f"/, 'black rims');
+    const sedan = SkyLogic.svg({ ...m, car: { soc: 63, charging: false, plugged: false } });
+    assert.match(sedan, /class="car"/);
+    assert.doesNotMatch(sedan, /#0b0c0f/);
+    // a forged colour does not get into the picture
+    assert.doesNotMatch(SkyLogic.svg({ ...m, car: { soc: 1, body: 'suv', color: 'red"/><script>' } }), /script/);
+    const k = SkyLogic.key({ ...m, car: { soc: 63, body: 'suv' } });
+    assert.notEqual(SkyLogic.key({ ...m, car: { soc: 63, body: 'suv', rims: 'black' } }), k);
+});
+
 test('sky: the picture is only rebuilt when something visible changed', () => {
     const t0 = new Date(2026, 11, 12, 12, 10).getTime();
     const sky = skyInfo(t0, ...KLAGENFURT);
@@ -120,8 +136,8 @@ test('sky: layout keeps the tile, forces energie live data, drops a forged weath
     const l = cleanLayout({
         pages: [{
             id: 'e', name: 'Energie', tiles: [
-                { id: 's', type: 'sky', label: 'Energie jetzt', instance: 'energie.1', state: 'knx.0.Licht', wxTile: 'wx', carTile: 'car', skyStill: true },
-                { id: 's2', type: 'sky', wxTile: '../x"><script>' },
+                { id: 's', type: 'sky', label: 'Energie jetzt', instance: 'energie.1', state: 'knx.0.Licht', wxTile: 'wx', carTile: 'car', skyStill: true, carBody: 'suv', carColor: '#F2F4F6', carRims: 'black' },
+                { id: 's2', type: 'sky', wxTile: '../x"><script>', carBody: 'truck', carColor: 'red', carRims: 'gold' },
             ],
         }],
     });
@@ -131,6 +147,8 @@ test('sky: layout keeps the tile, forces energie live data, drops a forged weath
     assert.equal(a.wxTile, 'wx');
     assert.equal(a.carTile, 'car');
     assert.equal(a.skyStill, true);
+    assert.deepEqual([a.carBody, a.carColor, a.carRims], ['suv', '#f2f4f6', 'black']);
+    assert.deepEqual([b.carBody, b.carColor, b.carRims], ['sedan', undefined, 'silver']);
     assert.ok(!b.wxTile);
     assert.ok(!b.state, 'no instance = no data point');
     const ids = stateIds(l);

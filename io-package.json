@@ -4,8 +4,8 @@
     "version": "0.104.0",
     "news": {
       "0.104.0": {
-        "en": "New tile \"Sonnenbahn & Energie\": energy panel with car card on the left, house with today's sun path, weather, PV panels and car on the right",
-        "de": "Neue Kachel „Sonnenbahn & Energie“: links Energie-Fenster mit Auto-Karte, rechts das Haus mit der Sonnenbahn von heute, Wetter, PV-Feldern und Auto"
+        "en": "New tile \"Sonnenbahn & Energie\": energy panel with car card on the left, house with today's sun path, weather, PV panels and car (sedan or SUV, colour, rims) on the right",
+        "de": "Neue Kachel „Sonnenbahn & Energie“: links Energie-Fenster mit Auto-Karte, rechts das Haus mit der Sonnenbahn von heute, Wetter, PV-Feldern und Auto (Limousine oder SUV, Farbe, Felgen)"
       },
       "0.103.0": {
         "en": "Robot \"vacuum, then mop\": a window first asks for the suction of run 1 and water + mop route of run 2",

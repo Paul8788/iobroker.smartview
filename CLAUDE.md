@@ -1125,6 +1125,9 @@ switches/buttons on them.
   drawn last (above the roof where the house hides the point, kept inside the picture), sun degrees left out where they would cover a
   time, clouds / fog bands / rain / snow, moon phase + stars, house (hip roof, two PV faces glowing by pv x light per plane), own
   generic car + wallbox cable, SoC chip below or (low picture) beside the car; `key(m)` = rebuild only on visible change.
+  Owner asked for his white Tesla Model Y with black 20" rims -> options carBody sedan|suv, carColor (#rrggbb), carRims
+  silver|black (m.car body/color/rims): own generic crossover drawing, no brand design / logo (told the owner). His own house
+  from drone photos: asked for the photos; its drawing must NOT go into this public repo (upload on his ioBroker instead).
   app.js `skyTile()` (panel + scene, one ResizeObserver), `skyPanel()` (energie s/today rows, weather tile expectation, car card
   button -> car sheet), `skySheet()` (big + energie day chart), `refreshSky()` every 60 s and on weather/sky messages, `skyShort()`.
   CSS: animations with steps() (repaints few per second on the kiosk Celeron), `.still` / prefers-reduced-motion, container query

@@ -551,7 +551,8 @@ Die PV-Felder auf dem Dach leuchten nach der aktuellen Leistung (aufgeteilt nach
 Wetter-Kachel), das Auto steht vor dem Haus und hängt beim Laden am Kabel der Wallbox.
 
 Einstellungen: **Energie-Instanz** (energie.N), **Wetter-Kachel** (Wetter und Dachflächen; leer = die erste), **Auto-Kachel**
-(eine Kachel „Auto“, z. B. mit dem Tesla-Adapter) und **„Ohne Bewegung“** (Wolken, Regen, Schnee und Ladekabel bleiben
+(eine Kachel „Auto“, z. B. mit dem Tesla-Adapter), wie das **Auto im Bild** aussieht (Form Limousine oder SUV / Crossover,
+Farbe, Felgen silbern oder schwarz – eigene, markenneutrale Zeichnungen) und **„Ohne Bewegung“** (Wolken, Regen, Schnee und Ladekabel bleiben
 still – für langsame Bildschirme; bewegt wird sonst nur in wenigen Schritten pro Sekunde). Die Sonnenbahn rechnet der
 Adapter aus dem Standort der ioBroker-Systemeinstellungen (der Standort selbst geht nicht an die Seite). Im freien Raster
 ist die Kachel automatisch über die ganze Breite und 3 Reihen hoch; am Handy steht das Bild oben und das Energie-Fenster

@@ -4982,7 +4982,7 @@ function skyModel(t, wpx, hpx, uid) {
     wx,
     planes,
     pv: kw !== null && cap ? Math.max(0, Math.min(1, kw / (cap * 0.8))) : null,
-    car: c ? { soc: c.soc, charging: c.charging, plugged: c.plug } : null,
+    car: c ? { soc: c.soc, charging: c.charging, plugged: c.plug, body: t.carBody, color: t.carColor, rims: t.carRims } : null,
     anim: !t.skyStill,
     uid,
   };

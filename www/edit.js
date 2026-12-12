@@ -454,6 +454,9 @@ const TYPE_FIELDS = {
     ['instance', 'Energie-Instanz (für das Energie-Fenster links)', 'energy', 'PV, Haus, Netz, Batterie und Verbraucher vom Adapter „energie“.'],
     ['wxTile', 'Wetter-Kachel', 'wxtile', 'Wetter im Bild und die Dachflächen (Richtung, Neigung) kommen aus der Wetter-Kachel. Leer = die erste Wetter-Kachel.'],
     ['carTile', 'Auto-Kachel (optional)', 'cartile', 'Das Auto steht vor dem Haus und links im Energie-Fenster (Akku, Reichweite, Laden). Antippen öffnet die Auto-Kachel. Ohne Auto-Kachel: unter „Art“ eine Kachel „Auto“ anlegen (z. B. für den Tesla).'],
+    ['carBody', 'Auto im Bild: Form', 'select:sedan=Limousine;suv=SUV / Crossover'],
+    ['carColor', 'Auto im Bild: Farbe', 'colour', 'Farbe des gezeichneten Autos (Weiß = #f2f4f6).'],
+    ['carRims', 'Auto im Bild: Felgen', 'select:silver=silbern;black=schwarz'],
     ['skyStill', 'Ohne Bewegung (Wolken, Regen, Schnee, Ladekabel)', 'check', 'Für langsame Geräte – das Bild ändert sich trotzdem jede Minute mit dem Sonnenstand.'],
   ],
   energy: [
@@ -2510,6 +2513,7 @@ const Editor = (() => {
           }
         } else if (kind === 'alarmarea') inputs[key] = field(body, label, areaSelect(t[key]), help);
         else if (kind === 'number') inputs[key] = field(body, label, textInput(t[key], 'number'), help);
+        else if (kind === 'colour') inputs[key] = field(body, label, textInput(t[key] || '#f2f4f6', 'color'), help);
         else if (kind.startsWith('select:')) {
           const opts = kind.slice(7).split(';').map(x => x.split('='));
           inputs[key] = field(body, label, select(opts, t[key] || opts[0][0]), help);

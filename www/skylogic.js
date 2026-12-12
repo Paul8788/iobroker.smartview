@@ -356,26 +356,66 @@
         out.push(field(Le, Fe, 0) + field(Fe, Re, 1));
         out.push('</g>');
 
-        // the car in front of the house (own simple drawing), charging cable from the wallbox on the right wall
+        // the car in front of the house (own generic drawings: sedan or SUV, colour and rims from the tile), charging cable
+        // from the wallbox on the right wall to the charging port at the rear
         if (m.car) {
             const cx = R.x + 40 * hs;
             const gy = GROUND + 4;
             const s = 1.15 * hs;
             const P = (x, y) => r1(cx + x * s) + ' ' + r1(gy - y * s);
-            const body = 'M' + P(0, 14) + ' L' + P(4, 30) + ' L' + P(40, 36) + ' L' + P(70, 58) + ' L' + P(132, 60) + ' L' + P(168, 40) + ' L' + P(188, 34) + ' L' + P(192, 16) + ' L' + P(186, 10) + ' L' + P(6, 8) + ' Z';
-            const glass = 'M' + P(76, 54) + ' L' + P(130, 55) + ' L' + P(158, 40) + ' L' + P(52, 38) + ' Z';
-            const carCol = mix('#4b5160', '#e9edf2', day);
+            const Q = (x1, y1, x, y) => ' Q' + P(x1, y1) + ' ' + P(x, y);
+            const suv = m.car.body === 'suv';
+            const base = /^#[0-9a-f]{6}$/i.test(String(m.car.color || '')) ? m.car.color : suv ? '#f2f4f6' : '#e9edf2';
+            const carCol = mix(mix('#1e2330', base, 0.32), base, day);
+            const line = mix('#20242c', '#9aa3ae', day);
+            const glassCol = mix('#11151c', '#2c3a4c', day);
             const ch = Boolean(m.car.charging);
             const plug = ch || m.car.plugged === true;
+            const port = suv ? [5, 36] : [4, 22];
             if (plug) {
                 const wb = up(lerp(F, R, 0.92), 30 * hs);
                 out.push('<rect x="' + r1(wb.x - 9 * hs) + '" y="' + r1(wb.y - 16 * hs) + '" width="' + r1(18 * hs) + '" height="' + r1(28 * hs) + '" rx="4" fill="' + mix('#2b2f38', '#5b6472', day) + '"/>');
-                out.push('<path class="cable' + (ch ? ' on' : '') + '" d="M' + r1(wb.x) + ' ' + r1(wb.y + 12 * hs) + ' C ' + r1(wb.x + 10) + ' ' + r1(GROUND + 14) + ', ' + P(-10, 2) + ', ' + P(4, 22) + '" fill="none" stroke="' + (ch ? '#3fcf7a' : '#8a929e') + '" stroke-width="3.5" stroke-linecap="round"' + (ch ? ' stroke-dasharray="8 7"' : '') + '/>');
+                out.push('<path class="cable' + (ch ? ' on' : '') + '" d="M' + r1(wb.x) + ' ' + r1(wb.y + 12 * hs) + ' C ' + r1(wb.x + 10) + ' ' + r1(GROUND + 14) + ', ' + P(-10, 2) + ', ' + P(port[0], port[1]) + '" fill="none" stroke="' + (ch ? '#3fcf7a' : '#8a929e') + '" stroke-width="3.5" stroke-linecap="round"' + (ch ? ' stroke-dasharray="8 7"' : '') + '/>');
             }
-            out.push('<g class="car"><ellipse cx="' + r1(cx + 96 * s) + '" cy="' + r1(gy + 2) + '" rx="' + r1(100 * s) + '" ry="7" fill="#000" opacity=".25"/>' +
-                '<path d="' + body + '" fill="' + carCol + '" stroke="' + mix('#20242c', '#9aa3ae', day) + '" stroke-width="1.5"/>' +
-                '<path d="' + glass + '" fill="' + mix('#11151c', '#2c3a4c', day) + '"/>' +
-                [38, 152].map(x => '<circle cx="' + r1(cx + x * s) + '" cy="' + r1(gy - 9 * s) + '" r="' + r1(14 * s) + '" fill="#1b1d22"/><circle cx="' + r1(cx + x * s) + '" cy="' + r1(gy - 9 * s) + '" r="' + r1(6 * s) + '" fill="#9aa1ab"/>').join('') + '</g>');
+            // wheel: tyre, rim (silver or black) with five spokes, hub
+            const black = m.car.rims === 'black';
+            const wheel = (x, y, rt) => {
+                const c = { x: cx + x * s, y: gy - y * s };
+                const rr = rt * 0.72 * s;
+                let w = '<circle cx="' + r1(c.x) + '" cy="' + r1(c.y) + '" r="' + r1(rt * s) + '" fill="#16181c"/>' +
+                    '<circle cx="' + r1(c.x) + '" cy="' + r1(c.y) + '" r="' + r1(rr) + '" fill="' + (black ? '#0b0c0f' : mix('#4c525b', '#737a84', day)) + '" stroke="' + (black ? mix('#3a3f47', '#6c727b', day) : mix('#7d848e', '#c4cad1', day)) + '" stroke-width="1.4"/>';
+                for (let k = 0; k < 5; k++) {
+                    const a = (k * 72 + 18) * Math.PI / 180;
+                    w += '<line x1="' + r1(c.x + Math.cos(a) * rr * 0.25) + '" y1="' + r1(c.y + Math.sin(a) * rr * 0.25) + '" x2="' + r1(c.x + Math.cos(a) * rr * 0.92) + '" y2="' + r1(c.y + Math.sin(a) * rr * 0.92) + '" stroke="' + (black ? mix('#262a30', '#454b54', day) : mix('#8a919b', '#d3d8de', day)) + '" stroke-width="' + r1(Math.max(1.2, rr * 0.22)) + '" stroke-linecap="round"/>';
+                }
+                return w + '<circle cx="' + r1(c.x) + '" cy="' + r1(c.y) + '" r="' + r1(rr * 0.22) + '" fill="' + (black ? '#2a2e34' : mix('#6b717a', '#aab0b8', day)) + '"/>';
+            };
+            // wheel well above the sill (dark half disc)
+            const well = (x, sill, r) => '<path d="M' + P(x - r, sill) + ' A' + r1(r * s) + ' ' + r1(r * s) + ' 0 0 1 ' + P(x + r, sill) + ' Z" fill="' + mix('#07080a', '#15181d', day) + '"/>';
+            let g = '<g class="car' + (suv ? ' suv' : '') + '"><ellipse cx="' + r1(cx + 96 * s) + '" cy="' + r1(gy + 2) + '" rx="' + r1(100 * s) + '" ry="7" fill="#000" opacity=".25"/>';
+            if (suv) {
+                // SUV / crossover with a sloping rear, short bonnet, no grille, big wheels
+                const body = 'M' + P(4, 13) + ' L' + P(1, 22) + ' L' + P(2, 39) + Q(3, 48, 14, 53) + ' L' + P(40, 66) + Q(76, 73, 108, 70) +
+                    ' L' + P(140, 52) + Q(152, 47, 168, 45) + ' L' + P(183, 41) + Q(192, 38, 192, 28) + ' L' + P(191, 17) + Q(190, 13, 184, 13) + ' Z';
+                const glass = 'M' + P(24, 50) + ' L' + P(44, 62) + Q(76, 68, 106, 66) + ' L' + P(133, 51) + ' L' + P(131, 47) + ' L' + P(26, 47) + ' Z';
+                g += '<path d="' + body + '" fill="' + carCol + '" stroke="' + line + '" stroke-width="1.5"/>' +
+                    '<path d="M' + P(8, 13) + ' L' + P(184, 13) + ' L' + P(183, 19) + ' L' + P(9, 19) + ' Z" fill="#000" opacity=".12"/>' +
+                    '<path d="' + glass + '" fill="' + glassCol + '"/>' +
+                    '<line x1="' + P(90, 47).replace(' ', '" y1="') + '" x2="' + P(90, 66).replace(' ', '" y2="') + '" stroke="' + carCol + '" stroke-width="' + r1(3 * s) + '"/>' +
+                    '<path d="M' + P(14, 44) + ' L' + P(178, 43) + '" stroke="#fff" stroke-opacity="' + r1(0.15 + 0.25 * day) + '" stroke-width="1.2" fill="none"/>' +
+                    '<path d="M' + P(90, 46) + ' L' + P(90, 15) + ' M' + P(132, 46) + Q(130, 30, 132, 18) + ' M' + P(60, 46) + Q(57, 36, 58, 30) + '" stroke="' + line + '" stroke-opacity=".55" stroke-width="1" fill="none"/>' +
+                    '<path d="M' + P(74, 41) + ' L' + P(82, 41) + ' M' + P(116, 41) + ' L' + P(124, 41) + '" stroke="' + line + '" stroke-opacity=".7" stroke-width="1.6" stroke-linecap="round"/>' +
+                    '<path d="M' + P(133, 49) + ' L' + P(142, 50) + ' L' + P(142, 45) + ' L' + P(135, 44) + ' Z" fill="' + carCol + '" stroke="' + line + '" stroke-width="1"/>' +
+                    '<path d="M' + P(179, 40) + ' L' + P(190, 37) + ' L' + P(190, 35) + ' L' + P(181, 37.5) + ' Z" fill="' + mix('#4a5361', '#b9c6d4', day) + '" stroke="' + line + '" stroke-width=".8"/>' +
+                    '<path d="M' + P(1.5, 38) + ' L' + P(11, 40) + ' L' + P(11, 37.5) + ' L' + P(2, 35.5) + ' Z" fill="' + mix('#6e1b21', '#c3313a', day) + '"/>' +
+                    well(38, 13, 19.5) + well(154, 13, 19.5) + wheel(38, 16, 16) + wheel(154, 16, 16);
+            } else {
+                const body = 'M' + P(0, 14) + ' L' + P(4, 30) + ' L' + P(40, 36) + ' L' + P(70, 58) + ' L' + P(132, 60) + ' L' + P(168, 40) + ' L' + P(188, 34) + ' L' + P(192, 16) + ' L' + P(186, 10) + ' L' + P(6, 8) + ' Z';
+                const glass = 'M' + P(76, 54) + ' L' + P(130, 55) + ' L' + P(158, 40) + ' L' + P(52, 38) + ' Z';
+                g += '<path d="' + body + '" fill="' + carCol + '" stroke="' + line + '" stroke-width="1.5"/>' +
+                    '<path d="' + glass + '" fill="' + glassCol + '"/>' + wheel(38, 9, 14) + wheel(152, 9, 14);
+            }
+            out.push(g + '</g>');
             if (m.car.soc !== null && m.car.soc !== undefined) {
                 const soc = clamp(Math.round(m.car.soc), 0, 100);
                 // below the car, or beside it when the picture is too low for that (phone)
@@ -422,7 +462,7 @@
     function key(m) {
         const sun = m.sky ? at(m.sky.path, m.now) : null;
         return [Math.round(m.w / 10), m.sky ? m.sky.day : '', sun ? Math.round(sun.el * 2) + '/' + Math.round(sun.az) : '', m.wx ? kind(m.wx.code) + '/' + Math.round((Number(m.wx.cloud) || 0) / 10) : '',
-            m.pv === null || m.pv === undefined ? '' : Math.round(m.pv * 20), m.car ? [Math.round(m.car.soc || 0), Boolean(m.car.charging), m.car.plugged].join('/') : '', m.anim === false ? 's' : '', Math.round((Number(m.ts) || 1) * 10)].join('|');
+            m.pv === null || m.pv === undefined ? '' : Math.round(m.pv * 20), m.car ? [Math.round(m.car.soc || 0), Boolean(m.car.charging), m.car.plugged, m.car.body, m.car.color, m.car.rims].join('/') : '', m.anim === false ? 's' : '', Math.round((Number(m.ts) || 1) * 10)].join('|');
     }
 
     return { H, HORIZON, kind, mix, skyColors, daylight, at, project, span, planeLight, moonPath, hhmm, svg, key };
