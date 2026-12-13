@@ -375,17 +375,71 @@
             const xr = xT + half;
             const zM = ze + (Ly / 2 + o) * tan;
             const zW = ze + (half + o) * tan;
-            const mm = 15 * hs;
+            // the plot (like the owner's, from his photos), in metres: right of the house and behind it the ground is one storey
+            // lower (zLow); the garden in front ends in a wall of boulders (front y = yE, right x = xR); at its lower left
+            // corner the access road starts (zS) and climbs in a curve to the paved drive in front of the car port (from yC)
+            const zLow = -3;
+            const zS = -1.2;
+            const yW = 0.6;
+            const xR = -1.6;
+            const yE = -Wy - 6;
+            const xA = Lx + 0.8;
+            const Wr = 3.4;
+            const xD = Lx + 7;
+            const yB = 1.5;
+            const yC = -Wy - 2.2;
+            const rIn = 2;
+            // ground in front of the garden wall: lowest at the right corner, as low as the road's start by the access road
+            const zf = x => (x <= xR ? zLow : x >= xA ? zS : zLow + (zS - zLow) * (x - xR) / (xA - xR));
+            // the access road: from the foot of the wall's left end up (in the picture), swinging out to the left and back
+            // into the drive; centre line = cubic curve in metres, rising from the foot of the wall to the drive
+            const c0 = [xA + Wr / 2, yE - 0.2];
+            const c1 = [xA + Wr / 2 + 2.6, yE + 1.6];
+            const c2 = [xA + Wr / 2 + 2.6, yC - 1.8];
+            const c3 = [xA + Wr / 2 + 0.4, yC + 0.9];
+            const bez = t => {
+                const u = 1 - t;
+                const f = (i) => u * u * u * c0[i] + 3 * u * u * t * c1[i] + 3 * u * t * t * c2[i] + t * t * t * c3[i];
+                const d = (i) => 3 * u * u * (c1[i] - c0[i]) + 6 * u * t * (c2[i] - c1[i]) + 3 * t * t * (c3[i] - c2[i]);
+                const dx = d(0);
+                const dy = d(1);
+                const n = Math.hypot(dx, dy) || 1;
+                const e = t * t * (3 - 2 * t);
+                return { x: f(0), y: f(1), z: zS * (1 - e), nx: -dy / n, ny: dx / n };
+            };
+            const edge = (t, side) => {
+                const b = bez(t);
+                return [b.x + side * b.nx * Wr / 2, b.y + side * b.ny * Wr / 2, b.z];
+            };
+            // the car stands on the drive in front of the car port (in front of the roof, so it is seen whole), its rear
+            // towards the wallbox post right of it
+            const carAt = [Lx - 1.4, -Wy - 1.1];
+            const wbAt = [Lx - 2.5, -Wy - 0.8];
+            // scale: the ground of the plot (from the foot of the front wall up to the drive's far corner) has to fit between
+            // the horizon and the bottom of the picture, with some room
+            const unit = (mm1, x, y, z) => ({ x: (-0.963 * x + 0.961 * y) * mm1, y: (-0.269 * x - 0.278 * y - (z || 0)) * mm1 });
+            const span = unit(1, xR, yE, zLow).y - Math.min(unit(1, carAt[0] + 3, carAt[1], 0).y, unit(1, ...edge(1, 1)).y);
+            const room = PH - Math.max(14, PH * 0.035) - (HORIZON + 8);
+            const mm = Math.min(15 * hs, room / span);
             const ux = { x: -0.963 * mm, y: -0.269 * mm };
             const uy = { x: 0.961 * mm, y: -0.278 * mm };
-            const leftX = (Lx + o) * ux.x + (-Wy - o) * uy.x;
-            const rightX = -o * ux.x + (Ly + o) * uy.x;
-            // the car's rear stands just left of the wing's corner, its front further left: room for it on the left
-            const cs = 0.62 * hs;
-            const rearX = (Lx - 1.6) * ux.x + (-Wy + 0.9) * uy.x;
-            const needL = m.car ? 192 * cs - rearX + 10 + 40 * hs : -leftX + 12;
-            const xh = clamp(w * 0.4, Math.max(-leftX + 12, needL), w - rightX - 300 * hs);
-            const G0 = GROUND - 46;
+            const cs = 0.64 * hs * mm / (15 * hs);
+            // frame the whole scene: everything that is drawn, measured with the house corner at 0 / 0
+            const raw = (x, y, z) => unit(mm, x, y, z);
+            const pts = [raw(-o, Ly + o, ze), raw(-o, -o, ze), raw(xR, yE, zLow), raw(-3.4, yW, zLow), raw(Lx + o, -Wy - o, ze),
+                raw(xD, yC, 2.8), raw(Lx - Ly / 2, Ly / 2, zM + 1)];
+            for (let i = 0; i <= 12; i++) pts.push(raw(...edge(i / 12, 1)), raw(...edge(i / 12, -1)));
+            if (m.car) {
+                const r = raw(carAt[0], carAt[1], 0);
+                pts.push({ x: r.x - 200 * cs, y: r.y - 96 * cs * 0.279 - 84 * cs - 30 * ts }, { x: r.x + 6 * cs, y: r.y + 4 });
+            }
+            const minX = Math.min(...pts.map(q => q.x));
+            const maxX = Math.max(...pts.map(q => q.x));
+            const maxY = Math.max(...pts.map(q => q.y));
+            const mX = Math.max(18, w * 0.05);
+            // centred when there is room, else the left end (car, road) stays in the picture
+            const xh = maxX - minX + 2 * mX <= w ? clamp(w / 2 - (minX + maxX) / 2, mX - minX, w - mX - maxX) : mX - minX;
+            const G0 = Math.min(GROUND, PH - Math.max(14, PH * 0.035) - maxY);
             const P = (x, y, z) => ({ x: xh + x * ux.x + y * uy.x, y: G0 + x * ux.y + y * uy.y - z * mm });
             const Q = pts => poly(pts.map(q => P(q[0], q[1], q[2] || 0)));
             const quad = (a, b, z0, z1) => [[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]];
@@ -410,47 +464,6 @@
             // behind it the ground is one storey lower (the lower floor shows there, with a tiled terrace). In front the garden
             // ends in a wall of boulders, 3 m high at the right corner and lower towards the left; at the wall's lower left
             // corner the access road starts, climbs along the garden and turns in a curve into the paved drive.
-            const zLow = -3;
-            const zS = -1.2;
-            const yW = 0.6;
-            const xR = -1.6;
-            const yE = -Wy - 4.5;
-            const xA = Lx + 0.8;
-            const Wr = 3.6;
-            const xD = Lx + 7;
-            const yB = 1.5;
-            const yC = -Wy - 1.2;
-            const rIn = 1.5;
-            // ground in front of the garden wall: lowest at the right corner, as low as the road's start by the access road
-            const zf = x => (x <= xR ? zLow : x >= xA ? zS : zLow + (zS - zLow) * (x - xR) / (xA - xR));
-            // quarter circle from angle a0 to a1 (degrees) around (cx, cy) at height 0
-            const arc = (cx, cy, r, a0, a1) => {
-                const pts = [];
-                for (let i = 0; i <= 8; i++) {
-                    const a = ((a0 + (a1 - a0) * i / 8) * Math.PI) / 180;
-                    pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a), 0]);
-                }
-                return pts;
-            };
-            // the access road: starts at the foot of the wall's left end, goes up (in the picture) and turns in a curve into
-            // the drive; centre line = cubic curve in metres, rising from street level to the drive
-            const c0 = [xA + Wr / 2 + 0.2, yE - 0.4];
-            const c1 = [c0[0] + 3.6, c0[1] + 3.2];
-            const c2 = [xA + Wr / 2 + 2.2, yC - 2.4];
-            const c3 = [xA + Wr / 2 + 0.2, yC + 0.9];
-            const bez = t => {
-                const u = 1 - t;
-                const f = (i) => u * u * u * c0[i] + 3 * u * u * t * c1[i] + 3 * u * t * t * c2[i] + t * t * t * c3[i];
-                const d = (i) => 3 * u * u * (c1[i] - c0[i]) + 6 * u * t * (c2[i] - c1[i]) + 3 * t * t * (c3[i] - c2[i]);
-                const dx = d(0);
-                const dy = d(1);
-                const n = Math.hypot(dx, dy) || 1;
-                return { x: f(0), y: f(1), z: zS * (1 - Math.min(1, t * 1.15)), nx: -dy / n, ny: dx / n };
-            };
-            const edge = (t, side) => {
-                const b = bez(t);
-                return [b.x + side * b.nx * Wr / 2, b.y + side * b.ny * Wr / 2, b.z];
-            };
             // ground parts end at the horizon (the plot fades into the far land there)
             const below = id('lowclip');
             out.push('<clipPath id="' + below + '"><rect y="' + HORIZON + '" width="' + w + '" height="' + (PH - HORIZON + 80) + '"/></clipPath>');
@@ -460,20 +473,44 @@
                 mix(k === 'snow' ? '#4a5160' : '#1e2a1f', k === 'snow' ? '#e6ebf0' : '#6f8f52', day) + '"/><stop offset="1" stop-color="' +
                 mix(k === 'snow' ? '#353b47' : '#141c15', k === 'snow' ? '#cdd5dd' : '#4c6a39', day) + '"/></linearGradient>');
             const plat = 'url(#' + platGrad + ')';
+            // quarter circle from angle a0 to a1 (degrees) around (cx, cy) at height 0
+            const arc = (cx, cy, r, a0, a1) => {
+                const pts3 = [];
+                for (let i = 0; i <= 8; i++) {
+                    const a = ((a0 + (a1 - a0) * i / 8) * Math.PI) / 180;
+                    pts3.push([cx + r * Math.cos(a), cy + r * Math.sin(a), 0]);
+                }
+                return pts3;
+            };
             const slab = mix('#3a3f47', '#cdd0d2', day);
             const paver = mix('#2c2f33', '#b6b8ba', day);
             const joint = (a, b) => ln(a, b, '#000000', 0.7, ' stroke-opacity=".12"');
             // tiled terrace in front of the lower floor
             let lowG = pg([[-3.4, yW, zLow], [0, yW, zLow], [0, Ly + 2.5, zLow], [-3.4, Ly + 2.5, zLow]], slab);
-            // the access road
+            // the access road: paved like the drive, kerbs along both sides, joints across about every metre
             const left = [];
             const right = [];
-            for (let i = 0; i <= 24; i++) {
-                left.push(edge(i / 24, 1));
-                right.unshift(edge(i / 24, -1));
+            const steps = 32;
+            const lens = [0];
+            for (let i = 0; i <= steps; i++) {
+                left.push(edge(i / steps, 1));
+                right.unshift(edge(i / steps, -1));
+                if (i) {
+                    const a = bez((i - 1) / steps);
+                    const b = bez(i / steps);
+                    lens.push(lens[i - 1] + Math.hypot(b.x - a.x, b.y - a.y));
+                }
             }
             lowG += pg(left.concat(right), paver);
-            for (let i = 1; i < 12; i++) lowG += joint(edge(i / 12, 1), edge(i / 12, -1));
+            const total = lens[steps];
+            for (let d = 1; d < total - 0.4; d += 1) {
+                const i = lens.findIndex(v => v >= d);
+                const t = (i - 1 + (d - lens[i - 1]) / ((lens[i] - lens[i - 1]) || 1)) / steps;
+                lowG += joint(edge(t, 1), edge(t, -1));
+            }
+            const kerb = mix('#1a1c20', '#8d9095', day);
+            const line3 = pts3 => '<polyline points="' + Q(pts3) + '" fill="none" stroke="' + kerb + '" stroke-width="' + r1(Math.max(0.8, 1.3 * hs)) + '" stroke-linejoin="round"/>';
+            lowG += line3(left) + line3(right.slice().reverse());
             out.push('<g clip-path="url(#' + below + ')">' + lowG + '</g>');
             // the lower floor of the house (grey plaster) with its two big glass doors
             const lowWall = mix('#2a2d31', mix('#7c8087', '#9a9ea4', wallLight(faceAz(1))), day);
@@ -534,22 +571,10 @@
             const grey = f => mix('#2a2d31', mix('#7f8184', '#a9aaa8', f), day);
             out.push(pg(quad([xT, 0], [Lx, 0], 0, H), grey(0.55)) + win(true, 0, xT + 0.6, xT + 2.4, 0.05, 2.3) +
                 win(true, 0, xT + 2.9, xT + 6.4, 1.15, 1.6) + pg(quad([xT + 7, 0], [xT + 8, 0], 0.02, 2.2), mix('#16181b', '#3a3e44', day)));
-            if (m.car) {
-                // the car is drawn here: behind the columns, its rear under the roof (the back wall is hidden by the roof
-                // from this view, so the wallbox hangs on the outer column, see below)
-                const rear = P(Lx - 1.6, -Wy + 0.9, 0);
-                carPlace = { cx: rear.x - 192 * cs, gy: rear.y - 96 * cs * 0.279, s: cs, mirror: true, skew: 0.279, at: out.length, wb: P(Lx - 0.25, -Wy - 0.2, 0.95), chipAbove: true };
-            }
             // columns at the front corners of the covered terrace / car port
             const stone = c2 => mix('#2b2e33', c2, day);
             for (const cx0 of [xT, Lx - 0.25]) {
                 out.push(pg(quad([cx0 - 0.15, -Wy - 0.15], [cx0 + 0.15, -Wy - 0.15], 0, ze), stone('#5f6368')) + pg(quad([cx0 - 0.15, -Wy - 0.15], [cx0 - 0.15, -Wy + 0.15], 0, ze), stone('#4a4d52')));
-            }
-            if (carPlace) {
-                const box = mix('#3a3f47', '#eef0f2', day);
-                out.push(pg(quad([Lx - 0.5, -Wy - 0.2], [Lx, -Wy - 0.2], 0.95, 1.75), box, ' stroke="' + mix('#0d0f12', '#5b6472', day) + '" stroke-width="' + r1(Math.max(0.6, hs)) + '"') +
-                    pg(quad([Lx - 0.4, -Wy - 0.21], [Lx - 0.1, -Wy - 0.21], 1.35, 1.6), mix('#15181c', '#2b2f38', day)) +
-                    pg(quad([Lx - 0.32, -Wy - 0.22], [Lx - 0.18, -Wy - 0.22], 1.45, 1.52), m.car.charging ? '#3fcf7a' : mix('#3a3f47', '#9aa3ae', day)));
             }
             // downpipes at the corners
             const pipe = mix('#0f1114', '#3b3e44', day);
@@ -647,6 +672,18 @@
             const topY = Math.min(P(Ly / 2, Ly / 2, zM).y, P(Lx - Ly / 2, Ly / 2, zM).y, chimTop ? chimTop.y : Infinity);
             A = { x: P(Ly / 2, Ly / 2, zM).x, y: topY };
             wbUp = 1.3 * mm;
+            if (m.car) {
+                // wallbox on a post in front of the car port, then the car in front of everything of the house
+                const [wx, wy] = wbAt;
+                const box = mix('#3a3f47', '#eef0f2', day);
+                const edgeCol = mix('#0d0f12', '#5b6472', day);
+                out.push(pg(quad([wx - 0.07, wy], [wx + 0.07, wy], 0, 1.1), mix('#1d2025', '#5a5f66', day)) +
+                    pg(quad([wx - 0.25, wy - 0.02], [wx + 0.25, wy - 0.02], 0.85, 1.65), box, ' stroke="' + edgeCol + '" stroke-width="' + r1(Math.max(0.6, hs)) + '"') +
+                    pg(quad([wx - 0.15, wy - 0.03], [wx + 0.15, wy - 0.03], 1.25, 1.5), mix('#15181c', '#2b2f38', day)) +
+                    pg(quad([wx - 0.07, wy - 0.04], [wx + 0.07, wy - 0.04], 1.35, 1.42), m.car.charging ? '#3fcf7a' : mix('#3a3f47', '#9aa3ae', day)));
+                const rear = P(carAt[0], carAt[1], 0);
+                carPlace = { cx: rear.x - 192 * cs, gy: rear.y - 96 * cs * 0.279, s: cs, mirror: true, skew: 0.279, at: null, wb: P(wx, wy - 0.05, 0.95), chipAbove: true };
+            }
         } else {
             const xh = clamp(w * 0.17, 175 * hs + 12, w - 420 * hs);
             F = { x: xh, y: GROUND };

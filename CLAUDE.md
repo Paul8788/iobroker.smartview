@@ -1159,8 +1159,14 @@ switches/buttons on them.
   (`edge(t, side)`), rising to 0, cross joints; drawn with the lower level, the garden (corner rounded, rIn 1.5) is painted
   over it with `platg`. The street running off along the front, its wall, the bank and the dark lower-ground shade were
   removed (owner: "das was du oben weiter gemacht hast kannst du weg machen"). Groups clipped below the horizon
-  (`lowclip`); scene lifted (G0 = GROUND - 46), house at w * 0.4; charge chip above the car (`chipAbove`, the sunrise label
-  moves above it).
+  (`lowclip`); charge chip above the car (`chipAbove`, the sunrise label moves above it).
+  Owner then: Tesla fully visible + margins all round for a nice overall picture + curve fitting the whole -> the car stands
+  on the drive in front of the car port (`carAt`, drawn after the roof: `at` null), wallbox on its own post right of it
+  (`wbAt`); garden deeper (yE = -Wy - 6), drive from yC = -Wy - 2.2; road 3.4 m with kerb lines and joints every metre of
+  arc length, smooth rise (smoothstep). Framing: `unit(mm, x, y, z)`; scale mm = min(15 hs, room / span) so the ground from
+  the front wall's foot up to the car / road end fits between HORIZON + 8 and the bottom margin (else the car stood on
+  clipped ground above the horizon); `raw()` bbox of house, walls, road, concrete wall, car + chip -> centred (`xh`),
+  margin 5 % of the width (left end kept when too wide), G0 = bottom margin. Test: margins at w 1500 and 882.
   Pitfall: inside the bungalow branch `H` is the wall height - the picture height is `PH`.
   app.js `skyTile()` (panel + scene, one ResizeObserver), `skyPanel()` (energie s/today rows, weather tile expectation, car card
   button -> car sheet), `skySheet()` (big + energie day chart), `refreshSky()` every 60 s and on weather/sky messages, `skyShort()`.

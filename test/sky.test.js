@@ -130,6 +130,16 @@ test('sky: bungalow with black modules, number of modules from the kWp, chimney'
     const stones = ground[1].match(/stroke="#5a564f"/g).length;
     assert.ok(stones > 40, 'boulders in the walls: ' + stones);
     assert.match(ground[1], /fill="url\(#platg-sh\)"/, 'garden on the upper level');
+    // the whole scene keeps a margin to every edge of the picture (wide picture: centred), also on a phone
+    for (const w of [1500, 882]) {
+        const pic = SkyLogic.svg({ ...m, w, house: { kind: 'bungalow', pvBlack: true, modules: 15 }, car: { soc: 63, body: 'suv' } });
+        const house = pic.slice(pic.indexOf('<g class="house bungalow">'));
+        const hx = [...house.matchAll(/<polygon points="([^"]+)"[^>]*fill="(?!url\(#platg)/g)].flatMap(x => x[1].trim().split(/\s+/).map(Number).filter((v, i) => i % 2 === 0));
+        assert.ok(Math.min(...hx) >= 15, w + ': left margin ' + Math.min(...hx));
+        assert.ok(Math.max(...hx) <= w - 15, w + ': right margin ' + Math.max(...hx));
+        const hy = [...house.matchAll(/<polygon points="([^"]+)"/g)].flatMap(x => x[1].trim().split(/\s+/).map(Number).filter((v, i) => i % 2 === 1));
+        assert.ok(Math.max(...hy) <= 520 - 12, w + ': bottom margin ' + Math.max(...hy));
+    }
     // own count: 15 per face (fits on both faces of the bungalow)
     const own = SkyLogic.svg({ ...m, house: { kind: 'bungalow', pvBlack: true, modules: 15 } });
     assert.deepEqual([...own.matchAll(/<path d="([^"]+)" fill="url\(#pvblk-sh\)"/g)].map(x => x[1].split('Z').filter(z => z.includes('M')).length), [15, 15]);
@@ -168,8 +178,8 @@ test('sky: shadows away from the sun, none at night or in fog; own car picture',
     assert.match(own, /<g transform="translate\([\d.]+ 0\) scale\(-1 1\)"><g class="car suv">[^]*?<image class="carimg" href="files\/auto.png"/);
     const back = SkyLogic.svg({ ...base, now: t, sky: skyInfo(t, ...KLAGENFURT), car: { ...base.car, img: 'files/auto.png', flip: true } });
     assert.doesNotMatch(back, /scale\(-1 1\)"><g class="car/);
-    // the car is drawn before the house (it stands beside / behind it), the cable after it
-    assert.ok(own.indexOf('class="car suv"') < own.indexOf('class="pvglow"'), 'car before the roof');
+    // at the bungalow the car stands in front of the car port, so it is drawn after the roof (seen whole), the cable after it
+    assert.ok(own.indexOf('class="car suv"') > own.indexOf('class="pvglow"'), 'car in front of the roof');
     const drawn = SkyLogic.svg({ ...base, now: t, sky: skyInfo(t, ...KLAGENFURT), car: { ...base.car, charging: true } });
     assert.ok(drawn.indexOf('class="car suv"') < drawn.indexOf('class="cable on"'), 'cable over the car');
     assert.match(drawn, /<g transform="matrix\(1 0.279 0 1 0 -[\d.]+\) translate/, 'drawn car slanted along the house front');
