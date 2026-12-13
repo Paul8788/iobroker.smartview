@@ -1142,6 +1142,15 @@ switches/buttons on them.
   away from the sun AS SEEN IN THE PICTURE (view looks south: right in the morning, towards the viewer at noon), length
   capped at 2.5 so winter shadows stay in the picture; none in fog / grey >= 0.85 / at night; car = shifted ellipse via
   `axis` ux/uy; classic house as a 10 x 9 x 5.5 m box). Real rotatable WebGL 3D: offered, not built (Celeron kiosk).
+  Owner asked to put his harbour photo of the Tesla in: cut out in the scratchpad (rembg u2net + alpha / white balance),
+  tesla_hafen.png handed to him to upload as carImg - NOT in the repo (shows his plate). Then (photos of driveway + garden)
+  the bungalow plot: the wing is an open covered terrace / car port (columns at both front corners, grey back wall - hidden
+  by the roof from this view, so the wallbox hangs on the outer column), the car stands at its left end (rear under the roof,
+  mirrored, slanted along the house front, `carPlace` {cx, gy, s, mirror, skew, at = index in out, wb}), paved drive with a
+  2.8 m concrete retaining wall (formwork lines) at Lx + 7, in front a boulder wall (`boulders()`, seeded) along y = -Wy - 2.8
+  and x = -4.6 with a 1.5 m step down to the lower level (dark gradient fading to the horizon); scene lifted (G0 = GROUND - 34);
+  ground parts clipped below the horizon (`lowclip`). Pitfall: inside the bungalow branch `H` is the wall height - the
+  picture height is `PH`.
   app.js `skyTile()` (panel + scene, one ResizeObserver), `skyPanel()` (energie s/today rows, weather tile expectation, car card
   button -> car sheet), `skySheet()` (big + energie day chart), `refreshSky()` every 60 s and on weather/sky messages, `skyShort()`.
   CSS: animations with steps() (repaints few per second on the kiosk Celeron), `.still` / prefers-reduced-motion, container query

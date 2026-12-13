@@ -120,6 +120,11 @@ test('sky: bungalow with black modules, number of modules from the kWp, chimney'
     const paths = [...svg.matchAll(/<path d="([^"]+)" fill="url\(#pvblk-sh\)"/g)].map(x => x[1].split('Z').filter(z => z.includes('M')).length);
     assert.deepEqual(paths, [13, 13]);
     assert.match(svg, /fill="#c9cdd2"/, 'chimney in the sun');
+    // plot: stone wall with the step down, paved drive, all ground parts end at the horizon
+    assert.match(svg, /<clipPath id="lowclip-sh"><rect y="372" width="1500" height="228"\/><\/clipPath>/);
+    assert.match(svg, /<g clip-path="url\(#lowclip-sh\)"><polygon points="[^"]+" fill="url\(#lowg-sh\)"\/>/, 'lower level');
+    const stones = svg.match(/<g clip-path="url\(#lowclip-sh\)">.*?<\/g>/)[0].match(/stroke-width/g).length;
+    assert.ok(stones > 40, 'boulders in the wall: ' + stones);
     // own count: 15 per face (fits on both faces of the bungalow)
     const own = SkyLogic.svg({ ...m, house: { kind: 'bungalow', pvBlack: true, modules: 15 } });
     assert.deepEqual([...own.matchAll(/<path d="([^"]+)" fill="url\(#pvblk-sh\)"/g)].map(x => x[1].split('Z').filter(z => z.includes('M')).length), [15, 15]);
@@ -129,6 +134,7 @@ test('sky: bungalow with black modules, number of modules from the kWp, chimney'
     // classic house stays the default; colours from the list only
     const classic = SkyLogic.svg({ ...m, house: { roof: 'x"><script>' } });
     assert.match(classic, /class="house"/);
+    assert.doesNotMatch(classic, /lowclip/, 'no stone wall at the classic house');
     assert.doesNotMatch(classic, /script/);
     assert.notEqual(SkyLogic.key({ ...m, house: { kind: 'bungalow' } }), SkyLogic.key(m));
 });
@@ -152,8 +158,16 @@ test('sky: shadows away from the sun, none at night or in fog; own car picture',
     assert.doesNotMatch(pic(at(12, 0), { code: 45, cloud: 100 }), /class="shadow"/, 'no shadow in fog');
     // own picture instead of the drawing; only names from files/; darker at night
     const t = at(12, 0);
-    const own = SkyLogic.svg({ ...base, now: t, sky: skyInfo(t, ...KLAGENFURT), car: { ...base.car, img: 'files/auto.png', flip: true } });
-    assert.match(own, /<image class="carimg" href="files\/auto.png"[^>]*transform="translate/);
+    // at the bungalow the car stands left of the house with its rear to the wallbox: mirrored, the tick turns it back
+    const own = SkyLogic.svg({ ...base, now: t, sky: skyInfo(t, ...KLAGENFURT), car: { ...base.car, img: 'files/auto.png' } });
+    assert.match(own, /<g transform="translate\([\d.]+ 0\) scale\(-1 1\)"><g class="car suv">[^]*?<image class="carimg" href="files\/auto.png"/);
+    const back = SkyLogic.svg({ ...base, now: t, sky: skyInfo(t, ...KLAGENFURT), car: { ...base.car, img: 'files/auto.png', flip: true } });
+    assert.doesNotMatch(back, /scale\(-1 1\)"><g class="car/);
+    // the car is drawn before the house (it stands beside / behind it), the cable after it
+    assert.ok(own.indexOf('class="car suv"') < own.indexOf('class="pvglow"'), 'car before the roof');
+    const drawn = SkyLogic.svg({ ...base, now: t, sky: skyInfo(t, ...KLAGENFURT), car: { ...base.car, charging: true } });
+    assert.ok(drawn.indexOf('class="car suv"') < drawn.indexOf('class="cable on"'), 'cable over the car');
+    assert.match(drawn, /<g transform="matrix\(1 0.279 0 1 0 -[\d.]+\) translate/, 'drawn car slanted along the house front');
     assert.doesNotMatch(own, /class="car suv"[^]*?<path d="M[^"]+" fill="#f2f4f6"/, 'no drawn body');
     const night = SkyLogic.svg({ ...base, now: at(23, 30), sky: skyInfo(at(23, 30), ...KLAGENFURT), car: { ...base.car, img: 'files/auto.png' } });
     assert.match(night, /filter="url\(#carnf-sw\)"/);

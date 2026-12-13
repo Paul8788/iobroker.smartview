@@ -17,9 +17,9 @@
     const H = 520; // height of the picture in its own units; the width follows the tile (aspect ratio)
     const HORIZON = 372;
     const GROUND = 478; // front corner of the house / wheels of the car
-    // bungalow in metres: main body Lx x Ly, a wing Wy deep on the left (enclosed from xW, covered terrace from xT), walls H,
+    // bungalow in metres: main body Lx x Ly, a roofed wing Wy deep on the left from xT (open: terrace + car port), walls H,
     // eaves o (a generic house type: an L-shaped bungalow with a low hip roof, no real building)
-    const BUNGALOW = { Lx: 17, Ly: 14, Wy: 4.5, xT: 8.5, xW: 12, H: 3, o: 0.6 };
+    const BUNGALOW = { Lx: 17, Ly: 14, Wy: 4.5, xT: 8.5, H: 3, o: 0.6 };
     const ROOFS = { anthracite: '#4a4d53', black: '#2c2e33', red: '#a4523d', brown: '#6e4a3a', grey: '#7d8189' };
     const WALLS = { white: '#f5f4f0', cream: '#efe6d3', grey: '#c9ccd0', sand: '#e3d3b6' };
 
@@ -359,11 +359,15 @@
         const pvFill = hm.pvBlack ? 'url(#' + id('pvblk') + ')' : 'url(#' + id('panelg') + ')';
         const pvLine = hm.pvBlack ? '#3a414d' : '#9fb6d4';
         let F, L, R, Le, Re, A, wbUp;
+        // where the car stands: classic house = right in front, bungalow = on the gravel left of the house (rear towards
+        // the wallbox on the wing's corner, parallel to the house front); `at` = index in out to draw it before the house
+        let carPlace = null;
+        const PH = H; // the picture height (H inside the bungalow branch = wall height)
         out.push('<g class="house' + (bung ? ' bungalow' : '') + '">');
         if (bung) {
             // bungalow: low hip roof (pitch of the first plane), a wing on the left with a covered terrace in the corner;
             // a small 3D model in metres, projected like the classic house (x = along the left wall, y = along the right wall)
-            const { Lx, Ly, Wy, xT, xW, H, o } = BUNGALOW;
+            const { Lx, Ly, Wy, xT, H, o } = BUNGALOW;
             const tilt = clamp(Number(planes[0] && planes[0].tilt) || 22, 12, 40);
             const tan = Math.tan((tilt * Math.PI) / 180);
             const ze = H - o * tan;
@@ -376,8 +380,13 @@
             const uy = { x: 0.961 * mm, y: -0.278 * mm };
             const leftX = (Lx + o) * ux.x + (-Wy - o) * uy.x;
             const rightX = -o * ux.x + (Ly + o) * uy.x;
-            const xh = clamp(w * 0.2, -leftX + 12, w - rightX - 420 * hs);
-            const P = (x, y, z) => ({ x: xh + x * ux.x + y * uy.x, y: GROUND + x * ux.y + y * uy.y - z * mm });
+            // the car's rear stands just left of the wing's corner, its front further left: room for it on the left
+            const cs = 0.62 * hs;
+            const rearX = (Lx - 1.6) * ux.x + (-Wy + 0.9) * uy.x;
+            const needL = m.car ? 192 * cs - rearX + 10 + 40 * hs : -leftX + 12;
+            const xh = clamp(w * 0.2, Math.max(-leftX + 12, needL), w - rightX - 300 * hs);
+            const G0 = GROUND - 34;
+            const P = (x, y, z) => ({ x: xh + x * ux.x + y * uy.x, y: G0 + x * ux.y + y * uy.y - z * mm });
             const Q = pts => poly(pts.map(q => P(q[0], q[1], q[2] || 0)));
             const quad = (a, b, z0, z1) => [[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]];
             const pg = (pts, fill, extra) => '<polygon points="' + Q(pts) + '" fill="' + fill + '"' + (extra || '') + '/>';
@@ -386,11 +395,64 @@
                 const pb = P(b[0], b[1], b[2] || 0);
                 return '<line x1="' + r1(pa.x) + '" y1="' + r1(pa.y) + '" x2="' + r1(pb.x) + '" y2="' + r1(pb.y) + '" stroke="' + stroke + '" stroke-width="' + r1(wd) + '"' + (extra || '') + '/>';
             };
-            // ground: terrace slabs in front of both walls
+            // ground: the garden plateau ends in front in a wall of boulders with a step down to the lower level (like the
+            // owner's plot); a paved drive on the left in front of a concrete retaining wall; terrace slabs
+            const xE = -4.6;
+            const yE = -Wy - 2.8;
+            const dz = 1.5;
+            const xD = Lx + 7;
+            const yB = 1.5;
+            // ground parts end at the horizon (the plot fades into the far land there)
+            const below = id('lowclip');
+            out.push('<clipPath id="' + below + '"><rect y="' + HORIZON + '" width="' + w + '" height="' + (PH - HORIZON + 80) + '"/></clipPath>');
+            // where the wall tops reach the horizon or the picture edge
+            const endX = Math.max(xE + 5, Math.min((HORIZON - G0 - yE * uy.y) / ux.y, (-40 - xh - yE * uy.x) / ux.x) + 1.5);
+            const endY = Math.max(yE + 5, Math.min((HORIZON - G0 - xE * ux.y) / uy.y, (w + 40 - xh - xE * ux.x) / uy.x) + 1.5);
+            // the lower level: the same land, darker near the wall, fading out towards the horizon
+            const lowGrad = id('lowg');
+            out.push('<linearGradient id="' + lowGrad + '" gradientUnits="userSpaceOnUse" x1="0" y1="' + HORIZON + '" x2="0" y2="' + PH + '">' +
+                '<stop offset="0" stop-color="#0b1408" stop-opacity="0"/><stop offset=".3" stop-color="#0b1408" stop-opacity=".16"/>' +
+                '<stop offset="1" stop-color="#0b1408" stop-opacity=".34"/></linearGradient>');
+            const low = 'url(#' + lowGrad + ')';
+            const lf = P(60, yE, -dz);
+            const rf = P(xE, 60, -dz);
+            let lowG = '<polygon points="' + poly([lf, P(xE, yE, -dz), rf, { x: Math.max(rf.x, w + 40), y: rf.y }, { x: w + 40, y: PH + 80 }, { x: -40, y: PH + 80 }, { x: Math.min(lf.x, -40), y: lf.y }]) + '" fill="' + low + '"/>';
+            const rs = seq(4711);
+            const boulders = (alongX, c, a, b) => {
+                const face = alongX ? quad([a, c], [b, c], -dz, 0) : quad([c, a], [c, b], -dz, 0);
+                let g = pg(face, mix('#202326', '#6f6b64', day));
+                const rows = [[-dz, -dz / 2 - 0.05], [-dz / 2 + 0.05, 0]];
+                for (const [z0, z1] of rows) {
+                    for (let u = a + rs() * 0.4; u < b - 0.3;) {
+                        const wd = 0.8 + rs() * 0.8;
+                        const u1 = Math.min(b, u + wd);
+                        const j = () => (rs() - 0.5) * 0.18;
+                        const pts = [[u + 0.06 + j(), z0 + 0.12], [(u + u1) / 2 + j(), z0 + 0.04], [u1 - 0.06 + j(), z0 + 0.14], [u1 - 0.04, (z0 + z1) / 2 + j()],
+                            [u1 - 0.1 + j(), z1 - 0.05], [(u + u1) / 2 + j(), z1 - 0.02], [u + 0.08 + j(), z1 - 0.08], [u + 0.03, (z0 + z1) / 2 + j()]];
+                        const tone = ['#9a958c', '#8a877f', '#a8a397', '#7d7a73', '#b1ab9f'][Math.floor(rs() * 5)];
+                        g += pg(pts.map(q => (alongX ? [q[0], c, q[1]] : [c, q[0], q[1]])), mix('#2a2d31', tone, day), ' stroke="' + mix('#111316', '#5a564f', day) + '" stroke-width="' + r1(Math.max(0.6, 0.9 * hs)) + '"');
+                        u = u1 + 0.05;
+                    }
+                }
+                return g;
+            };
+            lowG += boulders(false, xE, yE, endY) + boulders(true, yE, xE, endX);
+            // paved drive with the car port, the concrete retaining wall along its far side
+            const paver = mix('#2c2f33', '#b6b8ba', day);
+            lowG += pg([[Lx - 4.6, -Wy - 1.2], [xD, -Wy - 1.2], [xD, yB], [Lx - 4.6, yB]], paver);
+            for (let x = Lx - 4; x < xD; x += 1) lowG += ln([x, -Wy - 1.2, 0], [x, yB, 0], '#000000', 0.7, ' stroke-opacity=".12"');
+            for (let y = -Wy - 0.6; y < yB; y += 1) lowG += ln([Lx - 4.6, y, 0], [xD, y, 0], '#000000', 0.7, ' stroke-opacity=".12"');
+            out.push('<g clip-path="url(#' + below + ')">' + lowG + '</g>');
+            const concrete = f => mix('#26292d', mix('#9a9c9b', '#c9cac6', f), day);
+            let forms = '';
+            for (let y = -Wy - 1.2 + 2.4; y < yB; y += 2.4) forms += ln([xD - 0.01, y, 0], [xD - 0.01, y, 2.8], '#000000', 0.8, ' stroke-opacity=".14"');
+            out.push(pg(quad([xD, -Wy - 1.2], [xD, yB], 0, 2.8), concrete(wallLight(faceAz(1)))) + forms +
+                pg(quad([xD, -Wy - 1.2], [xD + 0.3, -Wy - 1.2], 0, 2.8), concrete(wallLight(faceAz(0)) * 0.8)) +
+                pg([[xD, -Wy - 1.2, 2.8], [xD + 0.3, -Wy - 1.2, 2.8], [xD + 0.3, yB, 2.8], [xD, yB, 2.8]], mix('#2a2d30', '#d8d8d4', day)));
             const slab = mix('#3a3f47', '#cdd0d2', day);
-            out.push(pg([[-0.3, -Wy - 1.4], [xW, -Wy - 1.4], [xW, 0], [-0.3, 0]], slab) + pg([[-3.6, 0.5], [0, 0.5], [0, Ly - 3], [-3.6, Ly - 3]], slab));
+            out.push(pg([[-0.3, -Wy - 1.4], [Lx - 4.6, -Wy - 1.4], [Lx - 4.6, 0], [-0.3, 0]], slab) + pg([[-3.6, 0.5], [0, 0.5], [0, Ly - 3], [-3.6, Ly - 3]], slab));
             axis = { ux, uy };
-            out.push(castShadow([[0, 0, 0], [Lx, 0, 0], [Lx, Ly, 0], [0, Ly, 0], [xW, -Wy, 0], [Lx, -Wy, 0], [xT, -Wy, 0],
+            out.push(castShadow([[0, 0, 0], [Lx, 0, 0], [Lx, Ly, 0], [0, Ly, 0], [Lx, -Wy, 0], [xT, -Wy, 0],
                 [-o, -o, ze], [-o, Ly + o, ze], [Lx + o, Ly + o, ze], [Lx + o, -o, ze], [xT - o, -Wy - o, ze], [Lx + o, -Wy - o, ze],
                 [Ly / 2, Ly / 2, zM], [Lx - Ly / 2, Ly / 2, zM], [xr, half - Wy, zW], [Ly / 2 - 0.8, Ly / 2 - 1.2, hm.chimney ? zM + 0.9 : 0]], P));
             // window / door in a wall: wall along x (y = const) or along y (x = const), a..b along it, z0..z1 high
@@ -404,16 +466,34 @@
                 }
                 return g;
             };
-            // walls: right wall (x = 0), left wall up to the terrace, the terrace's back walls in the shade, the wing
+            // walls: right wall (x = 0), left wall up to the terrace, under the wing roof the grey back wall (open terrace +
+            // car port), the car stands under the left end of that roof
             out.push(pg(quad([0, 0], [0, Ly], 0, H), wallCol(faceAz(1))) +
                 win(false, 0, 1.6, 4.6, 0.05, 2.5, true) + win(false, 0, 6.2, 9.2, 0.05, 2.5, true) + win(false, 0, 10.8, 12.4, 0.9, 2.3));
             out.push(pg(quad([0, 0], [xT, 0], 0, H), wallCol(faceAz(0))) + win(true, 0, 1.8, 5.4, 0.05, 2.5, true));
-            out.push(pg(quad([xT, 0], [xW, 0], 0, H), wallCol(faceAz(0), 0.55)) + win(true, 0, xT + 0.5, xW - 0.5, 0.05, 2.5, true));
-            out.push(pg(quad([xW, -Wy], [xW, 0], 0, H), wallCol(faceAz(1), 0.5)));
-            out.push(pg(quad([xW, -Wy], [Lx, -Wy], 0, H), wallCol(faceAz(0))) + win(true, -Wy, xW + 1.3, xW + 3.6, 0.95, 2.3));
-            // column at the corner of the covered terrace
+            const grey = f => mix('#2a2d31', mix('#7f8184', '#a9aaa8', f), day);
+            out.push(pg(quad([xT, 0], [Lx, 0], 0, H), grey(0.55)) + win(true, 0, xT + 0.6, xT + 2.4, 0.05, 2.3) +
+                win(true, 0, xT + 2.9, xT + 6.4, 1.15, 1.6) + pg(quad([xT + 7, 0], [xT + 8, 0], 0.02, 2.2), mix('#16181b', '#3a3e44', day)));
+            if (m.car) {
+                // the car is drawn here: behind the columns, its rear under the roof (the back wall is hidden by the roof
+                // from this view, so the wallbox hangs on the outer column, see below)
+                const rear = P(Lx - 1.6, -Wy + 0.9, 0);
+                carPlace = { cx: rear.x - 192 * cs, gy: rear.y - 96 * cs * 0.279, s: cs, mirror: true, skew: 0.279, at: out.length, wb: P(Lx - 0.25, -Wy - 0.2, 0.95) };
+            }
+            // columns at the front corners of the covered terrace / car port
             const stone = c2 => mix('#2b2e33', c2, day);
-            out.push(pg(quad([xT - 0.2, -Wy - 0.2], [xT + 0.2, -Wy - 0.2], 0, ze), stone('#8f9296')) + pg(quad([xT - 0.2, -Wy - 0.2], [xT - 0.2, -Wy + 0.2], 0, ze), stone('#74777c')));
+            for (const cx0 of [xT, Lx - 0.25]) {
+                out.push(pg(quad([cx0 - 0.15, -Wy - 0.15], [cx0 + 0.15, -Wy - 0.15], 0, ze), stone('#5f6368')) + pg(quad([cx0 - 0.15, -Wy - 0.15], [cx0 - 0.15, -Wy + 0.15], 0, ze), stone('#4a4d52')));
+            }
+            if (carPlace) {
+                const box = mix('#3a3f47', '#eef0f2', day);
+                out.push(pg(quad([Lx - 0.5, -Wy - 0.2], [Lx, -Wy - 0.2], 0.95, 1.75), box, ' stroke="' + mix('#0d0f12', '#5b6472', day) + '" stroke-width="' + r1(Math.max(0.6, hs)) + '"') +
+                    pg(quad([Lx - 0.4, -Wy - 0.21], [Lx - 0.1, -Wy - 0.21], 1.35, 1.6), mix('#15181c', '#2b2f38', day)) +
+                    pg(quad([Lx - 0.32, -Wy - 0.22], [Lx - 0.18, -Wy - 0.22], 1.45, 1.52), m.car.charging ? '#3fcf7a' : mix('#3a3f47', '#9aa3ae', day)));
+            }
+            // downpipes at the corners
+            const pipe = mix('#0f1114', '#3b3e44', day);
+            out.push(ln([-0.12, 0.25, 0], [-0.12, 0.25, ze], pipe, Math.max(1.2, 2.2 * hs)) + ln([-0.12, Ly - 0.3, 0], [-0.12, Ly - 0.3, ze], pipe, Math.max(1.2, 2.2 * hs)));
             // roof: faces at the back first (seen almost edge-on), then the front faces
             const backCol = mix('#1b1e24', mix(roofBase, '#000000', 0.4), day);
             out.push(pg([[Lx + o, Ly + o, ze], [-o, Ly + o, ze], [Ly / 2, Ly / 2, zM], [Lx - Ly / 2, Ly / 2, zM]], backCol) +
@@ -570,12 +650,15 @@
         }
         out.push('</g>');
 
-        // the car in front of the house (own generic drawings: sedan or SUV, colour and rims from the tile), charging cable
-        // from the wallbox on the right wall to the charging port at the rear
+        // the car (own generic drawings: sedan or SUV, colour and rims from the tile, or an own photo) with the charging
+        // cable from the wallbox to the charging port at the rear
+        let carTop = null;
         if (m.car) {
-            const cx = R.x + 40 * hs;
-            const gy = GROUND + 4;
-            const s = 1.15 * hs;
+            if (!carPlace) carPlace = { cx: R.x + 40 * hs, gy: GROUND + 4, s: 1.15 * hs, mirror: false, skew: 0, at: null, wb: up(lerp(F, R, 0.92), wbUp), wbBox: true };
+            const cx = carPlace.cx;
+            const gy = carPlace.gy;
+            const s = carPlace.s;
+            const cxm = cx + 96 * s;
             const P = (x, y) => r1(cx + x * s) + ' ' + r1(gy - y * s);
             const Q = (x1, y1, x, y) => ' Q' + P(x1, y1) + ' ' + P(x, y);
             const suv = m.car.body === 'suv';
@@ -585,11 +668,24 @@
             const glassCol = mix('#11151c', '#2c3a4c', day);
             const ch = Boolean(m.car.charging);
             const plug = ch || m.car.plugged === true;
-            const port = suv || m.car.img ? [5, 36] : [4, 22];
-            if (plug) {
-                const wb = up(lerp(F, R, 0.92), wbUp);
-                out.push('<rect x="' + r1(wb.x - 9 * hs) + '" y="' + r1(wb.y - 16 * hs) + '" width="' + r1(18 * hs) + '" height="' + r1(28 * hs) + '" rx="4" fill="' + mix('#2b2f38', '#5b6472', day) + '"/>');
-                out.push('<path class="cable' + (ch ? ' on' : '') + '" d="M' + r1(wb.x) + ' ' + r1(wb.y + 12 * hs) + ' C ' + r1(wb.x + 10) + ' ' + r1(GROUND + 14) + ', ' + P(-10, 2) + ', ' + P(port[0], port[1]) + '" fill="none" stroke="' + (ch ? '#3fcf7a' : '#8a929e') + '" stroke-width="3.5" stroke-linecap="round"' + (ch ? ' stroke-dasharray="8 7"' : '') + '/>');
+            const img0 = /^files\/[A-Za-z0-9._%-]+$/.test(String(m.car.img || '')) ? m.car.img : '';
+            // mirrored (front to the left) by the place, flipped again by the tile's tick; photos are not slanted
+            const mirror = Boolean(carPlace.mirror) !== Boolean(m.car.flip);
+            const skew = img0 ? 0 : carPlace.skew || 0;
+            // charging port at the rear light (a photo: about the left rear light of a car looking right)
+            const port = img0 ? [12, 56] : suv ? [5, 36] : [4, 22];
+            const toScreen = (x, y) => {
+                let X = cx + x * s;
+                if (mirror) X = 2 * cxm - X;
+                return { x: X, y: gy - y * s + (skew ? (X - cxm) * skew : 0) };
+            };
+            const portXY = toScreen(port[0], port[1]);
+            let cable = '';
+            if (plug && carPlace.wb) {
+                const wb = carPlace.wb;
+                if (carPlace.wbBox) out.push('<rect x="' + r1(wb.x - 9 * hs) + '" y="' + r1(wb.y - 16 * hs) + '" width="' + r1(18 * hs) + '" height="' + r1(28 * hs) + '" rx="4" fill="' + mix('#2b2f38', '#5b6472', day) + '"/>');
+                const sag = Math.max(wb.y, portXY.y) + 10 * hs + 6;
+                cable = '<path class="cable' + (ch ? ' on' : '') + '" d="M' + r1(wb.x) + ' ' + r1(carPlace.wbBox ? wb.y + 12 * hs : wb.y) + ' C ' + r1(wb.x + (portXY.x - wb.x) * 0.2) + ' ' + r1(sag) + ', ' + r1(portXY.x + (wb.x - portXY.x) * 0.2) + ' ' + r1(sag) + ', ' + r1(portXY.x) + ' ' + r1(portXY.y) + '" fill="none" stroke="' + (ch ? '#3fcf7a' : '#8a929e') + '" stroke-width="' + r1(Math.max(2, 3.5 * hs)) + '" stroke-linecap="round"' + (ch ? ' stroke-dasharray="8 7"' : '') + '/>';
             }
             // wheel: tyre, rim (silver or black) with five spokes, hub
             const black = m.car.rims === 'black';
@@ -606,26 +702,29 @@
             };
             // wheel well above the sill (dark half disc)
             const well = (x, sill, r) => '<path d="M' + P(x - r, sill) + ' A' + r1(r * s) + ' ' + r1(r * s) + ' 0 0 1 ' + P(x + r, sill) + ' Z" fill="' + mix('#07080a', '#15181d', day) + '"/>';
-            let g = '<g class="car' + (suv ? ' suv' : '') + '"><ellipse cx="' + r1(cx + 96 * s) + '" cy="' + r1(gy + 2) + '" rx="' + r1(100 * s) + '" ry="7" fill="#000" opacity=".25"/>';
+            // contact shadow (a photo stands on its lowest wheel: a bit higher and narrower)
+            const sy = img0 ? gy - 5 * s : gy + 2;
+            const srx = img0 ? 84 * s : 100 * s;
+            let g = '<g class="car' + (suv ? ' suv' : '') + '"><ellipse cx="' + r1(cx + 96 * s) + '" cy="' + r1(sy) + '" rx="' + r1(srx) + '" ry="' + r1(Math.max(3, 9 * s)) + '" fill="#000" opacity=".25"/>';
             // shadow of the car by the sun (about 1 m high body)
             if (shadow && axis) {
-                const ox = clamp((axis.ux.x * shadow.dx + axis.uy.x * shadow.dy) * 0.9, -70 * s, 70 * s);
+                // drawn inside the (maybe mirrored) car group: the screen offset is mirrored back
+                const ox = clamp((axis.ux.x * shadow.dx + axis.uy.x * shadow.dy) * 0.9, -70 * s, 70 * s) * (mirror ? -1 : 1);
                 const oy = clamp((axis.ux.y * shadow.dx + axis.uy.y * shadow.dy) * 0.9, -14 * s, 10 * s);
-                g += '<ellipse class="shadow" cx="' + r1(cx + 96 * s + ox / 2) + '" cy="' + r1(gy + 1 + oy / 2) + '" rx="' + r1(98 * s + Math.abs(ox) / 2) + '" ry="' + r1(6 + Math.abs(oy) / 2) + '" fill="#000000" opacity="' + Math.round(22 * shadow.a) / 100 + '"/>';
+                g += '<ellipse class="shadow" cx="' + r1(cx + 96 * s + ox / 2) + '" cy="' + r1(sy - 1 + oy / 2) + '" rx="' + r1(srx - 2 * s + Math.abs(ox) / 2) + '" ry="' + r1(Math.max(3, 8 * s) + Math.abs(oy) / 2) + '" fill="#000000" opacity="' + Math.round(22 * shadow.a) / 100 + '"/>';
             }
-            const img = /^files\/[A-Za-z0-9._%-]+$/.test(String(m.car.img || '')) ? m.car.img : '';
+            const img = img0;
             if (img) {
                 // own picture of the car (side view without background), darker at night, mirrored if it looks to the left
                 const bx = cx - 4 * s;
                 const bw = 200 * s;
-                const bh = 88 * s;
+                const bh = 82 * s;
                 const k2 = 0.32 + 0.68 * day;
                 let attr = '';
                 if (k2 < 0.98) {
-                    g += '<defs><filter id="' + id('carnf') + '"><feComponentTransfer><feFuncR type="linear" slope="' + r1(k2 * 100) / 100 + '"/><feFuncG type="linear" slope="' + r1(k2 * 100) / 100 + '"/><feFuncB type="linear" slope="' + r1(Math.min(1, k2 * 1.15) * 100) / 100 + '"/></feComponentTransfer></filter></defs>';
+                    g += '<defs><filter id="' + id('carnf') + '" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="linear" slope="' + r1(k2 * 100) / 100 + '"/><feFuncG type="linear" slope="' + r1(k2 * 100) / 100 + '"/><feFuncB type="linear" slope="' + r1(Math.min(1, k2 * 1.15) * 100) / 100 + '"/></feComponentTransfer></filter></defs>';
                     attr += ' filter="url(#' + id('carnf') + ')"';
                 }
-                if (m.car.flip) attr += ' transform="translate(' + r1(2 * bx + bw) + ' 0) scale(-1 1)"';
                 g += '<image class="carimg" href="' + img + '" x="' + r1(bx) + '" y="' + r1(gy - bh) + '" width="' + r1(bw) + '" height="' + r1(bh) + '" preserveAspectRatio="xMidYMax meet"' + attr + '/>';
             } else if (suv) {
                 // SUV / crossover with a sloping rear, short bonnet, no grille, big wheels
@@ -649,12 +748,19 @@
                 g += '<path d="' + body + '" fill="' + carCol + '" stroke="' + line + '" stroke-width="1.5"/>' +
                     '<path d="' + glass + '" fill="' + glassCol + '"/>' + wheel(38, 9, 14) + wheel(152, 9, 14);
             }
-            out.push(g + '</g>');
+            g += '</g>';
+            // mirror first, then slant along the house front (skewY around the car's bottom middle)
+            const tr = (skew ? 'matrix(1 ' + skew + ' 0 1 0 ' + r1(-cxm * skew) + ') ' : '') + (mirror ? 'translate(' + r1(2 * cxm) + ' 0) scale(-1 1)' : '');
+            if (tr) g = '<g transform="' + tr.trim() + '">' + g + '</g>';
+            if (carPlace.at !== null && carPlace.at !== undefined) out.splice(carPlace.at, 0, g);
+            else out.push(g);
+            if (cable) out.push(cable);
+            carTop = { x0: cx - 4 * s, x1: cx + 196 * s, y: gy - (img ? 82 : 75) * s - (skew ? 96 * s * skew : 0) };
             if (m.car.soc !== null && m.car.soc !== undefined) {
                 const soc = clamp(Math.round(m.car.soc), 0, 100);
                 // below the car, or beside it when the picture is too low for that (phone)
                 const below = gy + 12 + 26 * ts <= H;
-                const bx = below ? cx + 96 * s - 42 * ts : cx + 196 * s + 6;
+                const bx = clamp(below ? cx + 96 * s - 42 * ts : cx + 196 * s + 6, 4, w - 90 * ts);
                 const by = below ? gy + 12 : gy - 30 * s - 12 * ts;
                 out.push('<g class="carsoc" transform="translate(' + r1(bx) + ' ' + r1(by) + ') scale(' + r1(ts * 100) / 100 + ')"><rect width="84" height="24" rx="12" fill="#0b0f16" opacity=".62"/>' +
                     '<rect x="8" y="16" width="68" height="4" rx="2" fill="#ffffff" opacity=".25"/>' +
@@ -666,6 +772,8 @@
         for (const e of ends) {
             const behind = e.x > Math.min(Le.x, L.x) - 34 && e.x < Math.max(Re.x, R.x) + 34;
             e.y = behind ? A.y - 12 : HORIZON - 12;
+            // also above a car parked beside the house
+            if (carTop && e.x > carTop.x0 - 30 && e.x < carTop.x1 + 30) e.y = Math.min(e.y, carTop.y - 12);
             e.x = fitX(e.x, e.txt);
             out.push(label(e.x, e.y, e.txt, 'middle'));
         }
