@@ -361,8 +361,8 @@
         const pvFill = hm.pvBlack ? 'url(#' + id('pvblk') + ')' : 'url(#' + id('panelg') + ')';
         const pvLine = hm.pvBlack ? '#3a414d' : '#9fb6d4';
         let F, L, R, Le, Re, A, wbUp;
-        // where the car stands: classic house = right in front, bungalow = on the gravel left of the house (rear towards
-        // the wallbox on the wing's corner, parallel to the house front); `at` = index in out to draw it before the house
+        // where the car stands: classic house = right in front, bungalow = on the drive in front of the car port, parallel
+        // to the house front, wallbox on the concrete wall behind it; `at` = index in out to draw it before the house
         let carPlace = null;
         const PH = H; // the picture height (H inside the bungalow branch = wall height)
         out.push('<g class="house' + (bung ? ' bungalow' : '') + '">');
@@ -413,10 +413,9 @@
                 const b = bez(t);
                 return [b.x + side * b.nx * Wr / 2, b.y + side * b.ny * Wr / 2, b.z];
             };
-            // the car stands on the drive in front of the car port (in front of the roof, so it is seen whole), its rear
-            // towards the wallbox post right of it
+            // the car stands on the drive in front of the car port (in front of the roof, so it is seen whole); the wallbox
+            // hangs on the concrete wall behind it (owner), near the wall's back end, above the car's rear in the picture
             const carAt = [Lx - 1.4, -Wy - 1.1];
-            const wbAt = [Lx - 2.5, -Wy - 0.8];
             // scale: the ground of the plot (from the foot of the front wall up to the drive's far corner) has to fit between
             // the horizon and the bottom of the picture, with some room
             const unit = (mm1, x, y, z) => ({ x: (-0.963 * x + 0.961 * y) * mm1, y: (-0.269 * x - 0.278 * y - (z || 0)) * mm1 });
@@ -560,6 +559,30 @@
             for (let y = yC + 2.4; y < yB; y += 2.4) forms += ln([xD - 0.01, y, 0], [xD - 0.01, y, 2.8], '#000000', 0.8, ' stroke-opacity=".14"');
             out.push(pg(quad([xD, yC], [xD, yB], 0, 2.8), concrete(wallLight(faceAz(1)))) + forms +
                 pg([[xD, yC, 2.8], [xD + 0.3, yC, 2.8], [xD + 0.3, yB, 2.8], [xD, yB, 2.8]], mix('#2a2d30', '#d8d8d4', day)));
+            let wbPoint = null;
+            if (m.car) {
+                // wallbox on the concrete wall (a bit larger than real, like the car): box standing out from the wall with its
+                // side and top, display and LED on the front; the cable leaves at the bottom
+                const wy = yB - 0.75;
+                const y0 = wy - 0.32;
+                const y1 = wy + 0.32;
+                const z0 = 1.2;
+                const z1 = 2.05;
+                const xf = xD - 0.18;
+                const box = mix('#3a3f47', '#eef0f2', day);
+                const edgeCol = mix('#0d0f12', '#5b6472', day);
+                const sw = ' stroke="' + edgeCol + '" stroke-width="' + r1(Math.max(0.6, hs)) + '" stroke-linejoin="round"';
+                out.push('<g class="wallbox">' +
+                    pg([[xf, y0, z0], [xD, y0, z0], [xD, y0, z1], [xf, y0, z1]], mix('#2a2e35', '#c4c8ce', day), sw) +
+                    pg([[xf, y0, z1], [xD, y0, z1], [xD, y1, z1], [xf, y1, z1]], mix('#454a53', '#f8f9fa', day), sw) +
+                    pg(quad([xf, y0], [xf, y1], z0, z1), box, sw) +
+                    pg(quad([xf - 0.01, wy - 0.19], [xf - 0.01, wy + 0.19], 1.66, 1.9), mix('#15181c', '#2b2f38', day)) +
+                    pg(quad([xf - 0.01, wy - 0.09], [xf - 0.01, wy + 0.09], 1.42, 1.5), m.car.charging ? '#3fcf7a' : mix('#3a3f47', '#9aa3ae', day)) +
+                    '</g>');
+                wbPoint = P(xf, wy, z0 + 0.04);
+                // the charge chip above the car must not cover the box: its right end stays left of it
+                wbPoint.chipMaxX = Math.min(P(xD, y0, z1).x, P(xf, y0, z1).x) - 6;
+            }
             out.push(pg([[-0.3, -Wy - 1.4], [Lx - 4.6, -Wy - 1.4], [Lx - 4.6, 0], [-0.3, 0]], slab));
             axis = { ux, uy };
             out.push(castShadow([[0, 0, 0], [Lx, 0, 0], [Lx, Ly, 0], [0, Ly, 0], [Lx, -Wy, 0], [xT, -Wy, 0],
@@ -675,16 +698,9 @@
             A = { x: P(Ly / 2, Ly / 2, zM).x, y: topY };
             wbUp = 1.3 * mm;
             if (m.car) {
-                // wallbox on a post in front of the car port, then the car in front of everything of the house
-                const [wx, wy] = wbAt;
-                const box = mix('#3a3f47', '#eef0f2', day);
-                const edgeCol = mix('#0d0f12', '#5b6472', day);
-                out.push(pg(quad([wx - 0.07, wy], [wx + 0.07, wy], 0, 1.1), mix('#1d2025', '#5a5f66', day)) +
-                    pg(quad([wx - 0.25, wy - 0.02], [wx + 0.25, wy - 0.02], 0.85, 1.65), box, ' stroke="' + edgeCol + '" stroke-width="' + r1(Math.max(0.6, hs)) + '"') +
-                    pg(quad([wx - 0.15, wy - 0.03], [wx + 0.15, wy - 0.03], 1.25, 1.5), mix('#15181c', '#2b2f38', day)) +
-                    pg(quad([wx - 0.07, wy - 0.04], [wx + 0.07, wy - 0.04], 1.35, 1.42), m.car.charging ? '#3fcf7a' : mix('#3a3f47', '#9aa3ae', day)));
+                // the car in front of everything of the house, the cable hangs from the wallbox on the wall behind it
                 const rear = P(carAt[0], carAt[1], 0);
-                carPlace = { cx: rear.x - 192 * cs, gy: rear.y - 96 * cs * 0.279, s: cs, mirror: true, skew: 0.279, at: null, wb: P(wx, wy - 0.05, 0.95), chipAbove: true };
+                carPlace = { cx: rear.x - 192 * cs, gy: rear.y - 96 * cs * 0.279, s: cs, mirror: true, skew: 0.279, at: null, wb: wbPoint, sag: 4 * hs, chipAbove: true, chipMaxX: wbPoint ? wbPoint.chipMaxX : null };
             }
         } else {
             const xh = clamp(w * 0.17, 175 * hs + 12, w - 420 * hs);
@@ -783,7 +799,7 @@
             if (plug && carPlace.wb) {
                 const wb = carPlace.wb;
                 if (carPlace.wbBox) out.push('<rect x="' + r1(wb.x - 9 * hs) + '" y="' + r1(wb.y - 16 * hs) + '" width="' + r1(18 * hs) + '" height="' + r1(28 * hs) + '" rx="4" fill="' + mix('#2b2f38', '#5b6472', day) + '"/>');
-                const sag = Math.max(wb.y, portXY.y) + 10 * hs + 6;
+                const sag = Math.max(wb.y, portXY.y) + (carPlace.sag === undefined ? 10 * hs + 6 : carPlace.sag);
                 cable = '<path class="cable' + (ch ? ' on' : '') + '" d="M' + r1(wb.x) + ' ' + r1(carPlace.wbBox ? wb.y + 12 * hs : wb.y) + ' C ' + r1(wb.x + (portXY.x - wb.x) * 0.2) + ' ' + r1(sag) + ', ' + r1(portXY.x + (wb.x - portXY.x) * 0.2) + ' ' + r1(sag) + ', ' + r1(portXY.x) + ' ' + r1(portXY.y) + '" fill="none" stroke="' + (ch ? '#3fcf7a' : '#8a929e') + '" stroke-width="' + r1(Math.max(2, 3.5 * hs)) + '" stroke-linecap="round"' + (ch ? ' stroke-dasharray="8 7"' : '') + '/>';
             }
             // wheel: tyre, rim (silver or black) with five spokes, hub
@@ -863,12 +879,14 @@
                 const sunHit = (x, y) => sunAt && sunAt.x > x - 30 && sunAt.x < x + 84 * ts + 30 && sunAt.y > y - 30 && sunAt.y < y + 24 * ts + 30;
                 let above = Boolean(carPlace.chipAbove);
                 let left = false;
-                if (above && sunHit(clamp(cx + 96 * s - 42 * ts, 4, w - 90 * ts), carTop.y - 24 * ts - 6)) {
+                // above: over the middle of the car, moved left when something (the wallbox) stands right of it
+                const aboveX = clamp(Math.min(cx + 96 * s - 42 * ts, carPlace.chipMaxX ? carPlace.chipMaxX - 84 * ts : Infinity), 4, w - 90 * ts);
+                if (above && sunHit(aboveX, carTop.y - 24 * ts - 6)) {
                     above = false;
                     left = cx - 4 * s - 84 * ts - 8 >= 4;
                 }
                 const below = !above && !left && gy + 12 + 26 * ts <= H;
-                const bx = left ? cx - 4 * s - 84 * ts - 8 : clamp(below || above ? cx + 96 * s - 42 * ts : cx + 196 * s + 6, 4, w - 90 * ts);
+                const bx = left ? cx - 4 * s - 84 * ts - 8 : above ? aboveX : clamp(below ? cx + 96 * s - 42 * ts : cx + 196 * s + 6, 4, w - 90 * ts);
                 const by = above ? carTop.y - 24 * ts - 6 : below ? gy + 12 : gy - 30 * s - 12 * ts;
                 carTop = { x0: Math.min(carTop.x0, bx), x1: Math.max(carTop.x1, bx + 84 * ts), y: Math.min(carTop.y, by) };
                 out.push('<g class="carsoc" transform="translate(' + r1(bx) + ' ' + r1(by) + ') scale(' + r1(ts * 100) / 100 + ')"><rect width="84" height="24" rx="12" fill="#0b0f16" opacity=".62"/>' +

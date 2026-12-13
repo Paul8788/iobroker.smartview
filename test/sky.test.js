@@ -173,7 +173,7 @@ test('sky: shadows away from the sun, none at night or in fog; own car picture',
     assert.doesNotMatch(pic(at(12, 0), { code: 45, cloud: 100 }), /class="shadow"/, 'no shadow in fog');
     // own picture instead of the drawing; only names from files/; darker at night
     const t = at(12, 0);
-    // at the bungalow the car stands left of the house with its rear to the wallbox: mirrored, the tick turns it back
+    // at the bungalow the car stands in front of the car port, front to the left: mirrored, the tick turns it back
     const own = SkyLogic.svg({ ...base, now: t, sky: skyInfo(t, ...KLAGENFURT), car: { ...base.car, img: 'files/auto.png' } });
     assert.match(own, /<g transform="translate\([\d.]+ 0\) scale\(-1 1\)"><g class="car suv">[^]*?<image class="carimg" href="files\/auto.png"/);
     const back = SkyLogic.svg({ ...base, now: t, sky: skyInfo(t, ...KLAGENFURT), car: { ...base.car, img: 'files/auto.png', flip: true } });
@@ -183,6 +183,16 @@ test('sky: shadows away from the sun, none at night or in fog; own car picture',
     const drawn = SkyLogic.svg({ ...base, now: t, sky: skyInfo(t, ...KLAGENFURT), car: { ...base.car, charging: true } });
     assert.ok(drawn.indexOf('class="car suv"') < drawn.indexOf('class="cable on"'), 'cable over the car');
     assert.match(drawn, /<g transform="matrix\(1 0.279 0 1 0 -[\d.]+\) translate/, 'drawn car slanted along the house front');
+    // the wallbox hangs on the concrete wall behind the car: drawn before the car, the cable starts at its bottom, the
+    // charge chip above the car stays left of it
+    const wbAt = drawn.indexOf('<g class="wallbox">');
+    assert.ok(wbAt > 0 && wbAt < drawn.indexOf('class="car suv"'), 'wallbox behind the car');
+    const wbXs = drawn.slice(wbAt, drawn.indexOf('</g>', wbAt)).match(/points="([^"]+)"/g).flatMap(p => p.slice(8, -1).split(' ').filter((v, i) => i % 2 === 0).map(Number));
+    const start = drawn.match(/<path class="cable on" d="M([\d.]+) /);
+    assert.ok(Number(start[1]) > Math.min(...wbXs) && Number(start[1]) < Math.max(...wbXs), 'cable from the wallbox');
+    const chip = drawn.match(/<g class="carsoc" transform="translate\(([\d.]+) [\d.]+\) scale\(([\d.]+)\)/);
+    assert.ok(Number(chip[1]) + 84 * Number(chip[2]) < Math.min(...wbXs), 'chip does not cover the wallbox');
+    assert.doesNotMatch(SkyLogic.svg({ ...base, now: t, sky: skyInfo(t, ...KLAGENFURT), car: null }), /class="wallbox"/, 'no wallbox without a car');
     assert.doesNotMatch(own, /class="car suv"[^]*?<path d="M[^"]+" fill="#f2f4f6"/, 'no drawn body');
     const night = SkyLogic.svg({ ...base, now: at(23, 30), sky: skyInfo(at(23, 30), ...KLAGENFURT), car: { ...base.car, img: 'files/auto.png' } });
     assert.match(night, /filter="url\(#carnf-sw\)"/);

@@ -1161,8 +1161,9 @@ switches/buttons on them.
   removed (owner: "das was du oben weiter gemacht hast kannst du weg machen"). Groups clipped below the horizon
   (`lowclip`); charge chip above the car (`chipAbove`, the sunrise label moves above it).
   Owner then: Tesla fully visible + margins all round for a nice overall picture + curve fitting the whole -> the car stands
-  on the drive in front of the car port (`carAt`, drawn after the roof: `at` null), wallbox on its own post right of it
-  (`wbAt`); garden deeper (yE = -Wy - 6), drive from yC = -Wy - 2.2; road 3.4 m with kerb lines and joints every metre of
+  on the drive in front of the car port (`carAt`, drawn after the roof: `at` null), wallbox (owner) on the concrete wall
+  behind the car (`.wallbox`, box with side + top on the face x = xD near its back end, above the car's rear in the picture;
+  cable from its bottom, small sag `carPlace.sag`; the charge chip above the car keeps left of it, `chipMaxX`); garden deeper (yE = -Wy - 6), drive from yC = -Wy - 2.2; road 3.4 m with kerb lines and joints every metre of
   arc length, smooth rise (smoothstep). Framing: `unit(mm, x, y, z)`; scale mm = min(15 hs, room / span) so the ground from
   the front wall's foot up to the car / road end fits between HORIZON + 8 and the bottom margin (else the car stood on
   clipped ground above the horizon); `raw()` bbox of house, walls, road, concrete wall, car + chip -> centred (`xh`),

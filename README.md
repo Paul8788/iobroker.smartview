@@ -557,7 +557,7 @@ Farbe, Felgen silbern oder schwarz – eigene, markenneutrale Zeichnungen – od
 Hintergrund, als PNG hochgeladen, bei Bedarf gespiegelt; es bleibt auf dem ioBroker), wie das **Haus im Bild** aussieht (Haus mit Zeltdach
 oder Bungalow mit flachem Walmdach, offenem überdachtem Anbau als Terrasse und Carport, Hanglage mit Untergeschoss und
 Terrasse auf der unteren Ebene, Steinmauer vor dem Garten, Zufahrt vom unteren Ende der Mauer in einer Kurve hinauf
-zur gepflasterten Einfahrt vor einer Betonmauer, Auto vor dem Carport an der Wallbox; das Bild wird mit Rand rundum
+zur gepflasterten Einfahrt vor einer Betonmauer, Auto vor dem Carport, die Wallbox hängt an der Betonmauer dahinter; das Bild wird mit Rand rundum
 eingepasst; Dach- und Fassadenfarbe, schwarze Module, Anzahl der Module
 je Dachfläche, Kamin) und **„Ohne Bewegung“** (Wolken, Regen, Schnee und Ladekabel bleiben
 still – für langsame Bildschirme; bewegt wird sonst nur in wenigen Schritten pro Sekunde). Die Sonnenbahn rechnet der
