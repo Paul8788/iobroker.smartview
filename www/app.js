@@ -928,12 +928,17 @@ function carDeg(v) {
   return String(r).replace('.', ',').replace('-', '−') + '°';
 }
 
+/** how long a lock / unlock command may wait for the car's answer */
+const CAR_WAIT = 90000;
+
 /** a lock / unlock command waiting for the car's answer (shown until `locked` agrees, at most 90 s) */
 function carPending(t) {
   const key = t.lock || t.unlock;
   const p = SV.carPend && SV.carPend[key];
-  if (!p) return null;
-  if (Date.now() > p.until || CarLogic.isLocked(val(t.locked)) === p.lock && Date.now() - p.at > 1500) {
+  if (!p || Date.now() > p.until) return null;
+  // answered: the car reports what was asked (not in the first 1.5 s - it may have been so before); a command still
+  // waiting at the end is left to carLockAct's check, which warns
+  if (CarLogic.isLocked(val(t.locked)) === p.lock && Date.now() - p.at > 1500) {
     delete SV.carPend[key];
     return null;
   }
@@ -947,16 +952,22 @@ function carLockAct(t, lock) {
   if (!lock && !t.carNoAsk && !confirm((t.label || 'Auto') + ' wirklich entriegeln?')) return;
   const key = t.lock || t.unlock;
   SV.carPend = SV.carPend || {};
-  SV.carPend[key] = { lock, at: Date.now(), until: Date.now() + 90000 };
+  const p = { lock, at: Date.now(), until: Date.now() + CAR_WAIT };
+  SV.carPend[key] = p;
   send(id, true);
   toast((lock ? 'Verriegeln' : 'Entriegeln') + ' gesendet' + (/schläft|offline/.test(CarLogic.stateText(val(t.carState))) ? ' – das Auto wird zuerst geweckt, das dauert bis zu 30 s' : ''));
   if (t.locked) {
     refresh(t.locked);
     setTimeout(() => {
-      // no answer within 90 s: say so (adapter without a working virtual key, car out of reach …)
-      if (CarLogic.isLocked(val(t.locked)) !== lock) toast((t.label || 'Auto') + ': keine Rückmeldung – ' + (lock ? 'verriegelt' : 'entriegelt') + ' ist es laut Adapter noch nicht', true);
+      // no answer within 90 s: say so (adapter without a working virtual key, car out of reach …) - only while this
+      // command is still the waiting one: answered (carPending() cleared it) or followed by another command = no warning
+      // (field 13.12.2026: unlock, then lock 53 s later -> the unlock check warned although both had worked)
+      if (SV.carPend[key] === p) {
+        delete SV.carPend[key];
+        if (CarLogic.isLocked(val(t.locked)) !== lock) toast((t.label || 'Auto') + ': keine Rückmeldung – ' + (lock ? 'verriegelt' : 'entriegelt') + ' ist es laut Adapter noch nicht', true);
+      }
       refresh(t.locked);
-    }, 91000);
+    }, CAR_WAIT + 1000);
   }
 }
 

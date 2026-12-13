@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.105.0",
+    "version": "0.105.1",
     "news": {
+      "0.105.1": {
+        "en": "Car widget: no false \"no answer\" warning any more when unlocking was followed by locking (or the other way round) within 90 seconds; the warning only comes when the car really did not report the requested state",
+        "de": "Auto-Widget: keine falsche Warnung „keine Rückmeldung“ mehr, wenn nach dem Entriegeln innerhalb von 90 Sekunden wieder verriegelt wurde (oder umgekehrt); die Warnung kommt nur noch, wenn das Auto den gewünschten Zustand wirklich nicht meldet"
+      },
       "0.105.0": {
         "en": "Car tile as a widget: with an own picture of the car the tile shows it large on a gradient with name, state (parked / asleep, charging with power and time to full, driving, climate), lock state, charge bar with target, range, inside and outside temperature and lock / unlock buttons (unlock asks first, optional). Found automatically for tesla-motors (remote.door_lock / door_unlock, temperatures, awake / asleep, shift state, minutes to full)",
         "de": "Auto-Kachel als Widget: mit einem eigenen Bild des Autos zeigt die Kachel es groß auf einem Verlauf mit Name, Zustand (geparkt / schläft, lädt mit Leistung und Zeit bis voll, fährt, Klima), Schloss, Akku-Balken mit Ziel, Reichweite, Innen- und Außentemperatur und den Tasten Verriegeln / Entriegeln (Entriegeln fragt nach, abschaltbar). Beim tesla-motors-Adapter wird alles selbst gefunden (remote.door_lock / door_unlock, Temperaturen, wach / schläft, Fahrstufe, Minuten bis voll)"

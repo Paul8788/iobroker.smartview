@@ -1216,6 +1216,13 @@ switches/buttons on them.
   toggle field must not point at it. The owner's Start page has "Tesla Verriegelung" (switch on 0_userdata.0.Tesla.Verriegelt,
   status vehicle_state.locked) - no script in javascript writes that data point (checked 13.12.2026). Unit tests (car.test.js),
   Playwright (scratchpad carw/demo.js + shot.js: PC, light, touch, phone, sheet, unlock confirm, pending). Not yet on his system.
+- 0.105.0 field, confirmed (13.12.2026 19:24 / 19:25): installed on the owner's Start page (`start/t22`, 2 x 2, existing
+  480 px cut-out); unlock and lock from the widget reached his Model Y (tesla-motors log "Sending signed command: door_unlock" ->
+  "successful", vehicle_state.locked followed within ~10 s) - the virtual key works. 0.105.1: a red "keine Rückmeldung" toast
+  came although both had worked: the unlock's 90 s check ran after he had locked again. `carLockAct()` now warns only while
+  its own command is still the waiting one (`SV.carPend[key] === p`; a newer command or the answer clears it), `carPending()`
+  no longer deletes expired commands (the check does), `CAR_WAIT`. Playwright with the page clock (scratchpad carw/lockflow.js:
+  unlock, answer, lock after 53 s, answer -> no warning; unlock without answer -> warning).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.
