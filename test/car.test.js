@@ -120,3 +120,24 @@ test('car widget: temperatures, awake / asleep, driving, lock + unlock buttons a
     assert.ok(!ws.has(`${t}vehicle_state.locked`) && !ws.has(`${t}climate_state.inside_temp`), 'readings stay read-only');
     assert.ok(!ws.has(`${t}remote.auto_conditioning_start`), 'other commands of the car are not writable');
 });
+
+test('car widget: front and rear flap - state and buttons found, open values, writable', async () => {
+    const t = 'tesla-motors.0.5YJY.';
+    const ids = ['vehicle_state.ft', 'vehicle_state.rt', 'remote.actuate_trunk-front', 'remote.actuate_trunk-rear', 'charge_state.charge_port_door_open']
+        .map(x => t + x).sort((a, b) => a.length - b.length);
+    const m = C.match(ids);
+    assert.equal(m.frunkOpen, `${t}vehicle_state.ft`);
+    assert.equal(m.trunkOpen, `${t}vehicle_state.rt`);
+    assert.equal(m.frunk, undefined, 'buttons are no readings');
+    assert.deepEqual(C.commands(ids), { frunk: `${t}remote.actuate_trunk-front`, trunk: `${t}remote.actuate_trunk-rear` });
+    assert.deepEqual([0, 1, 2, '0', 'open', 'closed', true, false, null, ''].map(C.isOpen), [false, true, true, false, true, false, true, false, null, null]);
+    const adapter = require('../main.js')({ config: {} });
+    for (const id of ids) adapter.objects[id] = { type: 'state', common: {} };
+    const tile = { carSrc: 'tesla-motors.0.5YJY' };
+    await adapter.fillCar(tile);
+    assert.deepEqual([tile.frunk, tile.trunk, tile.frunkOpen, tile.trunkOpen], [`${t}remote.actuate_trunk-front`, `${t}remote.actuate_trunk-rear`, `${t}vehicle_state.ft`, `${t}vehicle_state.rt`]);
+    const { cleanLayout, stateIds } = require('../lib/layout');
+    const ws = new Set(stateIds(cleanLayout({ pages: [{ id: 'p', name: 'P', tiles: [{ id: 'c', type: 'car', ...tile }] }] })).write);
+    assert.ok(ws.has(tile.frunk) && ws.has(tile.trunk));
+    assert.ok(!ws.has(tile.frunkOpen) && !ws.has(tile.trunkOpen) && !ws.has(`${t}remote.charge_port_door_open`));
+});

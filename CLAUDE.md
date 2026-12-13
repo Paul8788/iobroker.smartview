@@ -1223,6 +1223,16 @@ switches/buttons on them.
   its own command is still the waiting one (`SV.carPend[key] === p`; a newer command or the answer clears it), `carPending()`
   no longer deletes expired commands (the check does), `CAR_WAIT`. Playwright with the page clock (scratchpad carw/lockflow.js:
   unlock, answer, lock after 53 s, answer -> no warning; unlock without answer -> warning).
+- 0.105.2: owner wanted the front trunk and the rear liftgate on the widget ("Frontklappe und Heckklappe öffnen") -> car fields
+  frunk / trunk (w, tesla-motors remote.actuate_trunk-front / -rear = signed closureMoveRequest MOVE: opens; the rear closes
+  again when open (power liftgate); a manual frunk cannot be closed) and frunkOpen / trunkOpen (r, vehicle_state.ft / rt, 0 =
+  closed; CarLogic `isOpen()`). app.js pending generalised: `CAR_KINDS` {lock, frunk, trunk} -> `carPending(t, kind)` /
+  `carSend(t, kind, id, want, what, notYet)` (same 90 s check as 0.105.1), `carFlapAct()` (asks unless carNoAsk; open frunk ->
+  toast "schließen geht nur am Auto"), `carFlapButtons()` = pills on the picture `.cwflap` (rear top left, front top right - the
+  car in the picture looks to the right; "Front" / "Heck" below 400 px, "Frontklappe" / "Heckklappe" above; open = orange, the
+  rear shows ⌄ = close), sheet rows Frontklappe / Heckklappe + buttons, status line `carOpenText()` in orange. Owner's words
+  "Frontklappe / Heckklappe" in the UI. Unit test + Playwright (scratchpad carw/flapflow.js: open front, answer, second tap
+  toast; rear open -> close; rear without answer -> warning).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

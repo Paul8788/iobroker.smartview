@@ -28,12 +28,18 @@
         climateOn: [/is_climate_on$/i, /climate_?on$/i],
         drive: [/drive_state\.shift_state$/i, /shift_?state$/i],
         toFull: [/minutes_to_full_charge$/i, /remainingChargingTime(ToComplete)?_min$/i, /minutesToFull\w*$/i],
+        // front / rear trunk open (0.105.2; Tesla vehicle_state.ft / rt: 0 = closed)
+        frunkOpen: [/vehicle_state\.ft$/i, /frunk_?(open|state)$/i, /front_?trunk_?(open|state)$/i],
+        trunkOpen: [/vehicle_state\.rt$/i, /(rear_?)?trunk_?(open|state)$/i, /(tail|lift)gate_?(open|state)$/i],
     };
 
     // commands (buttons, written with true) - searched only among the adapter's command data points (isCommand)
     const COMMANDS = {
         lock: [/\.remote\.door_lock$/i, /\.(remote|commands?|control|actions?)\.(door_?)?lock$/i],
         unlock: [/\.remote\.door_unlock$/i, /\.(remote|commands?|control|actions?)\.(door_?)?unlock$/i],
+        // tesla-motors: CLOSURE_MOVE = open, or close again where the car can (power liftgate); the frunk only opens
+        frunk: [/\.remote\.actuate_trunk-front$/i, /\.(remote|commands?|control|actions?)\.(open_?)?frunk$/i],
+        trunk: [/\.remote\.actuate_trunk-rear$/i, /\.(remote|commands?|control|actions?)\.(open_?)?(trunk|tailgate|liftgate)$/i],
     };
 
     /** car folder of any data point: 'vw-connect.0.WVWZZZ…' */
@@ -111,6 +117,18 @@
         return null;
     }
 
+    /** a flap / door open? number != 0 (Tesla ft / rt), boolean, or text (open / closed …): true / false / null */
+    function isOpen(v) {
+        if (v === null || v === undefined || v === '') return null;
+        if (typeof v === 'boolean') return v;
+        if (typeof v === 'number') return v !== 0;
+        const t = String(v).trim().toLowerCase();
+        if (/^\d+$/.test(t)) return Number(t) !== 0;
+        if (/closed|zu|false|geschlossen/.test(t)) return false;
+        if (/open|offen|ajar|true/.test(t)) return true;
+        return null;
+    }
+
     /** charging state as German text (VW CHARGE_STATE_*, Tesla Charging/Complete …), else the data point's own text */
     function chargeText(info) {
         if (!info || info.missing || info.val === null || info.val === undefined || info.val === '') {
@@ -169,7 +187,7 @@
         return miles ? v * 1.609344 : v;
     }
 
-    const api = { ADAPTERS, FIELDS, COMMANDS, prefixOf, isCommand, match, commands, stateText, driving, isLocked, chargeText, charging, plugged, pluggedByCharge, km };
+    const api = { ADAPTERS, FIELDS, COMMANDS, prefixOf, isCommand, match, commands, stateText, driving, isLocked, isOpen, chargeText, charging, plugged, pluggedByCharge, km };
     if (typeof module === 'object' && module.exports) {
         module.exports = api;
     } else {

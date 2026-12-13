@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.105.1",
+    "version": "0.105.2",
     "news": {
+      "0.105.2": {
+        "en": "Car widget: buttons for the front trunk (opens) and the rear liftgate (opens, closes again when open) on the car picture, open flaps shown in orange; also in the car window. Found automatically for tesla-motors (remote.actuate_trunk-front / -rear, vehicle_state.ft / rt)",
+        "de": "Auto-Widget: Tasten für Frontklappe (öffnet) und Heckklappe (öffnet, schließt die offene wieder) auf dem Bild des Autos, offene Klappen orange; auch im Auto-Fenster. Beim tesla-motors-Adapter selbst gefunden (remote.actuate_trunk-front / -rear, vehicle_state.ft / rt)"
+      },
       "0.105.1": {
         "en": "Car widget: no false \"no answer\" warning any more when unlocking was followed by locking (or the other way round) within 90 seconds; the warning only comes when the car really did not report the requested state",
         "de": "Auto-Widget: keine falsche Warnung „keine Rückmeldung“ mehr, wenn nach dem Entriegeln innerhalb von 90 Sekunden wieder verriegelt wurde (oder umgekehrt); die Warnung kommt nur noch, wenn das Auto den gewünschten Zustand wirklich nicht meldet"

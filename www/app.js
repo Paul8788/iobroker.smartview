@@ -165,7 +165,7 @@ function tileIds(t) {
     .concat(t.type === 'overview' ? overviewIds(t) : [])
     .concat(t.type === 'shopping' ? [t.content, t.recent, t.translation, t.count, t.connected] : [])
     .concat(t.type === 'tv' ? [t.inputNow, t.channel] : [])
-    .concat(t.type === 'car' ? [t.inside, t.outside, t.carState, t.climateOn, t.drive, t.toFull, t.target] : [])
+    .concat(t.type === 'car' ? [t.inside, t.outside, t.carState, t.climateOn, t.drive, t.toFull, t.target, t.frunkOpen, t.trunkOpen] : [])
     .filter(Boolean);
 }
 
@@ -910,7 +910,10 @@ function carSheet(t) {
     row('Kilometerstand', carKm(t.mileage) !== null ? Math.round(carKm(t.mileage)).toLocaleString('de-DE') + ' km' : '') +
     row('Daten von', t.updated && carAge(val(t.updated)) ? 'vor ' + carAge(val(t.updated)) : '') +
     row('Verriegelt', locked) +
+    row('Frontklappe', t.frunkOpen && CarLogic.isOpen(val(t.frunkOpen)) !== null ? (CarLogic.isOpen(val(t.frunkOpen)) ? 'offen' : 'zu') : '') +
+    row('Heckklappe', t.trunkOpen && CarLogic.isOpen(val(t.trunkOpen)) !== null ? (CarLogic.isOpen(val(t.trunkOpen)) ? 'offen' : 'zu') : '') +
     (t.lock || t.unlock ? '<div class="row cwsheetlk">' + carLockButtons(t, CarLogic.isLocked(val(t.locked)), carPending(t)) + '</div>' : '') +
+    (t.frunk || t.trunk ? '<div class="row cwsheetlk">' + carFlapButtons(t, false) + '</div>' : '') +
     (lat !== null && lon !== null ? '<div class="row"><a class="btnlink" href="https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '#map=17/' + lat + '/' + lon + '" target="_blank" rel="noopener">📍 Wo steht das Auto?</a></div>' : '') +
     (buttons ? '<div class="row">' + buttons + '</div>' : '');
 }
@@ -928,47 +931,95 @@ function carDeg(v) {
   return String(r).replace('.', ',').replace('-', '−') + '°';
 }
 
-/** how long a lock / unlock command may wait for the car's answer */
+/** how long a car command (lock, unlock, flaps) may wait for the car's answer */
 const CAR_WAIT = 90000;
 
-/** a lock / unlock command waiting for the car's answer (shown until `locked` agrees, at most 90 s) */
-function carPending(t) {
-  const key = t.lock || t.unlock;
+/** what a car command waits for: lock -> `locked`, frunk / trunk -> frunkOpen / trunkOpen (0.105.2) */
+const CAR_KINDS = {
+  lock: { key: t => t.lock || t.unlock, now: t => CarLogic.isLocked(val(t.locked)), state: t => t.locked },
+  frunk: { key: t => t.frunk, now: t => CarLogic.isOpen(val(t.frunkOpen)), state: t => t.frunkOpen },
+  trunk: { key: t => t.trunk, now: t => CarLogic.isOpen(val(t.trunkOpen)), state: t => t.trunkOpen },
+};
+
+/** a car command waiting for the car's answer (shown until the state agrees, at most 90 s) */
+function carPending(t, kind = 'lock') {
+  const k = CAR_KINDS[kind];
+  const key = k.key(t);
   const p = SV.carPend && SV.carPend[key];
   if (!p || Date.now() > p.until) return null;
   // answered: the car reports what was asked (not in the first 1.5 s - it may have been so before); a command still
-  // waiting at the end is left to carLockAct's check, which warns
-  if (CarLogic.isLocked(val(t.locked)) === p.lock && Date.now() - p.at > 1500) {
+  // waiting at the end is left to carSend's check, which warns
+  if (k.now(t) === p.want && Date.now() - p.at > 1500) {
     delete SV.carPend[key];
     return null;
   }
   return p;
 }
 
-/** lock / unlock: unlocking asks first (unless carNoAsk); the car is woken by its adapter, the answer can take a while */
+/** send a car command (button, written with true); the adapter wakes the car first, the answer can take a while */
+function carSend(t, kind, id, want, what, notYet) {
+  const k = CAR_KINDS[kind];
+  const key = k.key(t);
+  const state = k.state(t);
+  SV.carPend = SV.carPend || {};
+  const p = { want, at: Date.now(), until: Date.now() + CAR_WAIT };
+  if (state) SV.carPend[key] = p;
+  send(id, true);
+  toast(what + ' gesendet' + (/schläft|offline/.test(CarLogic.stateText(val(t.carState))) ? ' – das Auto wird zuerst geweckt, das dauert bis zu 30 s' : ''));
+  if (!state) return;
+  refresh(state);
+  setTimeout(() => {
+    // no answer within 90 s: say so (adapter without a working virtual key, car out of reach …) - only while this
+    // command is still the waiting one: answered (carPending() cleared it) or followed by another command = no warning
+    // (field 13.12.2026: unlock, then lock 53 s later -> the unlock check warned although both had worked)
+    if (SV.carPend[key] === p) {
+      delete SV.carPend[key];
+      if (k.now(t) !== want) toast((t.label || 'Auto') + ': keine Rückmeldung – ' + notYet, true);
+    }
+    refresh(state);
+  }, CAR_WAIT + 1000);
+}
+
+/** lock / unlock: unlocking asks first (unless carNoAsk) */
 function carLockAct(t, lock) {
   const id = lock ? t.lock : t.unlock;
   if (!id) return;
   if (!lock && !t.carNoAsk && !confirm((t.label || 'Auto') + ' wirklich entriegeln?')) return;
-  const key = t.lock || t.unlock;
-  SV.carPend = SV.carPend || {};
-  const p = { lock, at: Date.now(), until: Date.now() + CAR_WAIT };
-  SV.carPend[key] = p;
-  send(id, true);
-  toast((lock ? 'Verriegeln' : 'Entriegeln') + ' gesendet' + (/schläft|offline/.test(CarLogic.stateText(val(t.carState))) ? ' – das Auto wird zuerst geweckt, das dauert bis zu 30 s' : ''));
-  if (t.locked) {
-    refresh(t.locked);
-    setTimeout(() => {
-      // no answer within 90 s: say so (adapter without a working virtual key, car out of reach …) - only while this
-      // command is still the waiting one: answered (carPending() cleared it) or followed by another command = no warning
-      // (field 13.12.2026: unlock, then lock 53 s later -> the unlock check warned although both had worked)
-      if (SV.carPend[key] === p) {
-        delete SV.carPend[key];
-        if (CarLogic.isLocked(val(t.locked)) !== lock) toast((t.label || 'Auto') + ': keine Rückmeldung – ' + (lock ? 'verriegelt' : 'entriegelt') + ' ist es laut Adapter noch nicht', true);
-      }
-      refresh(t.locked);
-    }, CAR_WAIT + 1000);
-  }
+  carSend(t, 'lock', id, lock, lock ? 'Verriegeln' : 'Entriegeln', (lock ? 'verriegelt' : 'entriegelt') + ' ist es laut Adapter noch nicht');
+}
+
+/** frunk / rear trunk: "move the flap" - opens; the rear closes again when it is open (power liftgate), the frunk not */
+function carFlapAct(t, kind) {
+  const id = t[kind];
+  if (!id) return;
+  const open = CAR_KINDS[kind].now(t);
+  const name = kind === 'frunk' ? 'Frontklappe' : 'Heckklappe';
+  if (kind === 'frunk' && open === true) return toast('Die Frontklappe ist offen – schließen geht nur am Auto');
+  const closing = open === true;
+  const verb = closing ? 'schließen' : 'öffnen';
+  if (!t.carNoAsk && !confirm(name + ' ' + verb + '?')) return;
+  carSend(t, kind, id, !closing, name + ' ' + verb, (kind === 'frunk' ? 'die Frontklappe' : 'die Heckklappe') + ' ist laut Adapter noch ' + (closing ? 'offen' : 'zu'));
+}
+
+/** "Frontklappe offen · Heckklappe offen" or '' */
+function carOpenText(t) {
+  return [CarLogic.isOpen(val(t.frunkOpen)) ? 'Frontklappe offen' : '', CarLogic.isOpen(val(t.trunkOpen)) ? 'Heckklappe offen' : ''].filter(Boolean).join(' · ');
+}
+
+/** frunk / trunk buttons: on the picture (front at the right - the car in the picture looks to the right) or as a row */
+function carFlapButtons(t, onPic) {
+  const b = kind => {
+    if (!t[kind]) return '';
+    const open = CAR_KINDS[kind].now(t) === true;
+    const pend = carPending(t, kind);
+    const name = kind === 'frunk' ? 'Frontklappe' : 'Heckklappe';
+    const title = kind === 'frunk' ? (open ? 'Frontklappe ist offen' : 'Frontklappe öffnen') : (open ? 'Heckklappe schließen' : 'Heckklappe öffnen');
+    // on the picture: "Frontklappe" / "Heckklappe", on narrow tiles "Front" / "Heck" (CSS)
+    const text = onPic ? '<span class="l">' + name + '</span><span class="s">' + (kind === 'frunk' ? 'Front' : 'Heck') + '</span>' : '<span>' + title + '</span>';
+    return '<button type="button" data-a="car' + kind + '" class="' + (onPic ? 'cwflap ' + (kind === 'frunk' ? 'fr' : 'rr') : 'cwlk') + (open ? ' open' : '') + (pend ? ' pend' : '') + '" aria-label="' + title + '" title="' + title + '">' +
+      icon(open && kind === 'trunk' ? 'down' : 'up') + text + '</button>';
+  };
+  return b('trunk') + b('frunk');
 }
 
 /** "Lädt · 7,4 kW · voll in 1 Std. 20 Min." / "Fährt" / "Geparkt · schläft" / "Geparkt · angesteckt · Klima an" */
@@ -1002,7 +1053,7 @@ function carStale(t) {
 }
 
 function carLockButtons(t, lk, pend) {
-  const b = (a, lock, ic, text) => '<button type="button" data-a="' + a + '" class="cwlk' + (lk === lock && !pend ? ' cur' : '') + (pend && pend.lock === lock ? ' pend' : '') + '" aria-label="' + text + '" title="' + text + '">' + icon(ic) + '<span>' + text + '</span></button>';
+  const b = (a, lock, ic, text) => '<button type="button" data-a="' + a + '" class="cwlk' + (lk === lock && !pend ? ' cur' : '') + (pend && pend.want === lock ? ' pend' : '') + '" aria-label="' + text + '" title="' + text + '">' + icon(ic) + '<span>' + text + '</span></button>';
   return (t.lock ? b('carlock', true, 'lock', 'Verriegeln') : '') + (t.unlock ? b('carunlock', false, 'unlock', 'Entriegeln') : '');
 }
 
@@ -1016,13 +1067,14 @@ function carWidget(t) {
   const ti = carNum(t.inside);
   const to = carNum(t.outside);
   const temps = (ti !== null ? '<span>Innen <b>' + carDeg(ti) + '</b></span>' : '') + (to !== null ? '<span>Außen <b>' + carDeg(to) + '</b></span>' : '');
-  const lockTxt = pend ? (pend.lock ? 'Verriegeln …' : 'Entriegeln …') : lk === true ? 'Verriegelt' : lk === false ? 'Offen' : '';
+  const lockTxt = pend ? (pend.want ? 'Verriegeln …' : 'Entriegeln …') : lk === true ? 'Verriegelt' : lk === false ? 'Offen' : '';
   const target = carNum(t.target);
+  const openTxt = carOpenText(t);
   return '<div class="carw' + (c.charging ? ' charging' : '') + '">' +
     '<div class="cwtop"><div class="cwname">' + esc(t.label || 'Auto') + '</div>' +
       (lockTxt ? '<div class="cwlock' + (lk === false && !pend ? ' open' : '') + (pend ? ' pend' : '') + '">' + icon(lk === false && !pend ? 'unlock' : 'lock') + '<span>' + lockTxt + '</span></div>' : '') +
-      '<div class="cwstat">' + esc(carStatus(t, c)) + (stale ? '<small>' + esc(stale) + '</small>' : '') + '</div></div>' +
-    '<div class="cwcar">' + (pic ? '<img class="rcov cwimg' + (t.carFlip ? ' flip' : '') + '" src="' + esc(pic) + '" alt="" draggable="false">' : '<span class="cwnoimg">' + icon('car') + '</span>') + '</div>' +
+      '<div class="cwstat">' + esc(carStatus(t, c)) + (openTxt ? ' · <b class="cwopen">' + esc(openTxt) + '</b>' : '') + (stale ? '<small>' + esc(stale) + '</small>' : '') + '</div></div>' +
+    '<div class="cwcar">' + (pic ? '<img class="rcov cwimg' + (t.carFlip ? ' flip' : '') + '" src="' + esc(pic) + '" alt="" draggable="false">' : '<span class="cwnoimg">' + icon('car') + '</span>') + carFlapButtons(t, true) + '</div>' +
     '<div class="cwbot">' +
       '<div class="cwbat"><b>' + (c.soc !== null ? c.soc + '<small> %</small>' : '–') + '</b>' + (c.range !== null ? '<span>' + Math.round(c.range) + ' km</span>' : '') + '</div>' +
       '<div class="carbar cwbar"><span style="width:' + (c.soc || 0) + '%"></span>' + (target ? '<i style="left:' + target + '%"></i>' : '') + '</div>' +
@@ -4414,6 +4466,7 @@ function bindControls(el, t) {
         return;
       }
       if (t.type === 'car' && (a === 'carlock' || a === 'carunlock')) return carLockAct(t, a === 'carlock');
+      if (t.type === 'car' && (a === 'carfrunk' || a === 'cartrunk')) return carFlapAct(t, a.slice(3));
       if (t.type === 'car' && (a === 'carclim' || a === 'carcharge')) {
         const id = a === 'carclim' ? t.climate : t.charge;
         return send(id, !truthy(val(id)));
