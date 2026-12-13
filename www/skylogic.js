@@ -408,49 +408,72 @@
             };
             // the plot (like the owner's, from his photos): the house stands on a terrace of the slope. Right of the house and
             // behind it the ground is one storey lower (the lower floor shows there, with a tiled terrace). In front the garden
-            // ends in a wall of boulders, 3 m high at the right corner and lower towards the left; below it, at the street, the
-            // access road starts and climbs between the garden and a boulder bank to the paved drive in front of the car port.
+            // ends in a wall of boulders, 3 m high at the right corner and lower towards the left; at the wall's lower left
+            // corner the access road starts, climbs along the garden and turns in a curve into the paved drive.
             const zLow = -3;
             const zS = -1.2;
             const yW = 0.6;
             const xR = -1.6;
             const yE = -Wy - 4.5;
             const xA = Lx + 0.8;
+            const Wr = 3.6;
             const xD = Lx + 7;
             const yB = 1.5;
-            const yS = yE - 2;
             const yC = -Wy - 1.2;
-            const FAR = 90;
-            // ground in front of the garden wall: lowest at the right corner, at street level by the access road
+            const rIn = 1.5;
+            // ground in front of the garden wall: lowest at the right corner, as low as the road's start by the access road
             const zf = x => (x <= xR ? zLow : x >= xA ? zS : zLow + (zS - zLow) * (x - xR) / (xA - xR));
-            // the access road: street level at its start, level with the drive at its end
-            const zr = y => (y <= yS ? zS : y >= yC ? 0 : zS * (yC - y) / (yC - yS));
+            // quarter circle from angle a0 to a1 (degrees) around (cx, cy) at height 0
+            const arc = (cx, cy, r, a0, a1) => {
+                const pts = [];
+                for (let i = 0; i <= 8; i++) {
+                    const a = ((a0 + (a1 - a0) * i / 8) * Math.PI) / 180;
+                    pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a), 0]);
+                }
+                return pts;
+            };
+            // the access road: starts at the foot of the wall's left end, goes up (in the picture) and turns in a curve into
+            // the drive; centre line = cubic curve in metres, rising from street level to the drive
+            const c0 = [xA + Wr / 2 + 0.2, yE - 0.4];
+            const c1 = [c0[0] + 3.6, c0[1] + 3.2];
+            const c2 = [xA + Wr / 2 + 2.2, yC - 2.4];
+            const c3 = [xA + Wr / 2 + 0.2, yC + 0.9];
+            const bez = t => {
+                const u = 1 - t;
+                const f = (i) => u * u * u * c0[i] + 3 * u * u * t * c1[i] + 3 * u * t * t * c2[i] + t * t * t * c3[i];
+                const d = (i) => 3 * u * u * (c1[i] - c0[i]) + 6 * u * t * (c2[i] - c1[i]) + 3 * t * t * (c3[i] - c2[i]);
+                const dx = d(0);
+                const dy = d(1);
+                const n = Math.hypot(dx, dy) || 1;
+                return { x: f(0), y: f(1), z: zS * (1 - Math.min(1, t * 1.15)), nx: -dy / n, ny: dx / n };
+            };
+            const edge = (t, side) => {
+                const b = bez(t);
+                return [b.x + side * b.nx * Wr / 2, b.y + side * b.ny * Wr / 2, b.z];
+            };
             // ground parts end at the horizon (the plot fades into the far land there)
             const below = id('lowclip');
             out.push('<clipPath id="' + below + '"><rect y="' + HORIZON + '" width="' + w + '" height="' + (PH - HORIZON + 80) + '"/></clipPath>');
-            // the lower ground: the same land, darker near the walls, fading out towards the horizon; the upper level is
-            // painted again over it with the same colours as the land (platg)
-            const lowGrad = id('lowg');
+            // the upper level is painted again over what it hides, in the colours of the land
             const platGrad = id('platg');
-            out.push('<linearGradient id="' + lowGrad + '" gradientUnits="userSpaceOnUse" x1="0" y1="' + HORIZON + '" x2="0" y2="' + PH + '">' +
-                '<stop offset="0" stop-color="#0b1408" stop-opacity="0"/><stop offset=".3" stop-color="#0b1408" stop-opacity=".16"/>' +
-                '<stop offset="1" stop-color="#0b1408" stop-opacity=".34"/></linearGradient>' +
-                '<linearGradient id="' + platGrad + '" gradientUnits="userSpaceOnUse" x1="0" y1="' + HORIZON + '" x2="0" y2="' + PH + '"><stop offset="0" stop-color="' +
+            out.push('<linearGradient id="' + platGrad + '" gradientUnits="userSpaceOnUse" x1="0" y1="' + HORIZON + '" x2="0" y2="' + PH + '"><stop offset="0" stop-color="' +
                 mix(k === 'snow' ? '#4a5160' : '#1e2a1f', k === 'snow' ? '#e6ebf0' : '#6f8f52', day) + '"/><stop offset="1" stop-color="' +
                 mix(k === 'snow' ? '#353b47' : '#141c15', k === 'snow' ? '#cdd5dd' : '#4c6a39', day) + '"/></linearGradient>');
             const plat = 'url(#' + platGrad + ')';
             const slab = mix('#3a3f47', '#cdd0d2', day);
             const paver = mix('#2c2f33', '#b6b8ba', day);
             const joint = (a, b) => ln(a, b, '#000000', 0.7, ' stroke-opacity=".12"');
-            let lowG = '<rect y="' + HORIZON + '" width="' + w + '" height="' + (PH - HORIZON) + '" fill="url(#' + lowGrad + ')"/>';
-            // street along the front (to the left of the access road), tiled terrace in front of the lower floor
-            lowG += pg([[xA, yS - 4, zS], [FAR, yS - 4, zS], [FAR, yS, zS], [xA, yS, zS]], mix('#1f2226', '#7d8084', day)) +
-                ln([xA, yS - 2, zS], [FAR, yS - 2, zS], mix('#3a3d42', '#e8e8e4', day), Math.max(0.7, 1.1 * hs), ' stroke-dasharray="' + r1(14 * hs) + ' ' + r1(12 * hs) + '"');
-            lowG += pg([[-3.4, yW, zLow], [0, yW, zLow], [0, Ly + 2.5, zLow], [-3.4, Ly + 2.5, zLow]], slab);
-            // the access road climbing from the street to the drive
-            lowG += pg([[xA, yS, zS], [xD, yS, zS], [xD, yC, 0], [xA, yC, 0]], paver);
-            for (let x = xA + 0.6; x < xD; x += 1) lowG += joint([x, yS, zS], [x, yC, 0]);
-            for (let y = yS + 0.6; y < yC; y += 1) lowG += joint([xA, y, zr(y)], [xD, y, zr(y)]);
+            // tiled terrace in front of the lower floor
+            let lowG = pg([[-3.4, yW, zLow], [0, yW, zLow], [0, Ly + 2.5, zLow], [-3.4, Ly + 2.5, zLow]], slab);
+            // the access road
+            const left = [];
+            const right = [];
+            for (let i = 0; i <= 24; i++) {
+                left.push(edge(i / 24, 1));
+                right.unshift(edge(i / 24, -1));
+            }
+            lowG += pg(left.concat(right), paver);
+            for (let i = 1; i < 12; i++) lowG += joint(edge(i / 12, 1), edge(i / 12, -1));
             out.push('<g clip-path="url(#' + below + ')">' + lowG + '</g>');
             // the lower floor of the house (grey plaster) with its two big glass doors
             const lowWall = mix('#2a2d31', mix('#7c8087', '#9a9ea4', wallLight(faceAz(1))), day);
@@ -484,17 +507,14 @@
                 }
                 return g;
             };
-            // the upper level: garden, the meadow left of the access road, drive and everything behind on the left
-            let topG = pg([[xR, yE], [xA, yE], [xA, yW], [xR, yW]], plat) + pg([[xD, yS], [FAR, yS], [FAR, yC], [xD, yC]], plat) +
-                pg([[xA, yC], [FAR, yC], [FAR, FAR], [xA, FAR]], plat);
+            // the garden on the upper level, its corner by the road rounded off for the curve
+            const gardenArc = arc(xA - rIn, yC - rIn, rIn, 0, 90);
+            let topG = pg([[xR, yE], [xA, yE]].concat(gardenArc, [[xA - rIn, yW], [xR, yW]]), plat);
             topG += pg([[Lx - 4.6, yC], [xD, yC], [xD, yB], [Lx - 4.6, yB]], paver);
             for (let x = Lx - 4; x < xD; x += 1) topG += joint([x, yC, 0], [x, yB, 0]);
             for (let y = yC + 0.6; y < yB; y += 1) topG += joint([Lx - 4.6, y, 0], [xD, y, 0]);
-            // walls of boulders: right of the garden, in front of it, along the street and the bank along the access road
-            // (low at the street, as high as the concrete wall at the drive)
-            const bankTop = y => 2.8 * (y - yS) / (yC - yS);
-            topG += boulders(false, xR, yE, yW, () => zLow) + boulders(true, yE, xR, xA, zf) + boulders(true, yS, xD, FAR, () => zS) +
-                boulders(false, xD, yS, yC, zr, bankTop);
+            // walls of boulders right of the garden and in front of it
+            topG += boulders(false, xR, yE, yW, () => zLow) + boulders(true, yE, xR, xA, zf);
             out.push('<g clip-path="url(#' + below + ')">' + topG + '</g>');
             const concrete = f => mix('#26292d', mix('#9a9c9b', '#c9cac6', f), day);
             let forms = '';

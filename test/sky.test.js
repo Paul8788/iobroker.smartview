@@ -120,16 +120,16 @@ test('sky: bungalow with black modules, number of modules from the kWp, chimney'
     const paths = [...svg.matchAll(/<path d="([^"]+)" fill="url\(#pvblk-sh\)"/g)].map(x => x[1].split('Z').filter(z => z.includes('M')).length);
     assert.deepEqual(paths, [13, 13]);
     assert.match(svg, /fill="#c9cdd2"/, 'chimney in the sun');
-    // plot: stone wall with the step down, paved drive, all ground parts end at the horizon
+    // plot: lower floor + terrace and the access road first, then the garden with its stone walls and the drive; all
+    // ground parts end at the horizon; no street running off along the front any more
     assert.match(svg, /<clipPath id="lowclip-sh"><rect y="372" width="1500" height="228"\/><\/clipPath>/);
-    assert.match(svg, /<g clip-path="url\(#lowclip-sh\)"><rect [^>]*fill="url\(#lowg-sh\)"\/>/, 'lower level');
     const ground = [...svg.matchAll(/<g clip-path="url\(#lowclip-sh\)">(.*?)<\/g>/g)].map(x => x[1]);
-    assert.equal(ground.length, 2, 'lower level first, then the garden with its walls, the drive and the street');
+    assert.equal(ground.length, 2);
+    assert.match(ground[0], /fill="#b6b8ba"/, 'access road');
+    assert.doesNotMatch(svg, /#7d8084/, 'no street');
     const stones = ground[1].match(/stroke="#5a564f"/g).length;
-    assert.ok(stones > 60, 'boulders in the walls: ' + stones);
+    assert.ok(stones > 40, 'boulders in the walls: ' + stones);
     assert.match(ground[1], /fill="url\(#platg-sh\)"/, 'garden on the upper level');
-    assert.match(svg, /stroke-dasharray="[\d.]+ [\d.]+"/, 'street with its centre line');
-    assert.match(ground[0], /fill="#b6b8ba"/, 'access road climbing from the street, drawn with the lower level');
     // own count: 15 per face (fits on both faces of the bungalow)
     const own = SkyLogic.svg({ ...m, house: { kind: 'bungalow', pvBlack: true, modules: 15 } });
     assert.deepEqual([...own.matchAll(/<path d="([^"]+)" fill="url\(#pvblk-sh\)"/g)].map(x => x[1].split('Z').filter(z => z.includes('M')).length), [15, 15]);
