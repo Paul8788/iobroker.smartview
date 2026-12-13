@@ -1152,10 +1152,14 @@ switches/buttons on them.
   terrace, right side + back one storey lower (zLow -3): lower floor (grey, glass doors) on the right facade from yW 0.6,
   tiled terrace in front of it; the garden in front on the upper level (`platg` = groundg as userSpaceOnUse, covers the
   lower ground it hides) with boulder walls (`boulders(alongX, c, a, b, zb, zt)`, seeded rows from the top): right face
-  x = -1.6 3 m, front face y = -Wy - 3.2 from 3 m at the right corner down to 0.2 m at the access road (`zf(x)`), ending
-  there; the paved drive runs on as the access road to an asphalt street (dashed centre line) at the front; a boulder bank
-  (0.9 m at the street .. 2.8 m) continues the concrete wall along it. Lower ground = one shaded polygon (`lowg`) along the
-  wall feet; ground groups clipped below the horizon (`lowclip`); scene lifted (G0 = GROUND - 40), house at w * 0.4.
+  x = -1.6 3 m, front face y = -Wy - 4.5 from 3 m at the right corner down to 1.2 m at the access road (`zf(x)`), ending
+  there. Owner then: lower floor has only the two big glass doors; next to the big sliding door on the garden side a
+  floor-deep window at the corner; the access road climbs from below the wall -> street (dashed centre line) at zS -1.2 in
+  front, access road ramp `zr(y)` from the street up to the drive (drawn with the lower level, the garden plateau hides
+  its edge), boulder bank along its far side (top 0 at the street .. 2.8 m at the concrete wall) and a boulder face along the
+  street. Ground: shade rect (`lowg`) over all, then the upper level painted again with `platg`; groups clipped below the
+  horizon (`lowclip`); scene lifted (G0 = GROUND - 46), house at w * 0.4; charge chip above the car (`chipAbove`, the
+  sunrise label moves above it).
   Pitfall: inside the bungalow branch `H` is the wall height - the picture height is `PH`.
   app.js `skyTile()` (panel + scene, one ResizeObserver), `skyPanel()` (energie s/today rows, weather tile expectation, car card
   button -> car sheet), `skySheet()` (big + energie day chart), `refreshSky()` every 60 s and on weather/sky messages, `skyShort()`.

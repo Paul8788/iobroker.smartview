@@ -122,13 +122,14 @@ test('sky: bungalow with black modules, number of modules from the kWp, chimney'
     assert.match(svg, /fill="#c9cdd2"/, 'chimney in the sun');
     // plot: stone wall with the step down, paved drive, all ground parts end at the horizon
     assert.match(svg, /<clipPath id="lowclip-sh"><rect y="372" width="1500" height="228"\/><\/clipPath>/);
-    assert.match(svg, /<g clip-path="url\(#lowclip-sh\)"><polygon points="[^"]+" fill="url\(#lowg-sh\)"\/>/, 'lower level');
+    assert.match(svg, /<g clip-path="url\(#lowclip-sh\)"><rect [^>]*fill="url\(#lowg-sh\)"\/>/, 'lower level');
     const ground = [...svg.matchAll(/<g clip-path="url\(#lowclip-sh\)">(.*?)<\/g>/g)].map(x => x[1]);
     assert.equal(ground.length, 2, 'lower level first, then the garden with its walls, the drive and the street');
     const stones = ground[1].match(/stroke="#5a564f"/g).length;
     assert.ok(stones > 60, 'boulders in the walls: ' + stones);
     assert.match(ground[1], /fill="url\(#platg-sh\)"/, 'garden on the upper level');
     assert.match(svg, /stroke-dasharray="[\d.]+ [\d.]+"/, 'street with its centre line');
+    assert.match(ground[0], /fill="#b6b8ba"/, 'access road climbing from the street, drawn with the lower level');
     // own count: 15 per face (fits on both faces of the bungalow)
     const own = SkyLogic.svg({ ...m, house: { kind: 'bungalow', pvBlack: true, modules: 15 } });
     assert.deepEqual([...own.matchAll(/<path d="([^"]+)" fill="url\(#pvblk-sh\)"/g)].map(x => x[1].split('Z').filter(z => z.includes('M')).length), [15, 15]);
