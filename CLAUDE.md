@@ -1147,10 +1147,16 @@ switches/buttons on them.
   the bungalow plot: the wing is an open covered terrace / car port (columns at both front corners, grey back wall - hidden
   by the roof from this view, so the wallbox hangs on the outer column), the car stands at its left end (rear under the roof,
   mirrored, slanted along the house front, `carPlace` {cx, gy, s, mirror, skew, at = index in out, wb}), paved drive with a
-  2.8 m concrete retaining wall (formwork lines) at Lx + 7, in front a boulder wall (`boulders()`, seeded) along y = -Wy - 2.8
-  and x = -4.6 with a 1.5 m step down to the lower level (dark gradient fading to the horizon); scene lifted (G0 = GROUND - 34);
-  ground parts clipped below the horizon (`lowclip`). Pitfall: inside the bungalow branch `H` is the wall height - the
-  picture height is `PH`.
+  2.8 m concrete retaining wall (formwork lines) at Lx + 7. Then (owner: access road visible, wall not across it; back view:
+  boulder wall there ~3 m, lower along the drive) the plot follows his drone photos: the house stands on the slope's
+  terrace, right side + back one storey lower (zLow -3): lower floor (grey, glass doors) on the right facade from yW 0.6,
+  tiled terrace in front of it; the garden in front on the upper level (`platg` = groundg as userSpaceOnUse, covers the
+  lower ground it hides) with boulder walls (`boulders(alongX, c, a, b, zb, zt)`, seeded rows from the top): right face
+  x = -1.6 3 m, front face y = -Wy - 3.2 from 3 m at the right corner down to 0.2 m at the access road (`zf(x)`), ending
+  there; the paved drive runs on as the access road to an asphalt street (dashed centre line) at the front; a boulder bank
+  (0.9 m at the street .. 2.8 m) continues the concrete wall along it. Lower ground = one shaded polygon (`lowg`) along the
+  wall feet; ground groups clipped below the horizon (`lowclip`); scene lifted (G0 = GROUND - 40), house at w * 0.4.
+  Pitfall: inside the bungalow branch `H` is the wall height - the picture height is `PH`.
   app.js `skyTile()` (panel + scene, one ResizeObserver), `skyPanel()` (energie s/today rows, weather tile expectation, car card
   button -> car sheet), `skySheet()` (big + energie day chart), `refreshSky()` every 60 s and on weather/sky messages, `skyShort()`.
   CSS: animations with steps() (repaints few per second on the kiosk Celeron), `.still` / prefers-reduced-motion, container query

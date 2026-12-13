@@ -384,8 +384,8 @@
             const cs = 0.62 * hs;
             const rearX = (Lx - 1.6) * ux.x + (-Wy + 0.9) * uy.x;
             const needL = m.car ? 192 * cs - rearX + 10 + 40 * hs : -leftX + 12;
-            const xh = clamp(w * 0.2, Math.max(-leftX + 12, needL), w - rightX - 300 * hs);
-            const G0 = GROUND - 34;
+            const xh = clamp(w * 0.4, Math.max(-leftX + 12, needL), w - rightX - 300 * hs);
+            const G0 = GROUND - 40;
             const P = (x, y, z) => ({ x: xh + x * ux.x + y * uy.x, y: G0 + x * ux.y + y * uy.y - z * mm });
             const Q = pts => poly(pts.map(q => P(q[0], q[1], q[2] || 0)));
             const quad = (a, b, z0, z1) => [[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]];
@@ -395,66 +395,6 @@
                 const pb = P(b[0], b[1], b[2] || 0);
                 return '<line x1="' + r1(pa.x) + '" y1="' + r1(pa.y) + '" x2="' + r1(pb.x) + '" y2="' + r1(pb.y) + '" stroke="' + stroke + '" stroke-width="' + r1(wd) + '"' + (extra || '') + '/>';
             };
-            // ground: the garden plateau ends in front in a wall of boulders with a step down to the lower level (like the
-            // owner's plot); a paved drive on the left in front of a concrete retaining wall; terrace slabs
-            const xE = -4.6;
-            const yE = -Wy - 2.8;
-            const dz = 1.5;
-            const xD = Lx + 7;
-            const yB = 1.5;
-            // ground parts end at the horizon (the plot fades into the far land there)
-            const below = id('lowclip');
-            out.push('<clipPath id="' + below + '"><rect y="' + HORIZON + '" width="' + w + '" height="' + (PH - HORIZON + 80) + '"/></clipPath>');
-            // where the wall tops reach the horizon or the picture edge
-            const endX = Math.max(xE + 5, Math.min((HORIZON - G0 - yE * uy.y) / ux.y, (-40 - xh - yE * uy.x) / ux.x) + 1.5);
-            const endY = Math.max(yE + 5, Math.min((HORIZON - G0 - xE * ux.y) / uy.y, (w + 40 - xh - xE * ux.x) / uy.x) + 1.5);
-            // the lower level: the same land, darker near the wall, fading out towards the horizon
-            const lowGrad = id('lowg');
-            out.push('<linearGradient id="' + lowGrad + '" gradientUnits="userSpaceOnUse" x1="0" y1="' + HORIZON + '" x2="0" y2="' + PH + '">' +
-                '<stop offset="0" stop-color="#0b1408" stop-opacity="0"/><stop offset=".3" stop-color="#0b1408" stop-opacity=".16"/>' +
-                '<stop offset="1" stop-color="#0b1408" stop-opacity=".34"/></linearGradient>');
-            const low = 'url(#' + lowGrad + ')';
-            const lf = P(60, yE, -dz);
-            const rf = P(xE, 60, -dz);
-            let lowG = '<polygon points="' + poly([lf, P(xE, yE, -dz), rf, { x: Math.max(rf.x, w + 40), y: rf.y }, { x: w + 40, y: PH + 80 }, { x: -40, y: PH + 80 }, { x: Math.min(lf.x, -40), y: lf.y }]) + '" fill="' + low + '"/>';
-            const rs = seq(4711);
-            const boulders = (alongX, c, a, b) => {
-                const face = alongX ? quad([a, c], [b, c], -dz, 0) : quad([c, a], [c, b], -dz, 0);
-                let g = pg(face, mix('#202326', '#6f6b64', day));
-                const rows = [[-dz, -dz / 2 - 0.05], [-dz / 2 + 0.05, 0]];
-                for (const [z0, z1] of rows) {
-                    for (let u = a + rs() * 0.4; u < b - 0.3;) {
-                        const wd = 0.8 + rs() * 0.8;
-                        const u1 = Math.min(b, u + wd);
-                        const j = () => (rs() - 0.5) * 0.18;
-                        const pts = [[u + 0.06 + j(), z0 + 0.12], [(u + u1) / 2 + j(), z0 + 0.04], [u1 - 0.06 + j(), z0 + 0.14], [u1 - 0.04, (z0 + z1) / 2 + j()],
-                            [u1 - 0.1 + j(), z1 - 0.05], [(u + u1) / 2 + j(), z1 - 0.02], [u + 0.08 + j(), z1 - 0.08], [u + 0.03, (z0 + z1) / 2 + j()]];
-                        const tone = ['#9a958c', '#8a877f', '#a8a397', '#7d7a73', '#b1ab9f'][Math.floor(rs() * 5)];
-                        g += pg(pts.map(q => (alongX ? [q[0], c, q[1]] : [c, q[0], q[1]])), mix('#2a2d31', tone, day), ' stroke="' + mix('#111316', '#5a564f', day) + '" stroke-width="' + r1(Math.max(0.6, 0.9 * hs)) + '"');
-                        u = u1 + 0.05;
-                    }
-                }
-                return g;
-            };
-            lowG += boulders(false, xE, yE, endY) + boulders(true, yE, xE, endX);
-            // paved drive with the car port, the concrete retaining wall along its far side
-            const paver = mix('#2c2f33', '#b6b8ba', day);
-            lowG += pg([[Lx - 4.6, -Wy - 1.2], [xD, -Wy - 1.2], [xD, yB], [Lx - 4.6, yB]], paver);
-            for (let x = Lx - 4; x < xD; x += 1) lowG += ln([x, -Wy - 1.2, 0], [x, yB, 0], '#000000', 0.7, ' stroke-opacity=".12"');
-            for (let y = -Wy - 0.6; y < yB; y += 1) lowG += ln([Lx - 4.6, y, 0], [xD, y, 0], '#000000', 0.7, ' stroke-opacity=".12"');
-            out.push('<g clip-path="url(#' + below + ')">' + lowG + '</g>');
-            const concrete = f => mix('#26292d', mix('#9a9c9b', '#c9cac6', f), day);
-            let forms = '';
-            for (let y = -Wy - 1.2 + 2.4; y < yB; y += 2.4) forms += ln([xD - 0.01, y, 0], [xD - 0.01, y, 2.8], '#000000', 0.8, ' stroke-opacity=".14"');
-            out.push(pg(quad([xD, -Wy - 1.2], [xD, yB], 0, 2.8), concrete(wallLight(faceAz(1)))) + forms +
-                pg(quad([xD, -Wy - 1.2], [xD + 0.3, -Wy - 1.2], 0, 2.8), concrete(wallLight(faceAz(0)) * 0.8)) +
-                pg([[xD, -Wy - 1.2, 2.8], [xD + 0.3, -Wy - 1.2, 2.8], [xD + 0.3, yB, 2.8], [xD, yB, 2.8]], mix('#2a2d30', '#d8d8d4', day)));
-            const slab = mix('#3a3f47', '#cdd0d2', day);
-            out.push(pg([[-0.3, -Wy - 1.4], [Lx - 4.6, -Wy - 1.4], [Lx - 4.6, 0], [-0.3, 0]], slab) + pg([[-3.6, 0.5], [0, 0.5], [0, Ly - 3], [-3.6, Ly - 3]], slab));
-            axis = { ux, uy };
-            out.push(castShadow([[0, 0, 0], [Lx, 0, 0], [Lx, Ly, 0], [0, Ly, 0], [Lx, -Wy, 0], [xT, -Wy, 0],
-                [-o, -o, ze], [-o, Ly + o, ze], [Lx + o, Ly + o, ze], [Lx + o, -o, ze], [xT - o, -Wy - o, ze], [Lx + o, -Wy - o, ze],
-                [Ly / 2, Ly / 2, zM], [Lx - Ly / 2, Ly / 2, zM], [xr, half - Wy, zW], [Ly / 2 - 0.8, Ly / 2 - 1.2, hm.chimney ? zM + 0.9 : 0]], P));
             // window / door in a wall: wall along x (y = const) or along y (x = const), a..b along it, z0..z1 high
             const frame = mix('#15171b', '#33363c', day);
             const win = (alongX, c, a, b, z0, z1, split) => {
@@ -466,6 +406,97 @@
                 }
                 return g;
             };
+            // the plot (like the owner's, from his photos): the house stands on a terrace of the slope. In front the garden ends
+            // in a wall of boulders, 3 m high at the right corner and lower towards the access road; the access road and the
+            // drive are paved, a boulder bank and then a concrete retaining wall run along their far side. Right of the house
+            // and behind it the ground is one storey lower: there the lower floor of the house shows, with a tiled terrace.
+            const zLow = -3;
+            const yW = 0.6;
+            const xR = -1.6;
+            const yE = -Wy - 3.2;
+            const xA = Lx + 0.8;
+            const xD = Lx + 7;
+            const yB = 1.5;
+            const yS = yE - 3.5;
+            const yC = -Wy - 1.2;
+            // height of the ground in front of the garden wall: lowest at the right corner, almost level at the access road
+            const zf = x => (x <= xR ? zLow : x >= xA ? -0.2 : zLow + (zLow * -1 - 0.2) * (x - xR) / (xA - xR));
+            // ground parts end at the horizon (the plot fades into the far land there)
+            const below = id('lowclip');
+            out.push('<clipPath id="' + below + '"><rect y="' + HORIZON + '" width="' + w + '" height="' + (PH - HORIZON + 80) + '"/></clipPath>');
+            // the lower level: the same land, darker near the wall, fading out towards the horizon
+            const lowGrad = id('lowg');
+            const platGrad = id('platg');
+            out.push('<linearGradient id="' + lowGrad + '" gradientUnits="userSpaceOnUse" x1="0" y1="' + HORIZON + '" x2="0" y2="' + PH + '">' +
+                '<stop offset="0" stop-color="#0b1408" stop-opacity="0"/><stop offset=".3" stop-color="#0b1408" stop-opacity=".16"/>' +
+                '<stop offset="1" stop-color="#0b1408" stop-opacity=".34"/></linearGradient>' +
+                '<linearGradient id="' + platGrad + '" gradientUnits="userSpaceOnUse" x1="0" y1="' + HORIZON + '" x2="0" y2="' + PH + '"><stop offset="0" stop-color="' +
+                mix(k === 'snow' ? '#4a5160' : '#1e2a1f', k === 'snow' ? '#e6ebf0' : '#6f8f52', day) + '"/><stop offset="1" stop-color="' +
+                mix(k === 'snow' ? '#353b47' : '#141c15', k === 'snow' ? '#cdd5dd' : '#4c6a39', day) + '"/></linearGradient>');
+            const far = P(xA, yE - 40, zf(xA));
+            const back = P(0, Ly + 40, zLow);
+            let lowG = '<polygon points="' + poly([far, P(xA, yE, zf(xA)), P(xR, yE, zLow), P(xR, yW, zLow), P(xR, yW, 0), P(0, yW, 0), P(0, yW, zLow), back,
+                { x: Math.max(back.x, w + 40), y: back.y }, { x: w + 40, y: PH + 80 }, { x: Math.min(far.x, -40), y: PH + 80 }]) + '" fill="url(#' + lowGrad + ')"/>';
+            const slab = mix('#3a3f47', '#cdd0d2', day);
+            // tiled terrace in front of the lower floor
+            lowG += pg([[-3.4, yW, zLow], [0, yW, zLow], [0, Ly + 2.5, zLow], [-3.4, Ly + 2.5, zLow]], slab);
+            out.push('<g clip-path="url(#' + below + ')">' + lowG + '</g>');
+            // the lower floor of the house (grey plaster) with its glass doors and a window
+            const lowWall = mix('#2a2d31', mix('#7c8087', '#9a9ea4', wallLight(faceAz(1))), day);
+            out.push(pg(quad([0, yW], [0, Ly], zLow, 0), lowWall) + ln([0, yW, 0], [0, Ly, 0], mix('#15171b', '#c8cacd', day), Math.max(0.8, 1.4 * hs)) +
+                win(false, 0, 2.2, 3.4, zLow + 0.02, -0.75) + win(false, 0, 5.2, 7.8, zLow + 0.02, -0.75, true) + win(false, 0, 10.6, 11.8, zLow + 1.1, -0.75));
+            // boulders in a wall: along x (y = c) or along y (x = c) from a to b, bottom zb(u) .. top zt(u)
+            const rs = seq(4711);
+            const boulders = (alongX, c, a, b, zb, zt) => {
+                const top = zt || (() => 0);
+                const at = (u, z) => (alongX ? [u, c, z] : [c, u, z]);
+                let g = pg([at(a, zb(a)), at(b, zb(b)), at(b, top(b)), at(a, top(a))], mix('#202326', '#6f6b64', day));
+                const low0 = Math.min(zb(a), zb(b));
+                for (let z1 = Math.max(top(a), top(b)); z1 > low0 + 0.2; z1 -= 0.74) {
+                    for (let u = a + rs() * 0.4; u < b - 0.3;) {
+                        const wd = 0.8 + rs() * 0.8;
+                        const u1 = Math.min(b, u + wd);
+                        const um = (u + u1) / 2;
+                        const t1 = Math.min(z1, top(um));
+                        const z0 = Math.max(z1 - 0.7, zb(um));
+                        if (t1 - z0 >= 0.22) {
+                            const j = () => (rs() - 0.5) * 0.18;
+                            const zm = (z0 + t1) / 2;
+                            const pts = [[u + 0.06 + j(), z0 + 0.12], [um + j(), z0 + 0.04], [u1 - 0.06 + j(), z0 + 0.14], [u1 - 0.04, zm + j() * 0.5],
+                                [u1 - 0.1 + j(), t1 - 0.05], [um + j(), t1 - 0.02], [u + 0.08 + j(), t1 - 0.08], [u + 0.03, zm + j() * 0.5]];
+                            const tone = ['#9a958c', '#8a877f', '#a8a397', '#7d7a73', '#b1ab9f'][Math.floor(rs() * 5)];
+                            g += pg(pts.map(q => at(q[0], Math.max(zb(q[0]), Math.min(top(q[0]), q[1])))), mix('#2a2d31', tone, day),
+                                ' stroke="' + mix('#111316', '#5a564f', day) + '" stroke-width="' + r1(Math.max(0.6, 0.9 * hs)) + '"');
+                        }
+                        u = u1 + 0.05;
+                    }
+                }
+                return g;
+            };
+            // the garden on the upper level (covers the lower ground it hides), its walls of boulders
+            let topG = pg([[xR, yE], [xA, yE], [xA, yW], [xR, yW]], 'url(#' + platGrad + ')');
+            topG += boulders(false, xR, yE, yW, () => zLow) + boulders(true, yE, xR, xA, zf);
+            // access road from the street up to the paved drive in front of the car port, the street at the front
+            const paver = mix('#2c2f33', '#b6b8ba', day);
+            topG += pg([[xA - 1.2, yS - 4], [80, yS - 4], [80, yS], [xA - 1.2, yS]], mix('#1f2226', '#7d8084', day)) +
+                ln([xA - 1.2, yS - 2, 0], [80, yS - 2, 0], mix('#3a3d42', '#e8e8e4', day), Math.max(0.7, 1.1 * hs), ' stroke-dasharray="' + r1(14 * hs) + ' ' + r1(12 * hs) + '"');
+            topG += pg([[Lx - 4.6, yC], [xA, yC], [xA, yS], [xD, yS], [xD, yB], [Lx - 4.6, yB]], paver);
+            for (let x = Lx - 4; x < xD; x += 1) topG += ln([x, x < xA ? yC : yS, 0], [x, yB, 0], '#000000', 0.7, ' stroke-opacity=".12"');
+            for (let y = yS + 0.6; y < yB; y += 1) topG += ln([y < yC ? xA : Lx - 4.6, y, 0], [xD, y, 0], '#000000', 0.7, ' stroke-opacity=".12"');
+            // boulder bank along the far side of the access road: low at the street, as high as the concrete wall at its end
+            const bankH = y => -(0.9 + 1.9 * (y - yS) / (yC - yS));
+            topG += boulders(false, xD, yS, yC, () => 0, y => -bankH(y));
+            out.push('<g clip-path="url(#' + below + ')">' + topG + '</g>');
+            const concrete = f => mix('#26292d', mix('#9a9c9b', '#c9cac6', f), day);
+            let forms = '';
+            for (let y = yC + 2.4; y < yB; y += 2.4) forms += ln([xD - 0.01, y, 0], [xD - 0.01, y, 2.8], '#000000', 0.8, ' stroke-opacity=".14"');
+            out.push(pg(quad([xD, yC], [xD, yB], 0, 2.8), concrete(wallLight(faceAz(1)))) + forms +
+                pg([[xD, yC, 2.8], [xD + 0.3, yC, 2.8], [xD + 0.3, yB, 2.8], [xD, yB, 2.8]], mix('#2a2d30', '#d8d8d4', day)));
+            out.push(pg([[-0.3, -Wy - 1.4], [Lx - 4.6, -Wy - 1.4], [Lx - 4.6, 0], [-0.3, 0]], slab));
+            axis = { ux, uy };
+            out.push(castShadow([[0, 0, 0], [Lx, 0, 0], [Lx, Ly, 0], [0, Ly, 0], [Lx, -Wy, 0], [xT, -Wy, 0],
+                [-o, -o, ze], [-o, Ly + o, ze], [Lx + o, Ly + o, ze], [Lx + o, -o, ze], [xT - o, -Wy - o, ze], [Lx + o, -Wy - o, ze],
+                [Ly / 2, Ly / 2, zM], [Lx - Ly / 2, Ly / 2, zM], [xr, half - Wy, zW], [Ly / 2 - 0.8, Ly / 2 - 1.2, hm.chimney ? zM + 0.9 : 0]], P));
             // walls: right wall (x = 0), left wall up to the terrace, under the wing roof the grey back wall (open terrace +
             // car port), the car stands under the left end of that roof
             out.push(pg(quad([0, 0], [0, Ly], 0, H), wallCol(faceAz(1))) +
@@ -493,7 +524,7 @@
             }
             // downpipes at the corners
             const pipe = mix('#0f1114', '#3b3e44', day);
-            out.push(ln([-0.12, 0.25, 0], [-0.12, 0.25, ze], pipe, Math.max(1.2, 2.2 * hs)) + ln([-0.12, Ly - 0.3, 0], [-0.12, Ly - 0.3, ze], pipe, Math.max(1.2, 2.2 * hs)));
+            out.push(ln([-0.12, 0.25, 0], [-0.12, 0.25, ze], pipe, Math.max(1.2, 2.2 * hs)) + ln([-0.12, Ly - 0.3, zLow], [-0.12, Ly - 0.3, ze], pipe, Math.max(1.2, 2.2 * hs)));
             // roof: faces at the back first (seen almost edge-on), then the front faces
             const backCol = mix('#1b1e24', mix(roofBase, '#000000', 0.4), day);
             out.push(pg([[Lx + o, Ly + o, ze], [-o, Ly + o, ze], [Ly / 2, Ly / 2, zM], [Lx - Ly / 2, Ly / 2, zM]], backCol) +
