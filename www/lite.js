@@ -338,7 +338,7 @@
   }
 
   function visible(t) {
-    return t.device !== 'phone';
+    return t.device !== 'phone' && t.device !== 'none';
   }
 
   function render() {

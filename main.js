@@ -1917,6 +1917,10 @@ class SmartView extends utils.Adapter {
             }
         }
         for (const [k, id] of Object.entries(found)) {
+            if (t.noGps && (k === 'lat' || k === 'lon')) {
+                delete t[k];
+                continue;
+            }
             // empty, or a data point of another car of the same adapter (own picks for this car stay)
             if (!t[k] || (String(t[k]).startsWith(`${p.split('.')[0]}.`) && !String(t[k]).startsWith(`${p}.`))) {
                 t[k] = id;

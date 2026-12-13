@@ -201,7 +201,8 @@ Kachel-Art **„Auto“**: im Feld „Auto“ das Fahrzeug wählen (Liste aus vw
 bluelink, skodaconnect …). Beim Übernehmen sucht SmartView die Datenpunkte selbst: Akku, Reichweite, Laden,
 Ladeleistung, Stecker, Ziel-Ladestand, verriegelt, km-Stand, Position und Zeit der Daten – fehlende selbst wählen.
 Kachel: Akku mit Balken, Reichweite, „lädt 10,8 kW“; Fenster: alle Werte, „📍 Wo steht das Auto?“ (OpenStreetMap)
-und – nur wenn der Adapter das Auto steuern kann – Klima / Laden ein-aus. VW ID: seit Juni 2026 liefert vw-connect
+und – nur wenn der Adapter das Auto steuern kann – Klima / Laden ein-aus. **„Standort nicht anzeigen“** lässt den Knopf
+„📍 Wo steht das Auto?“ weg; die Position wird dann auch nicht abgefragt. VW ID: seit Juni 2026 liefert vw-connect
 die Daten über das EU-Data-Act-Portal (nur lesen, etwa alle 15 min, wenn das Auto aktiv ist).
 
 ### Farblicht (RGBW, z. B. Shelly) mit KNX-Taster
@@ -548,11 +549,13 @@ die PV-Erwartung der Wetter-Kachel) mit einer **Karte für das Auto** (Akku in %
 (schon gelaufener Teil durchgezogen, der Rest gestrichelt, ↑ Aufgang und ↓ Untergang, Höchststand), die Sonne an ihrem
 Platz mit Höhe in Grad, Wolken, Nebel, Regen oder Schnee nach dem Wetter, Mond und Sterne in der Nacht, beleuchtete Fenster.
 Die PV-Felder auf dem Dach leuchten nach der aktuellen Leistung (aufgeteilt nach dem Licht auf die Dachseiten der
-Wetter-Kachel), das Auto steht vor dem Haus und hängt beim Laden am Kabel der Wallbox. Haus und Auto werfen bei Sonne einen
+Wetter-Kachel), das Auto steht vor dem Haus und hängt beim Laden am Kabel der Wallbox; die Akku-Anzeige steht über dem Auto und
+weicht der Sonnenbahn nach links aus. Haus und Auto werfen bei Sonne einen
 Schatten, der mit der Sonne mitwandert (bei Wolken schwächer, bei Nebel und in der Nacht keiner).
 
 Einstellungen: **Energie-Instanz** (energie.N), **Wetter-Kachel** (Wetter und Dachflächen; leer = die erste), **Auto-Kachel**
-(eine Kachel „Auto“, z. B. mit dem Tesla-Adapter), wie das **Auto im Bild** aussieht (Form Limousine oder SUV / Crossover,
+(eine Kachel „Auto“, z. B. mit dem Tesla-Adapter; wer sie nicht zusätzlich auf der Seite sehen will, stellt bei ihr
+**„Anzeigen auf: nirgends“** ein – sie ist dann nur noch beim Bearbeiten blass zu sehen), wie das **Auto im Bild** aussieht (Form Limousine oder SUV / Crossover,
 Farbe, Felgen silbern oder schwarz – eigene, markenneutrale Zeichnungen – oder ein **eigenes Foto** des Autos von der Seite ohne
 Hintergrund, als PNG hochgeladen, bei Bedarf gespiegelt; es bleibt auf dem ioBroker), wie das **Haus im Bild** aussieht (Haus mit Zeltdach
 oder Bungalow mit flachem Walmdach, offenem überdachtem Anbau als Terrasse und Carport, Hanglage mit Untergeschoss und

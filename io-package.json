@@ -4,8 +4,8 @@
     "version": "0.104.1",
     "news": {
       "0.104.1": {
-        "en": "Car tile: adapter commands (e.g. Tesla remote.charge_port_door_open) are no longer picked as readings, existing tiles are corrected on saving; plugged in is taken from the charging state when no plug data point tells",
-        "de": "Auto-Kachel: Befehle des Adapters (z. B. Tesla remote.charge_port_door_open) werden nicht mehr als Zustand genommen, bestehende Kacheln werden beim Speichern korrigiert; „angesteckt“ ergibt sich aus dem Ladezustand, wenn kein Stecker-Datenpunkt es sagt"
+        "en": "Car tile: adapter commands (e.g. Tesla remote.charge_port_door_open) are no longer picked as readings, existing tiles are corrected on saving; plugged in is taken from the charging state when no plug data point tells; option to hide the position. Tiles: \"Anzeigen auf: nirgends\" (only a source for other tiles). Sun path tile: the charge chip keeps clear of the sun path, the sun's elevation is not written over the car",
+        "de": "Auto-Kachel: Befehle des Adapters (z. B. Tesla remote.charge_port_door_open) werden nicht mehr als Zustand genommen, bestehende Kacheln werden beim Speichern korrigiert; „angesteckt“ ergibt sich aus dem Ladezustand, wenn kein Stecker-Datenpunkt es sagt; Standort abschaltbar. Kacheln: „Anzeigen auf: nirgends“ (nur Quelle für andere Kacheln). Sonnenbahn: die Akku-Anzeige weicht der Sonnenkurve aus, die Sonnenhöhe steht nicht mehr auf dem Auto"
       },
       "0.104.0": {
         "en": "New tile \"Sonnenbahn & Energie\": energy panel with car card on the left, house with today's sun path, weather, PV panels (house type, colours, black modules), sun shadows and car (sedan or SUV, colour, rims or an own photo) on the right",

@@ -61,3 +61,18 @@ test('car: commands of the adapter are never readings (tesla remote.charge_port_
     assert.equal(tile.plugged, `${t}charge_state.charge_port_door_open`);
     assert.equal(tile.charging, `${t}charge_state.charging_state`);
 });
+
+test('car: position can be switched off (not shown, not filled again); a tile can be on no page', async () => {
+    const { cleanLayout } = require('../lib/layout');
+    const t = 'tesla-motors.0.5YJY.';
+    const l = cleanLayout({ pages: [{ id: 'p', name: 'P', tiles: [{ id: 'c', type: 'car', carSrc: 'tesla-motors.0.5YJY', noGps: true, device: 'none',
+        soc: `${t}charge_state.battery_level`, lat: `${t}drive_state.latitude`, lon: `${t}drive_state.longitude` }] }] });
+    const c = l.pages[0].tiles[0];
+    assert.deepEqual([c.noGps, c.device, c.soc, c.lat, c.lon], [true, 'none', `${t}charge_state.battery_level`, undefined, undefined]);
+    assert.equal(cleanLayout({ pages: [{ id: 'p', name: 'P', tiles: [{ id: 'c', type: 'car', device: 'nowhere' }] }] }).pages[0].tiles[0].device, 'all');
+    const adapter = require('../main.js')({ config: {} });
+    for (const id of [`${t}charge_state.battery_level`, `${t}drive_state.latitude`, `${t}drive_state.longitude`]) adapter.objects[id] = { type: 'state', common: {} };
+    const tile = { carSrc: 'tesla-motors.0.5YJY', noGps: true, lat: `${t}drive_state.latitude` };
+    await adapter.fillCar(tile);
+    assert.deepEqual([tile.soc, tile.lat, tile.lon], [`${t}charge_state.battery_level`, undefined, undefined]);
+});

@@ -3699,7 +3699,7 @@ function renderSide() {
 
 function renderTile(t, page) {
   const el = document.createElement('div');
-  el.className = 'tile ' + t.type + ' size-' + (t.size || '1');
+  el.className = 'tile ' + t.type + ' size-' + (t.size || '1') + (t.device === 'none' ? ' offpage' : '');
   el.dataset.tile = t.id;
   el.dataset.page = page.id;
   el.dataset.ids = ' ' + tileIds(t).join(' ') + ' ';
@@ -3720,7 +3720,7 @@ function renderList(box, page) {
   list.className = 'list';
   for (const t of visibleTiles(page)) {
     const el = document.createElement('div');
-    el.className = 'lrow ' + t.type;
+    el.className = 'lrow ' + t.type + (t.device === 'none' ? ' offpage' : '');
     el.dataset.tile = t.id;
     el.dataset.page = page.id;
     el.dataset.ids = ' ' + tileIds(t).join(' ') + ' ';
@@ -4721,7 +4721,7 @@ function camPop(el, t) {
 
 function renderMarker(t, page, inTile) {
   const el = document.createElement('div');
-  el.className = 'marker ' + t.type;
+  el.className = 'marker ' + t.type + (t.device === 'none' ? ' offpage' : '');
   el.dataset.tile = t.id;
   el.dataset.page = page.id;
   el.dataset.layer = tileLayer(t);

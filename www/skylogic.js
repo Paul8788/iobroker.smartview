@@ -242,9 +242,12 @@
         const label = (x, y, txt, anchor, cls) => '<text x="' + r1(anchor === 'middle' ? fitX(x, txt, cls ? 0.87 : 1) : x) + '" y="' + r1(y) + '" text-anchor="' + anchor + '" class="skytxt' + (cls ? ' ' + cls : '') + '">' + txt + '</text>';
         let sunLbl = null;
         let sunAt = null;
+        // the drawn sun path in the picture (the charge chip keeps clear of it)
+        let pathXY = [];
         if (sky && Array.isArray(sky.path)) {
             const dim = el < -1 ? ' opacity=".45"' : '';
             const vis = sky.path.filter(p => p[2] > -0.9);
+            pathXY = vis.map(p => project(p[1], p[2], w, sp));
             const done = vis.filter(p => p[0] <= now).map(p => project(p[1], p[2], w, sp));
             const todo = vis.filter(p => p[0] >= now).map(p => project(p[1], p[2], w, sp));
             if (sun && sun.el > -0.9 && done.length && todo.length) {
@@ -924,8 +927,26 @@
                     left = cx - 4 * s - 84 * ts - 8 >= 4;
                 }
                 const below = !above && !left && gy + 12 + 26 * ts <= H;
-                const bx = left ? cx - 4 * s - 84 * ts - 8 : above ? aboveX : clamp(below ? cx + 96 * s - 42 * ts : cx + 196 * s + 6, 4, w - 90 * ts);
+                let bx = left ? cx - 4 * s - 84 * ts - 8 : above ? aboveX : clamp(below ? cx + 96 * s - 42 * ts : cx + 196 * s + 6, 4, w - 90 * ts);
                 const by = above ? carTop.y - 24 * ts - 6 : below ? gy + 12 : gy - 30 * s - 12 * ts;
+                // the chip must not touch the sun path (owner): moved to the left until it is clear - below the sunrise
+                // time, which then stands above it
+                const hitsPath = x0 => {
+                    const x1 = x0 + 84 * ts;
+                    const y1 = by + 24 * ts;
+                    for (let i = 1; i < pathXY.length; i++) {
+                        const a = pathXY[i - 1];
+                        const b = pathXY[i];
+                        const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 3));
+                        for (let j = 0; j <= n; j++) {
+                            const x = a.x + ((b.x - a.x) * j) / n;
+                            const y = a.y + ((b.y - a.y) * j) / n;
+                            if (x > x0 - 6 && x < x1 + 6 && y > by - 6 && y < y1 + 6) return true;
+                        }
+                    }
+                    return false;
+                };
+                while (bx > 4 && hitsPath(bx)) bx = Math.max(4, bx - 4);
                 carTop = { x0: Math.min(carTop.x0, bx), x1: Math.max(carTop.x1, bx + 84 * ts), y: Math.min(carTop.y, by) };
                 out.push('<g class="carsoc" transform="translate(' + r1(bx) + ' ' + r1(by) + ') scale(' + r1(ts * 100) / 100 + ')"><rect width="84" height="24" rx="12" fill="#0b0f16" opacity=".62"/>' +
                     '<rect x="8" y="16" width="68" height="4" rx="2" fill="#ffffff" opacity=".25"/>' +
@@ -942,7 +963,9 @@
             if (carTop && e.x + half(e.txt) > carTop.x0 - 6 && e.x - half(e.txt) < carTop.x1 + 6) e.y = Math.min(e.y, carTop.y - 12);
             out.push(label(e.x, e.y, e.txt, 'middle'));
         }
-        if (sunLbl && !ends.some(e => Math.abs(e.x - sunLbl.x) < half(e.txt) + half(sunLbl.txt, 0.87) && Math.abs(e.y - sunLbl.y) < 20 * ts)) {
+        // the sun's elevation is left out where it would cover a time or the car (low sun behind the car)
+        const onCar = carTop && sunLbl && sunLbl.x + half(sunLbl.txt, 0.87) > carTop.x0 && sunLbl.x - half(sunLbl.txt, 0.87) < carTop.x1 && sunLbl.y > carTop.y - 4;
+        if (sunLbl && !onCar && !ends.some(e => Math.abs(e.x - sunLbl.x) < half(e.txt) + half(sunLbl.txt, 0.87) && Math.abs(e.y - sunLbl.y) < 20 * ts)) {
             out.push(label(sunLbl.x, sunLbl.y, sunLbl.txt, 'middle', 'small'));
         }
 

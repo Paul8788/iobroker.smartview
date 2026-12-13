@@ -76,6 +76,7 @@ const TYPE_FIELDS = {
     ['target', 'Ziel-Ladestand %', 'state-r'],
     ['locked', 'Verriegelt', 'state-r'],
     ['mileage', 'Kilometerstand', 'state-r'],
+    ['noGps', 'Standort nicht anzeigen', 'check', 'Ohne „📍 Wo steht das Auto?“ – die Position wird dann gar nicht abgefragt und auch beim Speichern nicht wieder eingetragen.'],
     ['lat', 'Position Breite', 'state-r'],
     ['lon', 'Position Länge', 'state-r'],
     ['updated', 'Daten vom (Zeit)', 'state-r', 'z. B. VW: _dataset_created_on (VW liefert nur alle 15 min, wenn das Auto aktiv ist)'],
@@ -2643,7 +2644,7 @@ const Editor = (() => {
         h.textContent = 'Oder im Bearbeiten-Modus am Griff ◢ unten rechts an der Kachel ziehen.';
         sizeRow.appendChild(h);
       }
-      inputs.device = field(body, 'Anzeigen auf', select([['all', 'allen Geräten'], ['phone', 'nur Handy'], ['touch', 'nur Touch-PC / großem Bildschirm']], t.device || 'all'));
+      inputs.device = field(body, 'Anzeigen auf', select([['all', 'allen Geräten'], ['phone', 'nur Handy'], ['touch', 'nur Touch-PC / großem Bildschirm'], ['none', 'nirgends – nur für andere Kacheln (z. B. Auto der Sonnenbahn)']], t.device || 'all'));
 
       const buttons = document.createElement('div');
       buttons.className = 'buttons';

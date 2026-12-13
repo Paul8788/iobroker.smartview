@@ -210,6 +210,24 @@ test('sky: shadows away from the sun, none at night or in fog; own car picture',
     const chip = drawn.match(/<g class="carsoc" transform="translate\(([\d.]+) [\d.]+\) scale\(([\d.]+)\)/);
     assert.ok(Number(chip[1]) + 84 * Number(chip[2]) < Math.min(...wbXs), 'chip does not cover the wallbox');
     assert.doesNotMatch(SkyLogic.svg({ ...base, now: t, sky: skyInfo(t, ...KLAGENFURT), car: null }), /class="wallbox"/, 'no wallbox without a car');
+    // the charge chip never touches the sun path (owner): his Energie page (866 x 469 px), evening and noon in December
+    for (const when of [new Date(2026, 11, 13, 18, 23).getTime(), new Date(2026, 11, 13, 12, 0).getTime(), new Date(2026, 11, 13, 15, 30).getTime()]) {
+        const pic = SkyLogic.svg({ ...base, w: 520 * 866 / 469, ts: 520 / 469, now: when, sky: skyInfo(when, ...KLAGENFURT), car: { ...base.car, img: 'files/auto.png', foot } });
+        const cm = pic.match(/<g class="carsoc" transform="translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+)\)/).slice(1).map(Number);
+        const box = { x0: cm[0], y0: cm[1], x1: cm[0] + 84 * cm[2], y1: cm[1] + 24 * cm[2] };
+        const pts = [...pic.matchAll(/<polyline class="skypath [a-z]+" points="([^"]+)"/g)].flatMap(m => {
+            const n = m[1].split(' ').map(Number);
+            return n.filter((v, i) => i % 2 === 0).map((x, i) => ({ x, y: n[2 * i + 1] }));
+        });
+        assert.ok(pts.length > 10);
+        for (let i = 1; i < pts.length; i++) {
+            for (let j = 0; j <= 10; j++) {
+                const x = pts[i - 1].x + ((pts[i].x - pts[i - 1].x) * j) / 10;
+                const y = pts[i - 1].y + ((pts[i].y - pts[i - 1].y) * j) / 10;
+                assert.ok(!(x > box.x0 - 2 && x < box.x1 + 2 && y > box.y0 - 2 && y < box.y1 + 2), `chip ${JSON.stringify(box)} touches the sun path at ${x}/${y}`);
+            }
+        }
+    }
     assert.doesNotMatch(own, /class="car suv"[^]*?<path d="M[^"]+" fill="#f2f4f6"/, 'no drawn body');
     const night = SkyLogic.svg({ ...base, now: at(23, 30), sky: skyInfo(at(23, 30), ...KLAGENFURT), car: { ...base.car, img: 'files/auto.png' } });
     assert.match(night, /filter="url\(#carnf-sw\)"/);

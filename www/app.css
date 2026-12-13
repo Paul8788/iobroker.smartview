@@ -1084,3 +1084,7 @@ button.shopit { cursor: pointer; font: inherit; color: inherit; }
 @media (max-width: 699px) { .skysheet .skyhead { display: none; }
 .skysheet .skywrap.big { height: auto; } .skysheet .skyscene { height: 240px; } }
 .form .imgprev { max-height: 48px; max-width: 160px; object-fit: contain; background: repeating-conic-gradient(#8884 0 25%, transparent 0 50%) 0 0 / 12px 12px; border-radius: 6px; }
+
+/* "Anzeigen auf: nirgends" (only a source for other tiles): seen while editing only, pale with a note */
+.editing .offpage { opacity: .5; }
+.editing .tile.offpage::after { content: 'ausgeblendet'; position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: var(--muted); }

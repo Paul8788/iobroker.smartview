@@ -1188,6 +1188,12 @@ switches/buttons on them.
   `isCommand()` (folders remote / command(s) / control / action(s)) are never readings, main `fillCar()` drops such picks of
   older versions, app.js `carInfo()` takes plugged from the charging text (`pluggedByCharge()`: Disconnected -> false,
   Stopped / Charging / Complete -> true) when the plug data point gives nothing. Unit test test/car.test.js.
+  Owner then: GPS position away, charge chip further left (below the sunrise time, not touching the sun path), car tile not
+  shown twice -> car option `noGps` (cleanTile drops lat / lon, fillCar does not fill them again; editor "Standort nicht
+  anzeigen"), tile `device` 'none' ("Anzeigen auf: nirgends", never on a page / in Lite, while editing pale `.offpage` with
+  "ausgeblendet"; skyCar still finds it - layout().pages), skylogic `pathXY` (the drawn path points) + `hitsPath()`: the chip
+  moves left in 4-unit steps until it is clear of the path (sunrise label then stands above it); the sun's elevation label is
+  left out over the car (`onCar`). Tests: car.test.js, sky.test.js (chip vs path on his 866 x 469 page at 18:23 / 12:00 / 15:30).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.
