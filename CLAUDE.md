@@ -1166,7 +1166,8 @@ switches/buttons on them.
   arc length, smooth rise (smoothstep). Framing: `unit(mm, x, y, z)`; scale mm = min(15 hs, room / span) so the ground from
   the front wall's foot up to the car / road end fits between HORIZON + 8 and the bottom margin (else the car stood on
   clipped ground above the horizon); `raw()` bbox of house, walls, road, concrete wall, car + chip -> centred (`xh`),
-  margin 5 % of the width (left end kept when too wide), G0 = bottom margin. Test: margins at w 1500 and 882.
+  margin 5 % of the width (left end kept when too wide), G0 = bottom margin. Test: margins at w 1500 and 882. The charge
+  chip goes left of the car when it would cover a low sun (`sunAt`); carTop always includes the chip (labels move above).
   Pitfall: inside the bungalow branch `H` is the wall height - the picture height is `PH`.
   app.js `skyTile()` (panel + scene, one ResizeObserver), `skyPanel()` (energie s/today rows, weather tile expectation, car card
   button -> car sheet), `skySheet()` (big + energie day chart), `refreshSky()` every 60 s and on weather/sky messages, `skyShort()`.

@@ -240,6 +240,7 @@
         const fitX = (x, txt, em) => clamp(x, half(txt, em), w - half(txt, em));
         const label = (x, y, txt, anchor, cls) => '<text x="' + r1(anchor === 'middle' ? fitX(x, txt, cls ? 0.87 : 1) : x) + '" y="' + r1(y) + '" text-anchor="' + anchor + '" class="skytxt' + (cls ? ' ' + cls : '') + '">' + txt + '</text>';
         let sunLbl = null;
+        let sunAt = null;
         if (sky && Array.isArray(sky.path)) {
             const dim = el < -1 ? ' opacity=".45"' : '';
             const vis = sky.path.filter(p => p[2] > -0.9);
@@ -271,6 +272,7 @@
         // the sun (behind the clouds and the mountains when low)
         if (sun && sun.el > -2) {
             const s = project(sun.az, sun.el, w, sp);
+            sunAt = s;
             const op = k === 'fog' ? 0.45 : k === 'storm' || k === 'rain' || k === 'snow' ? 0.35 : cloudPct > 80 ? 0.5 : 1;
             out.push('<g class="sun" opacity="' + op + '"><circle cx="' + s.x + '" cy="' + s.y + '" r="78" fill="url(#' + id('sung') + ')"/>' +
                 '<circle cx="' + s.x + '" cy="' + s.y + '" r="21" fill="#fff1b0" stroke="#ffd36b" stroke-width="3"/></g>');
@@ -857,11 +859,18 @@
                 const soc = clamp(Math.round(m.car.soc), 0, 100);
                 // below the car, beside it when the picture is too low for that (phone); at the bungalow above the car, the
                 // access road below it stays free
-                const above = Boolean(carPlace.chipAbove);
-                const below = !above && gy + 12 + 26 * ts <= H;
-                const bx = clamp(below || above ? cx + 96 * s - 42 * ts : cx + 196 * s + 6, 4, w - 90 * ts);
+                // above the car would cover a low sun: then beside it on the left
+                const sunHit = (x, y) => sunAt && sunAt.x > x - 30 && sunAt.x < x + 84 * ts + 30 && sunAt.y > y - 30 && sunAt.y < y + 24 * ts + 30;
+                let above = Boolean(carPlace.chipAbove);
+                let left = false;
+                if (above && sunHit(clamp(cx + 96 * s - 42 * ts, 4, w - 90 * ts), carTop.y - 24 * ts - 6)) {
+                    above = false;
+                    left = cx - 4 * s - 84 * ts - 8 >= 4;
+                }
+                const below = !above && !left && gy + 12 + 26 * ts <= H;
+                const bx = left ? cx - 4 * s - 84 * ts - 8 : clamp(below || above ? cx + 96 * s - 42 * ts : cx + 196 * s + 6, 4, w - 90 * ts);
                 const by = above ? carTop.y - 24 * ts - 6 : below ? gy + 12 : gy - 30 * s - 12 * ts;
-                if (above) carTop = { x0: Math.min(carTop.x0, bx), x1: Math.max(carTop.x1, bx + 84 * ts), y: by };
+                carTop = { x0: Math.min(carTop.x0, bx), x1: Math.max(carTop.x1, bx + 84 * ts), y: Math.min(carTop.y, by) };
                 out.push('<g class="carsoc" transform="translate(' + r1(bx) + ' ' + r1(by) + ') scale(' + r1(ts * 100) / 100 + ')"><rect width="84" height="24" rx="12" fill="#0b0f16" opacity=".62"/>' +
                     '<rect x="8" y="16" width="68" height="4" rx="2" fill="#ffffff" opacity=".25"/>' +
                     '<rect x="8" y="16" width="' + r1(0.68 * soc) + '" height="4" rx="2" fill="' + (soc < 20 ? '#ff6b6b' : '#3fcf7a') + '"/>' +
