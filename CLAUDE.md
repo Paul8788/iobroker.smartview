@@ -1194,6 +1194,10 @@ switches/buttons on them.
   "ausgeblendet"; skyCar still finds it - layout().pages), skylogic `pathXY` (the drawn path points) + `hitsPath()`: the chip
   moves left in 4-unit steps until it is clear of the path (sunrise label then stands above it); the sun's elevation label is
   left out over the car (`onCar`). Tests: car.test.js, sky.test.js (chip vs path on his 866 x 469 page at 18:23 / 12:00 / 15:30).
+  Owner then: mileage shown in miles -> his tesla-motors data points have no unit, odometer 64314.5 (= 103504 km), battery_range
+  206.8 at 70 % (= 333 km; the tile said 207 km) - the Tesla API gives miles. `CarLogic.km(v, id, unit)`: unit mi/miles/Meilen
+  or no unit + tesla-motors -> x 1.609344 (a data point saying km stays); app.js `carKm()` for range (carInfo -> tile, sky
+  panel, wallbox line) and mileage (sheet).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

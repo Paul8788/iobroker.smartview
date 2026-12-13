@@ -854,10 +854,16 @@ function carNum(id) {
   return Number.isFinite(n) ? n : null;
 }
 
+/** a distance of the car in km (Tesla gives miles) */
+function carKm(id) {
+  const s = st(id);
+  return CarLogic.km(carNum(id), id, s && s.unit);
+}
+
 /** charge level, range, charging text and a short line for the tile */
 function carInfo(t) {
   const soc = carNum(t.soc);
-  const range = carNum(t.range);
+  const range = carKm(t.range);
   const chg = CarLogic.chargeText(st(t.charging));
   const charging = CarLogic.charging(st(t.charging));
   // no plug data point (or it does not tell): from the charging state (Tesla "Disconnected" / "Stopped" …)
@@ -894,7 +900,7 @@ function carSheet(t) {
     row('Stecker', c.plug === null ? '' : c.plug ? 'angesteckt' : 'nicht angesteckt') +
     row('Ziel-Ladestand', carNum(t.target) !== null ? Math.round(carNum(t.target)) + ' %' : '') +
     row('Verriegelt', locked) +
-    row('Kilometerstand', carNum(t.mileage) !== null ? Math.round(carNum(t.mileage)).toLocaleString('de-DE') + ' km' : '') +
+    row('Kilometerstand', carKm(t.mileage) !== null ? Math.round(carKm(t.mileage)).toLocaleString('de-DE') + ' km' : '') +
     row('Daten von', t.updated && carAge(val(t.updated)) ? 'vor ' + carAge(val(t.updated)) : '') +
     (lat !== null && lon !== null ? '<div class="row"><a class="btnlink" href="https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '#map=17/' + lat + '/' + lon + '" target="_blank" rel="noopener">📍 Wo steht das Auto?</a></div>' : '') +
     (buttons ? '<div class="row">' + buttons + '</div>' : '');

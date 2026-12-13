@@ -99,7 +99,19 @@
         return null;
     }
 
-    const api = { ADAPTERS, FIELDS, prefixOf, isCommand, match, chargeText, charging, plugged, pluggedByCharge };
+    /**
+     * a distance of the car (range, mileage) in km: converted from miles when the data point says so (unit mi / miles /
+     * Meilen) or - without a unit - for tesla-motors (the Tesla API gives odometer and battery_range in miles, the adapter
+     * passes them on without a unit; owner's car: odometer 64314.5 = 103504 km)
+     */
+    function km(v, id, unit) {
+        if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+        const u = String(unit || '').trim().toLowerCase();
+        const miles = /^(mi|mile|miles|meile|meilen)$/.test(u) || (!u && /^tesla-motors\./.test(String(id || '')));
+        return miles ? v * 1.609344 : v;
+    }
+
+    const api = { ADAPTERS, FIELDS, prefixOf, isCommand, match, chargeText, charging, plugged, pluggedByCharge, km };
     if (typeof module === 'object' && module.exports) {
         module.exports = api;
     } else {

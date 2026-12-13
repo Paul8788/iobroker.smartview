@@ -76,3 +76,12 @@ test('car: position can be switched off (not shown, not filled again); a tile ca
     await adapter.fillCar(tile);
     assert.deepEqual([tile.soc, tile.lat, tile.lon], [`${t}charge_state.battery_level`, undefined, undefined]);
 });
+
+test('car: Tesla range and mileage come in miles and are shown in km', () => {
+    assert.equal(Math.round(C.km(64314.548609, 'tesla-motors.0.5YJY.vehicle_state.odometer', '')), 103504);
+    assert.equal(Math.round(C.km(206.83, 'tesla-motors.0.5YJY.charge_state.battery_range')), 333);
+    assert.equal(C.km(241, 'vw-connect.0.WVW.statuseudata.cruising_range_combined', 'km'), 241);
+    assert.equal(C.km(241, 'tesla-motors.0.5YJY.charge_state.battery_range', 'km'), 241, 'a data point that says km stays');
+    assert.equal(Math.round(C.km(100, 'bmw.0.X.range', 'mi')), 161);
+    assert.equal(C.km(null, 'tesla-motors.0.5YJY.x'), null);
+});

@@ -202,7 +202,8 @@ bluelink, skodaconnect …). Beim Übernehmen sucht SmartView die Datenpunkte se
 Ladeleistung, Stecker, Ziel-Ladestand, verriegelt, km-Stand, Position und Zeit der Daten – fehlende selbst wählen.
 Kachel: Akku mit Balken, Reichweite, „lädt 10,8 kW“; Fenster: alle Werte, „📍 Wo steht das Auto?“ (OpenStreetMap)
 und – nur wenn der Adapter das Auto steuern kann – Klima / Laden ein-aus. **„Standort nicht anzeigen“** lässt den Knopf
-„📍 Wo steht das Auto?“ weg; die Position wird dann auch nicht abgefragt. VW ID: seit Juni 2026 liefert vw-connect
+„📍 Wo steht das Auto?“ weg; die Position wird dann auch nicht abgefragt. Reichweite und Kilometerstand stehen immer in km
+(Tesla liefert Meilen, die rechnet SmartView um – ebenso jeden Datenpunkt mit der Einheit mi). VW ID: seit Juni 2026 liefert vw-connect
 die Daten über das EU-Data-Act-Portal (nur lesen, etwa alle 15 min, wenn das Auto aktiv ist).
 
 ### Farblicht (RGBW, z. B. Shelly) mit KNX-Taster
