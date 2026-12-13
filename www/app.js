@@ -4982,7 +4982,7 @@ function skyModel(t, wpx, hpx, uid) {
     wx,
     planes,
     pv: kw !== null && cap ? Math.max(0, Math.min(1, kw / (cap * 0.8))) : null,
-    car: c ? { soc: c.soc, charging: c.charging, plugged: c.plug, body: t.carBody, color: t.carColor, rims: t.carRims } : null,
+    car: c ? { soc: c.soc, charging: c.charging, plugged: c.plug, body: t.carBody, color: t.carColor, rims: t.carRims, img: t.carImg ? 'files/' + encodeURIComponent(t.carImg) : '', flip: Boolean(t.carFlip) } : null,
     house: { kind: t.houseKind, roof: t.roofColor, wall: t.wallColor, pvBlack: Boolean(t.pvBlack), chimney: Boolean(t.houseChimney), modules: t.pvCount || 0 },
     anim: !t.skyStill,
     uid,

@@ -548,11 +548,13 @@ die PV-Erwartung der Wetter-Kachel) mit einer **Karte für das Auto** (Akku in %
 (schon gelaufener Teil durchgezogen, der Rest gestrichelt, ↑ Aufgang und ↓ Untergang, Höchststand), die Sonne an ihrem
 Platz mit Höhe in Grad, Wolken, Nebel, Regen oder Schnee nach dem Wetter, Mond und Sterne in der Nacht, beleuchtete Fenster.
 Die PV-Felder auf dem Dach leuchten nach der aktuellen Leistung (aufgeteilt nach dem Licht auf die Dachseiten der
-Wetter-Kachel), das Auto steht vor dem Haus und hängt beim Laden am Kabel der Wallbox.
+Wetter-Kachel), das Auto steht vor dem Haus und hängt beim Laden am Kabel der Wallbox. Haus und Auto werfen bei Sonne einen
+Schatten, der mit der Sonne mitwandert (bei Wolken schwächer, bei Nebel und in der Nacht keiner).
 
 Einstellungen: **Energie-Instanz** (energie.N), **Wetter-Kachel** (Wetter und Dachflächen; leer = die erste), **Auto-Kachel**
 (eine Kachel „Auto“, z. B. mit dem Tesla-Adapter), wie das **Auto im Bild** aussieht (Form Limousine oder SUV / Crossover,
-Farbe, Felgen silbern oder schwarz – eigene, markenneutrale Zeichnungen), wie das **Haus im Bild** aussieht (Haus mit Zeltdach
+Farbe, Felgen silbern oder schwarz – eigene, markenneutrale Zeichnungen – oder ein **eigenes Foto** des Autos von der Seite ohne
+Hintergrund, als PNG hochgeladen, bei Bedarf gespiegelt; es bleibt auf dem ioBroker), wie das **Haus im Bild** aussieht (Haus mit Zeltdach
 oder Bungalow mit flachem Walmdach, Anbau und überdachter Terrasse; Dach- und Fassadenfarbe, schwarze Module, Anzahl der Module
 je Dachfläche, Kamin) und **„Ohne Bewegung“** (Wolken, Regen, Schnee und Ladekabel bleiben
 still – für langsame Bildschirme; bewegt wird sonst nur in wenigen Schritten pro Sekunde). Die Sonnenbahn rechnet der

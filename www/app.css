@@ -1083,3 +1083,4 @@ button.shopit { cursor: pointer; font: inherit; color: inherit; }
 .skysheet .skywrap.big { height: min(440px, 60vh); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin-bottom: 12px; }
 @media (max-width: 699px) { .skysheet .skyhead { display: none; }
 .skysheet .skywrap.big { height: auto; } .skysheet .skyscene { height: 240px; } }
+.form .imgprev { max-height: 48px; max-width: 160px; object-fit: contain; background: repeating-conic-gradient(#8884 0 25%, transparent 0 50%) 0 0 / 12px 12px; border-radius: 6px; }

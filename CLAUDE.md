@@ -1134,6 +1134,14 @@ switches/buttons on them.
   wing + terrace on the left, hip roof with the first plane's tilt) projected like the classic house; faces in face
   coordinates (umin/umax per run d) for tile lines and module rows (portrait 1.13 x 1.72 m, close to the middle hip);
   black modules glow as golden frames + a light sheen. Pitfall: mix() needs 6-digit colours ('#000' gives NaN = black).
+  Owner (13.12.) asked why not his real Tesla and for "3D like Helios" (Helios = WebGL scene with a map, 3D buildings and
+  LiDAR shadows). Told him: no faithful Model Y drawing (brand design) -> options carImg (his own photo, side view without
+  background, uploaded to files/ via edit.js `imageField()`; skylogic draws <image class="carimg"> bottom-aligned in the
+  car box, night = feComponentTransfer filter, carFlip mirrors) - nothing of the car comes from us. 3D step 1: sun shadows
+  (`castShadow()` = convex hull of the body's points moved by the shadow vector, house metres per metre of height; direction
+  away from the sun AS SEEN IN THE PICTURE (view looks south: right in the morning, towards the viewer at noon), length
+  capped at 2.5 so winter shadows stay in the picture; none in fog / grey >= 0.85 / at night; car = shifted ellipse via
+  `axis` ux/uy; classic house as a 10 x 9 x 5.5 m box). Real rotatable WebGL 3D: offered, not built (Celeron kiosk).
   app.js `skyTile()` (panel + scene, one ResizeObserver), `skyPanel()` (energie s/today rows, weather tile expectation, car card
   button -> car sheet), `skySheet()` (big + energie day chart), `refreshSky()` every 60 s and on weather/sky messages, `skyShort()`.
   CSS: animations with steps() (repaints few per second on the kiosk Celeron), `.still` / prefers-reduced-motion, container query

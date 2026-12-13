@@ -133,6 +133,34 @@ test('sky: bungalow with black modules, number of modules from the kWp, chimney'
     assert.notEqual(SkyLogic.key({ ...m, house: { kind: 'bungalow' } }), SkyLogic.key(m));
 });
 
+test('sky: shadows away from the sun, none at night or in fog; own car picture', () => {
+    const base = { w: 1500, ts: 1, wx: { code: 0, cloud: 5 }, planes: [{ az: 117, tilt: 20, kwp: 5.475 }, { az: 208, tilt: 20, kwp: 5.475 }], pv: 0.5, uid: 'w',
+        house: { kind: 'bungalow' }, car: { soc: 50, charging: false, plugged: false, body: 'suv' } };
+    const at = (h, mi) => new Date(2027, 5, 21, h, mi).getTime();
+    const pic = (t, wx) => SkyLogic.svg({ ...base, now: t, sky: skyInfo(t, ...KLAGENFURT), wx: wx || base.wx });
+    const shadowXs = svg => {
+        const m = svg.match(/<polygon class="shadow" points="([^"]+)"/);
+        const xs = m[1].split(' ').filter((v, i) => i % 2 === 0).map(Number);
+        return { min: Math.min(...xs), max: Math.max(...xs) };
+    };
+    // morning sun in the east (left in the picture): the shadow reaches further to the right than in the evening
+    const morning = shadowXs(pic(at(8, 0)));
+    const evening = shadowXs(pic(at(18, 0)));
+    assert.ok(morning.max > evening.max, `morning ${morning.max} > evening ${evening.max}`);
+    assert.ok(evening.min < morning.min, `evening ${evening.min} < morning ${morning.min}`);
+    assert.doesNotMatch(pic(at(23, 30)), /class="shadow"/, 'no shadow at night');
+    assert.doesNotMatch(pic(at(12, 0), { code: 45, cloud: 100 }), /class="shadow"/, 'no shadow in fog');
+    // own picture instead of the drawing; only names from files/; darker at night
+    const t = at(12, 0);
+    const own = SkyLogic.svg({ ...base, now: t, sky: skyInfo(t, ...KLAGENFURT), car: { ...base.car, img: 'files/auto.png', flip: true } });
+    assert.match(own, /<image class="carimg" href="files\/auto.png"[^>]*transform="translate/);
+    assert.doesNotMatch(own, /class="car suv"[^]*?<path d="M[^"]+" fill="#f2f4f6"/, 'no drawn body');
+    const night = SkyLogic.svg({ ...base, now: at(23, 30), sky: skyInfo(at(23, 30), ...KLAGENFURT), car: { ...base.car, img: 'files/auto.png' } });
+    assert.match(night, /filter="url\(#carnf-sw\)"/);
+    const bad = SkyLogic.svg({ ...base, now: t, sky: skyInfo(t, ...KLAGENFURT), car: { ...base.car, img: 'javascript:alert(1)' } });
+    assert.doesNotMatch(bad, /<image/);
+});
+
 test('sky: the picture is only rebuilt when something visible changed', () => {
     const t0 = new Date(2026, 11, 12, 12, 10).getTime();
     const sky = skyInfo(t0, ...KLAGENFURT);
@@ -161,8 +189,8 @@ test('sky: layout keeps the tile, forces energie live data, drops a forged weath
     const l = cleanLayout({
         pages: [{
             id: 'e', name: 'Energie', tiles: [
-                { id: 's', type: 'sky', label: 'Energie jetzt', instance: 'energie.1', state: 'knx.0.Licht', wxTile: 'wx', carTile: 'car', skyStill: true, carBody: 'suv', carColor: '#F2F4F6', carRims: 'black', houseKind: 'bungalow', roofColor: 'anthracite', wallColor: 'white', pvBlack: true, houseChimney: true, pvCount: '15' },
-                { id: 's2', type: 'sky', wxTile: '../x"><script>', carBody: 'truck', carColor: 'red', carRims: 'gold', houseKind: 'castle', roofColor: '#ff0000', pvBlack: 'yes', pvCount: '' },
+                { id: 's', type: 'sky', label: 'Energie jetzt', instance: 'energie.1', state: 'knx.0.Licht', wxTile: 'wx', carTile: 'car', skyStill: true, carBody: 'suv', carColor: '#F2F4F6', carRims: 'black', houseKind: 'bungalow', roofColor: 'anthracite', wallColor: 'white', pvBlack: true, houseChimney: true, pvCount: '15', carImg: 'tesla_1.png', carFlip: true },
+                { id: 's2', type: 'sky', wxTile: '../x"><script>', carBody: 'truck', carColor: 'red', carRims: 'gold', houseKind: 'castle', roofColor: '#ff0000', pvBlack: 'yes', pvCount: '', carImg: '../etc/passwd' },
             ],
         }],
     });
@@ -179,6 +207,7 @@ test('sky: layout keeps the tile, forces energie live data, drops a forged weath
     assert.notEqual(b.pvBlack, 'yes');
     assert.equal(a.pvCount, 15);
     assert.equal(b.pvCount, undefined);
+    assert.deepEqual([a.carImg, a.carFlip, b.carImg], ['tesla_1.png', true, undefined]);
     assert.ok(!b.wxTile);
     assert.ok(!b.state, 'no instance = no data point');
     const ids = stateIds(l);

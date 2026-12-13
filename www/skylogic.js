@@ -149,6 +149,24 @@
     const lerp = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
     const pt = p => r1(p.x) + ' ' + r1(p.y);
     const poly = ps => ps.map(pt).join(' ');
+    // convex hull of screen points (monotone chain), for the shadows
+    function hull(ps) {
+        const p = ps.slice().sort((a, b) => a.x - b.x || a.y - b.y);
+        if (p.length < 3) return p;
+        const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+        const lo = [];
+        for (const q of p) {
+            while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop();
+            lo.push(q);
+        }
+        const hi = [];
+        for (let i = p.length - 1; i >= 0; i--) {
+            const q = p[i];
+            while (hi.length >= 2 && cross(hi[hi.length - 2], hi[hi.length - 1], q) <= 0) hi.pop();
+            hi.push(q);
+        }
+        return lo.slice(0, -1).concat(hi.slice(0, -1));
+    }
 
     /** a soft cloud of four ellipses at (x, y), size s */
     function cloud(x, y, s, fill, op) {
@@ -310,6 +328,28 @@
         };
         // walls lit by the sun: left walls face the first plane's direction (south-east), right walls the second's
         const faceAz = i => (planes[i] ? planes[i].az : i ? 225 : 135);
+        // shadows on the ground, away from the sun as it stands in the picture (the view looks south, the sun is in the sky
+        // in front): to the right in the morning, to the left in the evening, towards the viewer at noon. In house metres per
+        // metre of height (+x = left back, +y = right back), shorter than real so long winter shadows stay in the picture;
+        // weaker with clouds, none in fog / at night
+        const shA = sun && grey < 0.85 ? clamp((sun.el - 1) / 8, 0, 1) * (1 - grey * 0.9) : 0;
+        let shadow = null;
+        if (shA > 0.04) {
+            const a = (sun.az * Math.PI) / 180;
+            const len = Math.min(1 / Math.tan((Math.max(sun.el, 3) * Math.PI) / 180), 2.5);
+            shadow = { dx: 0.707 * len * (Math.cos(a) - Math.sin(a)), dy: 0.707 * len * (Math.sin(a) + Math.cos(a)), a: shA };
+        }
+        // ground shadow of a body given as 3D points [x, y, z] (metres), drawn under it
+        const castShadow = (pts, P3) => {
+            if (!shadow) return '';
+            const g = [];
+            for (const q of pts) {
+                g.push(P3(q[0], q[1], 0));
+                if (q[2] > 0) g.push(P3(q[0] + shadow.dx * q[2], q[1] + shadow.dy * q[2], 0));
+            }
+            return '<polygon class="shadow" points="' + poly(hull(g)) + '" fill="#000000" opacity="' + Math.round(26 * shadow.a) / 100 + '"/>';
+        };
+        let axis = null;
         const wallLight = face => (sun && sun.el > 0 ? 0.75 + 0.25 * Math.cos(((sun.az - face) * Math.PI) / 180) : 0.6);
         const wallBase = WALLS[hm.wall] || (bung ? WALLS.white : '#f1ece3');
         const wallCol = (face, shade) => mix('#3b4150', mix(mix(wallBase, '#5d5a54', 0.24), wallBase, wallLight(face) * (shade || 1)), day);
@@ -349,6 +389,10 @@
             // ground: terrace slabs in front of both walls
             const slab = mix('#3a3f47', '#cdd0d2', day);
             out.push(pg([[-0.3, -Wy - 1.4], [xW, -Wy - 1.4], [xW, 0], [-0.3, 0]], slab) + pg([[-3.6, 0.5], [0, 0.5], [0, Ly - 3], [-3.6, Ly - 3]], slab));
+            axis = { ux, uy };
+            out.push(castShadow([[0, 0, 0], [Lx, 0, 0], [Lx, Ly, 0], [0, Ly, 0], [xW, -Wy, 0], [Lx, -Wy, 0], [xT, -Wy, 0],
+                [-o, -o, ze], [-o, Ly + o, ze], [Lx + o, Ly + o, ze], [Lx + o, -o, ze], [xT - o, -Wy - o, ze], [Lx + o, -Wy - o, ze],
+                [Ly / 2, Ly / 2, zM], [Lx - Ly / 2, Ly / 2, zM], [xr, half - Wy, zW], [Ly / 2 - 0.8, Ly / 2 - 1.2, hm.chimney ? zM + 0.9 : 0]], P));
             // window / door in a wall: wall along x (y = const) or along y (x = const), a..b along it, z0..z1 high
             const frame = mix('#15171b', '#33363c', day);
             const win = (alongX, c, a, b, z0, z1, split) => {
@@ -479,6 +523,13 @@
             const Fe = ext(Ft, 0.08);
             Re = ext(Rt, 0.08);
             wbUp = 30 * hs;
+            const cux = { x: (L.x - F.x) / 10, y: (L.y - F.y) / 10 };
+            const cuy = { x: (R.x - F.x) / 9, y: (R.y - F.y) / 9 };
+            const kz = wallH / 5.5;
+            axis = { ux: cux, uy: cuy };
+            const CP = (x, y, z) => ({ x: F.x + x * cux.x + y * cuy.x, y: F.y + x * cux.y + y * cuy.y - z * kz });
+            const ztop = (wallH + 118 * hs) / kz;
+            out.push(castShadow([[0, 0, 0], [10, 0, 0], [10, 9, 0], [0, 9, 0], [0, 0, 5.5], [10, 0, 5.5], [10, 9, 5.5], [0, 9, 5.5], [5, 4.5, ztop]], CP));
             out.push('<polygon points="' + poly([L, F, Ft, Lt]) + '" fill="' + wallCol(faceAz(0)) + '"/>');
             out.push('<polygon points="' + poly([F, R, Rt, Ft]) + '" fill="' + wallCol(faceAz(1)) + '"/>');
             const winOn = (a, b, u0, u1, v0, v1) => {
@@ -534,7 +585,7 @@
             const glassCol = mix('#11151c', '#2c3a4c', day);
             const ch = Boolean(m.car.charging);
             const plug = ch || m.car.plugged === true;
-            const port = suv ? [5, 36] : [4, 22];
+            const port = suv || m.car.img ? [5, 36] : [4, 22];
             if (plug) {
                 const wb = up(lerp(F, R, 0.92), wbUp);
                 out.push('<rect x="' + r1(wb.x - 9 * hs) + '" y="' + r1(wb.y - 16 * hs) + '" width="' + r1(18 * hs) + '" height="' + r1(28 * hs) + '" rx="4" fill="' + mix('#2b2f38', '#5b6472', day) + '"/>');
@@ -556,7 +607,27 @@
             // wheel well above the sill (dark half disc)
             const well = (x, sill, r) => '<path d="M' + P(x - r, sill) + ' A' + r1(r * s) + ' ' + r1(r * s) + ' 0 0 1 ' + P(x + r, sill) + ' Z" fill="' + mix('#07080a', '#15181d', day) + '"/>';
             let g = '<g class="car' + (suv ? ' suv' : '') + '"><ellipse cx="' + r1(cx + 96 * s) + '" cy="' + r1(gy + 2) + '" rx="' + r1(100 * s) + '" ry="7" fill="#000" opacity=".25"/>';
-            if (suv) {
+            // shadow of the car by the sun (about 1 m high body)
+            if (shadow && axis) {
+                const ox = clamp((axis.ux.x * shadow.dx + axis.uy.x * shadow.dy) * 0.9, -70 * s, 70 * s);
+                const oy = clamp((axis.ux.y * shadow.dx + axis.uy.y * shadow.dy) * 0.9, -14 * s, 10 * s);
+                g += '<ellipse class="shadow" cx="' + r1(cx + 96 * s + ox / 2) + '" cy="' + r1(gy + 1 + oy / 2) + '" rx="' + r1(98 * s + Math.abs(ox) / 2) + '" ry="' + r1(6 + Math.abs(oy) / 2) + '" fill="#000000" opacity="' + Math.round(22 * shadow.a) / 100 + '"/>';
+            }
+            const img = /^files\/[A-Za-z0-9._%-]+$/.test(String(m.car.img || '')) ? m.car.img : '';
+            if (img) {
+                // own picture of the car (side view without background), darker at night, mirrored if it looks to the left
+                const bx = cx - 4 * s;
+                const bw = 200 * s;
+                const bh = 88 * s;
+                const k2 = 0.32 + 0.68 * day;
+                let attr = '';
+                if (k2 < 0.98) {
+                    g += '<defs><filter id="' + id('carnf') + '"><feComponentTransfer><feFuncR type="linear" slope="' + r1(k2 * 100) / 100 + '"/><feFuncG type="linear" slope="' + r1(k2 * 100) / 100 + '"/><feFuncB type="linear" slope="' + r1(Math.min(1, k2 * 1.15) * 100) / 100 + '"/></feComponentTransfer></filter></defs>';
+                    attr += ' filter="url(#' + id('carnf') + ')"';
+                }
+                if (m.car.flip) attr += ' transform="translate(' + r1(2 * bx + bw) + ' 0) scale(-1 1)"';
+                g += '<image class="carimg" href="' + img + '" x="' + r1(bx) + '" y="' + r1(gy - bh) + '" width="' + r1(bw) + '" height="' + r1(bh) + '" preserveAspectRatio="xMidYMax meet"' + attr + '/>';
+            } else if (suv) {
                 // SUV / crossover with a sloping rear, short bonnet, no grille, big wheels
                 const body = 'M' + P(4, 13) + ' L' + P(1, 22) + ' L' + P(2, 39) + Q(3, 48, 14, 53) + ' L' + P(40, 66) + Q(76, 73, 108, 70) +
                     ' L' + P(140, 52) + Q(152, 47, 168, 45) + ' L' + P(183, 41) + Q(192, 38, 192, 28) + ' L' + P(191, 17) + Q(190, 13, 184, 13) + ' Z';
@@ -625,7 +696,7 @@
     function key(m) {
         const sun = m.sky ? at(m.sky.path, m.now) : null;
         return [Math.round(m.w / 10), m.sky ? m.sky.day : '', sun ? Math.round(sun.el * 2) + '/' + Math.round(sun.az) : '', m.wx ? kind(m.wx.code) + '/' + Math.round((Number(m.wx.cloud) || 0) / 10) : '',
-            m.pv === null || m.pv === undefined ? '' : Math.round(m.pv * 20), m.car ? [Math.round(m.car.soc || 0), Boolean(m.car.charging), m.car.plugged, m.car.body, m.car.color, m.car.rims].join('/') : '',
+            m.pv === null || m.pv === undefined ? '' : Math.round(m.pv * 20), m.car ? [Math.round(m.car.soc || 0), Boolean(m.car.charging), m.car.plugged, m.car.body, m.car.color, m.car.rims, m.car.img, Boolean(m.car.flip)].join('/') : '',
             m.house ? [m.house.kind, m.house.roof, m.house.wall, Boolean(m.house.pvBlack), Boolean(m.house.chimney), m.house.modules].join('/') : '', m.anim === false ? 's' : '', Math.round((Number(m.ts) || 1) * 10)].join('|');
     }
 

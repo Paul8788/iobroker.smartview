@@ -457,6 +457,8 @@ const TYPE_FIELDS = {
     ['carBody', 'Auto im Bild: Form', 'select:sedan=Limousine;suv=SUV / Crossover'],
     ['carColor', 'Auto im Bild: Farbe', 'colour', 'Farbe des gezeichneten Autos (Weiß = #f2f4f6).'],
     ['carRims', 'Auto im Bild: Felgen', 'select:silver=silbern;black=schwarz'],
+    ['carImg', 'Auto im Bild: eigenes Foto (statt der Zeichnung)', 'image', 'Ein eigenes Foto deines Autos von der Seite, ohne Hintergrund (PNG). Am iPhone z. B. in „Fotos“ das Auto lange antippen und über „Teilen“ als Bild sichern. Das Bild bleibt auf deinem ioBroker.'],
+    ['carFlip', 'Foto spiegeln (das Auto soll nach rechts schauen)', 'check'],
     ['houseKind', 'Haus im Bild', 'select:standard=Haus mit Zeltdach;bungalow=Bungalow mit flachem Walmdach, Anbau und überdachter Terrasse'],
     ['roofColor', 'Haus im Bild: Dach', 'select:=passend zur Form;anthracite=Anthrazit;black=Schwarz;red=Ziegelrot;brown=Braun;grey=Grau'],
     ['wallColor', 'Haus im Bild: Fassade', 'select:=passend zur Form;white=Weiß;cream=Creme;grey=Grau;sand=Sand'],
@@ -669,6 +671,58 @@ const Editor = (() => {
       box.appendChild(h);
     }
     return input;
+  }
+
+  /** own picture: upload to files/ (like the floor plans), value = file name; preview + remove */
+  function imageField(box, label, value, help) {
+    let cur = value || '';
+    const btn = (text, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      b.onclick = fn;
+      return b;
+    };
+    const row = document.createElement('div');
+    row.className = 'chanrow';
+    const file = document.createElement('input');
+    file.type = 'file';
+    file.accept = 'image/png,image/webp';
+    file.hidden = true;
+    const prev = document.createElement('img');
+    prev.className = 'imgprev';
+    prev.alt = '';
+    const info = document.createElement('span');
+    info.className = 'muted';
+    const show = () => {
+      info.textContent = cur || 'kein Bild';
+      prev.hidden = !cur;
+      if (cur) prev.src = 'files/' + encodeURIComponent(cur);
+      del.hidden = !cur;
+    };
+    const del = btn('✕ Bild', () => {
+      cur = '';
+      show();
+    });
+    file.onchange = async () => {
+      const f = file.files[0];
+      file.value = '';
+      if (!f) return;
+      try {
+        toast('Bild wird hochgeladen …');
+        const res = await fetch('api/upload?name=' + encodeURIComponent(f.name), { method: 'POST', body: f, credentials: 'same-origin' });
+        const j = await res.json();
+        if (!res.ok) throw new Error(j.error || res.status);
+        cur = j.file;
+        show();
+      } catch (e) {
+        toast('Hochladen fehlgeschlagen: ' + e.message, true);
+      }
+    };
+    row.append(btn('Bild wählen …', () => file.click()), del, prev, info, file);
+    field(box, label, row, help);
+    show();
+    return { type: 'custom', get: () => cur };
   }
 
   function textInput(value, type = 'text') {
@@ -2520,6 +2574,7 @@ const Editor = (() => {
         } else if (kind === 'alarmarea') inputs[key] = field(body, label, areaSelect(t[key]), help);
         else if (kind === 'number') inputs[key] = field(body, label, textInput(t[key], 'number'), help);
         else if (kind === 'colour') inputs[key] = field(body, label, textInput(t[key] || '#f2f4f6', 'color'), help);
+        else if (kind === 'image') inputs[key] = imageField(body, label, t[key] || '', help);
         else if (kind.startsWith('select:')) {
           const opts = kind.slice(7).split(';').map(x => x.split('='));
           inputs[key] = field(body, label, select(opts, t[key] || opts[0][0]), help);
