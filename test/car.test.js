@@ -85,3 +85,38 @@ test('car: Tesla range and mileage come in miles and are shown in km', () => {
     assert.equal(Math.round(C.km(100, 'bmw.0.X.range', 'mi')), 161);
     assert.equal(C.km(null, 'tesla-motors.0.5YJY.x'), null);
 });
+
+test('car widget: temperatures, awake / asleep, driving, lock + unlock buttons are found; own picture kept', async () => {
+    const t = 'tesla-motors.0.5YJY.';
+    const ids = ['state', 'climate_state.inside_temp', 'climate_state.outside_temp', 'climate_state.is_climate_on', 'drive_state.shift_state',
+        'charge_state.minutes_to_full_charge', 'vehicle_state.locked', 'remote.door_lock', 'remote.door_unlock', 'remote.auto_conditioning_start']
+        .map(x => t + x).sort((a, b) => a.length - b.length);
+    const m = C.match(ids);
+    assert.deepEqual([m.inside, m.outside, m.carState, m.climateOn, m.drive, m.toFull, m.locked],
+        ['climate_state.inside_temp', 'climate_state.outside_temp', 'state', 'climate_state.is_climate_on', 'drive_state.shift_state',
+            'charge_state.minutes_to_full_charge', 'vehicle_state.locked'].map(x => t + x));
+    assert.equal(m.lock, undefined, 'commands are no readings');
+    assert.deepEqual(C.commands(ids), { lock: `${t}remote.door_lock`, unlock: `${t}remote.door_unlock` });
+    assert.deepEqual(C.commands([`${t}remote.door_unlock`]), { unlock: `${t}remote.door_unlock` }, 'unlock is never taken for lock');
+    assert.deepEqual([C.stateText('asleep'), C.stateText('online'), C.stateText('offline'), C.stateText(''), C.stateText(true)], ['schläft', 'wach', 'offline', '', 'wach']);
+    assert.deepEqual([C.driving('D'), C.driving('R'), C.driving('P'), C.driving(''), C.driving(null)], [true, true, false, false, false]);
+    assert.deepEqual([C.isLocked(true), C.isLocked(false), C.isLocked('LOCKED'), C.isLocked('UNLOCKED'), C.isLocked('')], [true, false, true, false, null]);
+
+    const adapter = require('../main.js')({ config: {} });
+    for (const id of ids) adapter.objects[id] = { type: 'state', common: {} };
+    const tile = { carSrc: 'tesla-motors.0.5YJY' };
+    await adapter.fillCar(tile);
+    assert.equal(tile.lock, `${t}remote.door_lock`);
+    assert.equal(tile.unlock, `${t}remote.door_unlock`);
+    assert.equal(tile.inside, `${t}climate_state.inside_temp`);
+
+    const { cleanLayout, stateIds } = require('../lib/layout');
+    const l = cleanLayout({ pages: [{ id: 'p', name: 'P', tiles: [{ id: 'c', type: 'car', ...tile, carImg: 'tesla_widget-ab12.webp', carFlip: true, carNoAsk: true, sw: 2, sh: 2 }] }] });
+    const c = l.pages[0].tiles[0];
+    assert.deepEqual([c.carImg, c.carFlip, c.carNoAsk, c.lock, c.unlock], ['tesla_widget-ab12.webp', true, true, `${t}remote.door_lock`, `${t}remote.door_unlock`]);
+    assert.equal(cleanLayout({ pages: [{ id: 'p', name: 'P', tiles: [{ id: 'c', type: 'car', carImg: '../users.json' }] }] }).pages[0].tiles[0].carImg, undefined, 'only a plain file name');
+    const ws = new Set(stateIds(l).write);
+    assert.ok(ws.has(`${t}remote.door_lock`) && ws.has(`${t}remote.door_unlock`), 'lock / unlock writable');
+    assert.ok(!ws.has(`${t}vehicle_state.locked`) && !ws.has(`${t}climate_state.inside_temp`), 'readings stay read-only');
+    assert.ok(!ws.has(`${t}remote.auto_conditioning_start`), 'other commands of the car are not writable');
+});

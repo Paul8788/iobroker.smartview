@@ -1198,6 +1198,24 @@ switches/buttons on them.
   206.8 at 70 % (= 333 km; the tile said 207 km) - the Tesla API gives miles. `CarLogic.km(v, id, unit)`: unit mi/miles/Meilen
   or no unit + tesla-motors -> x 1.609344 (a data point saying km stays); app.js `carKm()` for range (carInfo -> tile, sky
   panel, wallbox line) and mileage (sheet).
+- 0.105.0: owner asked for a car tile "als Widget" with his Tesla as background and some values / functions; he chose: Start
+  page, only lock / unlock as functions, no PIN, the cut-out car on a gradient (not the harbour photo). Car tile option
+  `carImg` (+ `carFlip`, same upload as the sky tile) turns the tile into a widget: app.js `carWidget()` (name, lock badge
+  Verriegelt / Offen orange, `carStatus()` = Fährt | Lädt · kW · voll in … | Geparkt · voll geladen / angesteckt + schläft /
+  offline + Klima an, `carStale()` "Stand vor …" after 30 min, the picture (img.rcov -> keepCover, no flicker), soc + range,
+  bar with target, temperatures stacked, lock buttons); `.carw` is a size container (icons only < 400 px, 1 x 1 = name, car,
+  charge). New car fields inside, outside, carState, climateOn, drive, toFull (r), lock, unlock (w, buttons written with true);
+  CarLogic `commands()` finds lock / unlock only among command data points (tesla-motors remote.door_lock / door_unlock),
+  `stateText()`, `driving()`, `isLocked()`; main `fillCar()` merges readings + commands. `carLockAct()`: unlock asks
+  (confirm) unless `carNoAsk`; pending per lock id (`SV.carPend`, button + badge pulse until `locked` agrees, max 90 s, then a
+  toast "keine Rückmeldung"). Sheet: picture on top, Zustand / Innen / Außen rows, lock buttons at the end. tesla-motors 3.2.2
+  (read from npm): writing a remote.* state with ack=false wakes the car (if not online) and sends the command, signed (Vehicle
+  Command Protocol) when Tesla reports command_signing "required" (owner's car: required; private key, public key and
+  fleetkeyDomain are set in his instance) - needs the virtual key in the car; NOT confirmed that commands reach his car.
+  Careful: auto_conditioning_start always switches the climate ON whatever the value (signed path) - the old `climate`
+  toggle field must not point at it. The owner's Start page has "Tesla Verriegelung" (switch on 0_userdata.0.Tesla.Verriegelt,
+  status vehicle_state.locked) - no script in javascript writes that data point (checked 13.12.2026). Unit tests (car.test.js),
+  Playwright (scratchpad carw/demo.js + shot.js: PC, light, touch, phone, sheet, unlock confirm, pending). Not yet on his system.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

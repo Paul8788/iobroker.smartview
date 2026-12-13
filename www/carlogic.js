@@ -21,6 +21,19 @@
         lat: [/\.latitude$/i, /\.lat$/i],
         lon: [/\.longitude$/i, /\.lon$/i, /\.lng$/i],
         updated: [/_dataset_created_on$/i, /carCapturedTimestamp$/i, /timestamp$/i],
+        // for the widget look (0.105.0): temperatures, awake / asleep, climate running, driving, minutes until full
+        inside: [/climate_state\.inside_temp$/i, /inside_?temp(erature)?$/i, /interior_?temp(erature)?$/i],
+        outside: [/climate_state\.outside_temp$/i, /outside_?temp(erature)?$/i, /exterior_?temp(erature)?$/i, /ambient_?temp(erature)?$/i],
+        carState: [/^tesla-motors\.\d+\.[^.]+\.state$/i, /\.vehicle_?state\.state$/i, /\.isOnline$/i, /\.online$/i],
+        climateOn: [/is_climate_on$/i, /climate_?on$/i],
+        drive: [/drive_state\.shift_state$/i, /shift_?state$/i],
+        toFull: [/minutes_to_full_charge$/i, /remainingChargingTime(ToComplete)?_min$/i, /minutesToFull\w*$/i],
+    };
+
+    // commands (buttons, written with true) - searched only among the adapter's command data points (isCommand)
+    const COMMANDS = {
+        lock: [/\.remote\.door_lock$/i, /\.(remote|commands?|control|actions?)\.(door_?)?lock$/i],
+        unlock: [/\.remote\.door_unlock$/i, /\.(remote|commands?|control|actions?)\.(door_?)?unlock$/i],
     };
 
     /** car folder of any data point: 'vw-connect.0.WVWZZZ…' */
@@ -51,6 +64,51 @@
             }
         }
         return out;
+    }
+
+    /** command data point ids below the car -> {lock, unlock} for the commands the patterns find */
+    function commands(ids) {
+        const out = {};
+        const cmds = ids.filter(id => isCommand(id));
+        for (const [field, patterns] of Object.entries(COMMANDS)) {
+            for (const re of patterns) {
+                const hit = cmds.find(id => re.test(id));
+                if (hit) {
+                    out[field] = hit;
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
+    /** awake / asleep text of the car (Tesla: online / asleep / offline; booleans = online) or '' */
+    function stateText(v) {
+        if (v === null || v === undefined || v === '') return '';
+        if (v === true) return 'wach';
+        if (v === false) return 'offline';
+        const t = String(v).toLowerCase();
+        if (/asleep|sleep|schläft/.test(t)) return 'schläft';
+        if (/offline/.test(t)) return 'offline';
+        if (/online|awake|wach/.test(t)) return 'wach';
+        return String(v);
+    }
+
+    /** driving? from the shift state (Tesla D / R / N while driving, P or empty when parked) */
+    function driving(v) {
+        const t = String(v === null || v === undefined ? '' : v).trim().toUpperCase();
+        return ['D', 'R', 'N', 'DRIVE', 'REVERSE', 'NEUTRAL'].includes(t);
+    }
+
+    /** locked? from a boolean or a text (LOCKED / UNLOCKED, locked / unlocked …): true / false / null */
+    function isLocked(v) {
+        if (v === null || v === undefined || v === '') return null;
+        if (typeof v === 'boolean') return v;
+        if (typeof v === 'number') return v > 0;
+        const t = String(v).toLowerCase();
+        if (/unlock|open|offen|false/.test(t)) return false;
+        if (/lock|secure|true|zu/.test(t)) return true;
+        return null;
     }
 
     /** charging state as German text (VW CHARGE_STATE_*, Tesla Charging/Complete …), else the data point's own text */
@@ -111,7 +169,7 @@
         return miles ? v * 1.609344 : v;
     }
 
-    const api = { ADAPTERS, FIELDS, prefixOf, isCommand, match, chargeText, charging, plugged, pluggedByCharge, km };
+    const api = { ADAPTERS, FIELDS, COMMANDS, prefixOf, isCommand, match, commands, stateText, driving, isLocked, chargeText, charging, plugged, pluggedByCharge, km };
     if (typeof module === 'object' && module.exports) {
         module.exports = api;
     } else {

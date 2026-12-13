@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.104.1",
+    "version": "0.105.0",
     "news": {
+      "0.105.0": {
+        "en": "Car tile as a widget: with an own picture of the car the tile shows it large on a gradient with name, state (parked / asleep, charging with power and time to full, driving, climate), lock state, charge bar with target, range, inside and outside temperature and lock / unlock buttons (unlock asks first, optional). Found automatically for tesla-motors (remote.door_lock / door_unlock, temperatures, awake / asleep, shift state, minutes to full)",
+        "de": "Auto-Kachel als Widget: mit einem eigenen Bild des Autos zeigt die Kachel es groß auf einem Verlauf mit Name, Zustand (geparkt / schläft, lädt mit Leistung und Zeit bis voll, fährt, Klima), Schloss, Akku-Balken mit Ziel, Reichweite, Innen- und Außentemperatur und den Tasten Verriegeln / Entriegeln (Entriegeln fragt nach, abschaltbar). Beim tesla-motors-Adapter wird alles selbst gefunden (remote.door_lock / door_unlock, Temperaturen, wach / schläft, Fahrstufe, Minuten bis voll)"
+      },
       "0.104.1": {
         "en": "Car tile: adapter commands (e.g. Tesla remote.charge_port_door_open) are no longer picked as readings, existing tiles are corrected on saving; plugged in is taken from the charging state when no plug data point tells; option to hide the position; Tesla range and mileage converted from miles to km. Tiles: \"Anzeigen auf: nirgends\" (only a source for other tiles). Sun path tile: the charge chip keeps clear of the sun path, the sun's elevation is not written over the car",
         "de": "Auto-Kachel: Befehle des Adapters (z. B. Tesla remote.charge_port_door_open) werden nicht mehr als Zustand genommen, bestehende Kacheln werden beim Speichern korrigiert; „angesteckt“ ergibt sich aus dem Ladezustand, wenn kein Stecker-Datenpunkt es sagt; Standort abschaltbar; Tesla-Reichweite und Kilometerstand von Meilen in km umgerechnet. Kacheln: „Anzeigen auf: nirgends“ (nur Quelle für andere Kacheln). Sonnenbahn: die Akku-Anzeige weicht der Sonnenkurve aus, die Sonnenhöhe steht nicht mehr auf dem Auto"

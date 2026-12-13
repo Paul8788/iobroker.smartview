@@ -206,6 +206,17 @@ und – nur wenn der Adapter das Auto steuern kann – Klima / Laden ein-aus. **
 (Tesla liefert Meilen, die rechnet SmartView um – ebenso jeden Datenpunkt mit der Einheit mi). VW ID: seit Juni 2026 liefert vw-connect
 die Daten über das EU-Data-Act-Portal (nur lesen, etwa alle 15 min, wenn das Auto aktiv ist).
 
+**Als Widget mit eigenem Bild:** Unter „Bild des Autos“ ein Foto hochladen (am schönsten freigestellt, PNG oder WebP) –
+die Kachel zeigt dann das Auto groß auf dunklem Verlauf (im hellen Design hell), darüber Name, Zustand („Geparkt ·
+schläft“, „Lädt · 11 kW · voll in 1 Std. 20 Min.“, „Fährt“, „Klima an“, bei alten Werten „Stand vor 19 Std.“) und Schloss
+(Verriegelt / Offen in Orange), darunter Akku mit Balken und Ziel-Ladestand, Reichweite, Innen- und Außentemperatur und die
+Tasten **Verriegeln / Entriegeln**. Am besten 2 × 2 Felder groß; kleiner werden Texte weggelassen. Entriegeln fragt vorher
+nach (abschaltbar: „Entriegeln ohne Rückfrage“; eine PIN geht wie bei jeder Kachel). Schläft das Auto, weckt es der Adapter
+zuerst – die Rückmeldung kann bis zu 30 s dauern, die Taste blinkt so lange; kommt nach 90 s nichts, meldet die Seite das.
+Beim Tesla (tesla-motors) findet SmartView beim Übernehmen remote.door_lock / door_unlock, Temperaturen, wach / schläft,
+Fahrstufe und Minuten bis voll selbst. Die Befehle gehen nur, wenn im tesla-motors-Adapter der Schlüssel eingerichtet und
+im Auto als virtueller Schlüssel bestätigt ist (Tesla verlangt seit 2024 signierte Befehle).
+
 ### Farblicht (RGBW, z. B. Shelly) mit KNX-Taster
 
 Datenpunkte des Shelly-Adapters:

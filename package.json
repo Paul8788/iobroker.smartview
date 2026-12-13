@@ -1,6 +1,6 @@
 {
   "name": "iobroker.smartview",
-  "version": "0.104.1",
+  "version": "0.105.0",
   "description": "SmartView: touch and phone visualization for ioBroker (web app with push notifications)",
   "author": "Paul8788",
   "contributors": [

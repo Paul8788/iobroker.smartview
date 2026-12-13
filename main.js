@@ -1909,7 +1909,9 @@ class SmartView extends utils.Adapter {
             return;
         }
         const objs = await this.getForeignObjectsAsync(`${p}.*`, 'state').catch(() => ({}));
-        const found = CarLogic.match(Object.keys(objs || {}).sort((a, b) => a.length - b.length));
+        const ids = Object.keys(objs || {}).sort((a, b) => a.length - b.length);
+        // readings + the lock / unlock buttons (commands)
+        const found = Object.assign(CarLogic.match(ids), CarLogic.commands(ids));
         for (const k of Object.keys(CarLogic.FIELDS)) {
             // a command picked by an older version (tesla remote.charge_port_door_open as "plugged") is no reading
             if (t[k] && CarLogic.isCommand(t[k])) {

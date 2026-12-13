@@ -165,6 +165,7 @@ function tileIds(t) {
     .concat(t.type === 'overview' ? overviewIds(t) : [])
     .concat(t.type === 'shopping' ? [t.content, t.recent, t.translation, t.count, t.connected] : [])
     .concat(t.type === 'tv' ? [t.inputNow, t.channel] : [])
+    .concat(t.type === 'car' ? [t.inside, t.outside, t.carState, t.climateOn, t.drive, t.toFull, t.target] : [])
     .filter(Boolean);
 }
 
@@ -892,18 +893,131 @@ function carSheet(t) {
   const lon = carNum(t.lon);
   const btn = (a, id, on, off) => (id ? '<button type="button" data-a="' + a + '"' + (truthy(val(id)) ? ' class="primary"' : '') + '>' + (truthy(val(id)) ? on : off) + '</button>' : '');
   const buttons = btn('carclim', t.climate, 'Klima aus', 'Klima ein') + btn('carcharge', t.charge, 'Laden stoppen', 'Laden starten');
-  return '<div class="bigval">' + (c.soc !== null ? c.soc + ' %' : '–') + '</div>' +
+  const pic = carPic(t);
+  const ti = carNum(t.inside);
+  const to = carNum(t.outside);
+  return (pic ? '<div class="cwsheetcar"><img class="rcov cwsheetimg' + (t.carFlip ? ' flip' : '') + '" src="' + esc(pic) + '" alt="" draggable="false"></div>' : '') +
+    '<div class="bigval">' + (c.soc !== null ? c.soc + ' %' : '–') + '</div>' +
     '<div class="carbar big"><span style="width:' + (c.soc || 0) + '%"></span>' + (carNum(t.target) ? '<i style="left:' + carNum(t.target) + '%"></i>' : '') + '</div>' +
     row('Reichweite', c.range !== null ? Math.round(c.range) + ' km' : '') +
+    row('Zustand', t.carState || t.drive ? carStatus(t, c) : '') +
     row('Laden', c.chg) +
     row('Ladeleistung', carNum(t.power) !== null && c.charging ? String(Math.round(carNum(t.power) * 10) / 10).replace('.', ',') + ' kW' : '') +
     row('Stecker', c.plug === null ? '' : c.plug ? 'angesteckt' : 'nicht angesteckt') +
     row('Ziel-Ladestand', carNum(t.target) !== null ? Math.round(carNum(t.target)) + ' %' : '') +
-    row('Verriegelt', locked) +
+    row('Innen', ti !== null ? carDeg(ti) + 'C' : '') +
+    row('Außen', to !== null ? carDeg(to) + 'C' : '') +
     row('Kilometerstand', carKm(t.mileage) !== null ? Math.round(carKm(t.mileage)).toLocaleString('de-DE') + ' km' : '') +
     row('Daten von', t.updated && carAge(val(t.updated)) ? 'vor ' + carAge(val(t.updated)) : '') +
+    row('Verriegelt', locked) +
+    (t.lock || t.unlock ? '<div class="row cwsheetlk">' + carLockButtons(t, CarLogic.isLocked(val(t.locked)), carPending(t)) + '</div>' : '') +
     (lat !== null && lon !== null ? '<div class="row"><a class="btnlink" href="https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '#map=17/' + lat + '/' + lon + '" target="_blank" rel="noopener">📍 Wo steht das Auto?</a></div>' : '') +
     (buttons ? '<div class="row">' + buttons + '</div>' : '');
+}
+
+// ---------------- car widget (own picture, 0.105.0) ----------------
+
+function carPic(t) {
+  const src = t.carImg ? 'files/' + encodeURIComponent(t.carImg) : '';
+  return src && !badCovers.has(src) ? src : '';
+}
+
+/** °C with one decimal only below 10° (6 °, −5 °, 21,5 °) */
+function carDeg(v) {
+  const r = Math.abs(v) < 10 ? Math.round(v * 10) / 10 : Math.round(v);
+  return String(r).replace('.', ',').replace('-', '−') + '°';
+}
+
+/** a lock / unlock command waiting for the car's answer (shown until `locked` agrees, at most 90 s) */
+function carPending(t) {
+  const key = t.lock || t.unlock;
+  const p = SV.carPend && SV.carPend[key];
+  if (!p) return null;
+  if (Date.now() > p.until || CarLogic.isLocked(val(t.locked)) === p.lock && Date.now() - p.at > 1500) {
+    delete SV.carPend[key];
+    return null;
+  }
+  return p;
+}
+
+/** lock / unlock: unlocking asks first (unless carNoAsk); the car is woken by its adapter, the answer can take a while */
+function carLockAct(t, lock) {
+  const id = lock ? t.lock : t.unlock;
+  if (!id) return;
+  if (!lock && !t.carNoAsk && !confirm((t.label || 'Auto') + ' wirklich entriegeln?')) return;
+  const key = t.lock || t.unlock;
+  SV.carPend = SV.carPend || {};
+  SV.carPend[key] = { lock, at: Date.now(), until: Date.now() + 90000 };
+  send(id, true);
+  toast((lock ? 'Verriegeln' : 'Entriegeln') + ' gesendet' + (/schläft|offline/.test(CarLogic.stateText(val(t.carState))) ? ' – das Auto wird zuerst geweckt, das dauert bis zu 30 s' : ''));
+  if (t.locked) {
+    refresh(t.locked);
+    setTimeout(() => {
+      // no answer within 90 s: say so (adapter without a working virtual key, car out of reach …)
+      if (CarLogic.isLocked(val(t.locked)) !== lock) toast((t.label || 'Auto') + ': keine Rückmeldung – ' + (lock ? 'verriegelt' : 'entriegelt') + ' ist es laut Adapter noch nicht', true);
+      refresh(t.locked);
+    }, 91000);
+  }
+}
+
+/** "Lädt · 7,4 kW · voll in 1 Std. 20 Min." / "Fährt" / "Geparkt · schläft" / "Geparkt · angesteckt · Klima an" */
+function carStatus(t, c) {
+  const parts = [];
+  if (t.drive && CarLogic.driving(val(t.drive))) parts.push('Fährt');
+  else if (c.charging) {
+    parts.push('Lädt');
+    const kw = carNum(t.power);
+    if (kw) parts.push(String(Math.round(kw * 10) / 10).replace('.', ',') + ' kW');
+    const m = carNum(t.toFull);
+    if (m) parts.push('voll in ' + (m >= 60 ? Math.floor(m / 60) + ' Std. ' + Math.round(m % 60) + ' Min.' : Math.round(m) + ' Min.'));
+  } else {
+    parts.push('Geparkt');
+    if (c.chg === 'Voll' && c.plug !== false) parts.push('voll geladen');
+    else if (c.plug === true) parts.push('angesteckt');
+  }
+  const s = CarLogic.stateText(val(t.carState));
+  if (s === 'schläft' || s === 'offline') parts.push(s);
+  if (t.climateOn && truthy(val(t.climateOn))) parts.push('Klima an');
+  return parts.join(' · ');
+}
+
+/** "Stand vor 19 Std." when the values are old (car asleep / no data for 30 min), else '' */
+function carStale(t) {
+  if (!t.updated) return '';
+  const v = val(t.updated);
+  let ts = typeof v === 'number' ? (v < 1e12 ? v * 1000 : v) : Date.parse(v);
+  if (!Number.isFinite(ts) || Date.now() - ts < 30 * 60000) return '';
+  return 'Stand vor ' + since(ts);
+}
+
+function carLockButtons(t, lk, pend) {
+  const b = (a, lock, ic, text) => '<button type="button" data-a="' + a + '" class="cwlk' + (lk === lock && !pend ? ' cur' : '') + (pend && pend.lock === lock ? ' pend' : '') + '" aria-label="' + text + '" title="' + text + '">' + icon(ic) + '<span>' + text + '</span></button>';
+  return (t.lock ? b('carlock', true, 'lock', 'Verriegeln') : '') + (t.unlock ? b('carunlock', false, 'unlock', 'Entriegeln') : '');
+}
+
+/** the tile with an own picture: name + state on top, the car in the middle, charge / range / temperatures / lock below */
+function carWidget(t) {
+  const c = carInfo(t);
+  const lk = CarLogic.isLocked(val(t.locked));
+  const pend = carPending(t);
+  const pic = carPic(t);
+  const stale = carStale(t);
+  const ti = carNum(t.inside);
+  const to = carNum(t.outside);
+  const temps = (ti !== null ? '<span>Innen <b>' + carDeg(ti) + '</b></span>' : '') + (to !== null ? '<span>Außen <b>' + carDeg(to) + '</b></span>' : '');
+  const lockTxt = pend ? (pend.lock ? 'Verriegeln …' : 'Entriegeln …') : lk === true ? 'Verriegelt' : lk === false ? 'Offen' : '';
+  const target = carNum(t.target);
+  return '<div class="carw' + (c.charging ? ' charging' : '') + '">' +
+    '<div class="cwtop"><div class="cwname">' + esc(t.label || 'Auto') + '</div>' +
+      (lockTxt ? '<div class="cwlock' + (lk === false && !pend ? ' open' : '') + (pend ? ' pend' : '') + '">' + icon(lk === false && !pend ? 'unlock' : 'lock') + '<span>' + lockTxt + '</span></div>' : '') +
+      '<div class="cwstat">' + esc(carStatus(t, c)) + (stale ? '<small>' + esc(stale) + '</small>' : '') + '</div></div>' +
+    '<div class="cwcar">' + (pic ? '<img class="rcov cwimg' + (t.carFlip ? ' flip' : '') + '" src="' + esc(pic) + '" alt="" draggable="false">' : '<span class="cwnoimg">' + icon('car') + '</span>') + '</div>' +
+    '<div class="cwbot">' +
+      '<div class="cwbat"><b>' + (c.soc !== null ? c.soc + '<small> %</small>' : '–') + '</b>' + (c.range !== null ? '<span>' + Math.round(c.range) + ' km</span>' : '') + '</div>' +
+      '<div class="carbar cwbar"><span style="width:' + (c.soc || 0) + '%"></span>' + (target ? '<i style="left:' + target + '%"></i>' : '') + '</div>' +
+      '<div class="cwfoot">' + (temps ? '<div class="cwtemp">' + temps + '</div>' : '<div></div>') +
+        (t.lock || t.unlock ? '<div class="cwbtns">' + carLockButtons(t, lk, pend) + '</div>' : '') + '</div>' +
+    '</div></div>';
 }
 
 // ---------------- robot (vacuum / lawn mower) ----------------
@@ -4045,6 +4159,10 @@ function fillTile(el, t) {
       break;
     }
     case 'car': {
+      if (t.carImg) {
+        html = carWidget(t);
+        break;
+      }
       const c = carInfo(t);
       html = '<div class="row1">' + ic + '<span class="tval">' + (c.soc !== null ? c.soc + ' %' : '–') + '</span></div>' +
         '<div class="carbar"><span style="width:' + (c.soc || 0) + '%"></span></div>' +
@@ -4237,6 +4355,7 @@ function fillTile(el, t) {
   if (t.pin) html += '<span class="pinmark" title="mit PIN geschützt">' + icon('lock') + '</span>';
   if (t.type === 'switch' || t.type === 'dimmer' || t.type === 'blind') html += pendHtml(t);
   el.classList.toggle('hascover', hasCover);
+  el.classList.toggle('carwtile', t.type === 'car' && !!t.carImg);
   el.classList.toggle('radiobig', t.type === 'radio' && (t.size === 'l' || (t.sh || 0) >= 2));
   const oldCovers = coverImgs(el);
   el.innerHTML = html;
@@ -4283,6 +4402,7 @@ function bindControls(el, t) {
         if (car) openSheet(car);
         return;
       }
+      if (t.type === 'car' && (a === 'carlock' || a === 'carunlock')) return carLockAct(t, a === 'carlock');
       if (t.type === 'car' && (a === 'carclim' || a === 'carcharge')) {
         const id = a === 'carclim' ? t.climate : t.charge;
         return send(id, !truthy(val(id)));
