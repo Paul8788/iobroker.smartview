@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.105.2",
+    "version": "0.105.3",
     "news": {
+      "0.105.3": {
+        "en": "Car widget: climate button in the middle of the bottom row (fan, blue while the climate runs, tap = on / off; tesla-motors remote.auto_conditioning_start / stop found automatically); front and rear flap buttons only in the car window now, no longer on the picture",
+        "de": "Auto-Widget: Klima-Taste unten in der Mitte (Lüfter, blau solange die Klimaanlage läuft, tippen = ein / aus; beim tesla-motors-Adapter remote.auto_conditioning_start / stop selbst gefunden); Front- und Heckklappe nur noch im Auto-Fenster, nicht mehr auf dem Bild"
+      },
       "0.105.2": {
         "en": "Car widget: buttons for the front trunk (opens) and the rear liftgate (opens, closes again when open) on the car picture, open flaps shown in orange; also in the car window. Found automatically for tesla-motors (remote.actuate_trunk-front / -rear, vehicle_state.ft / rt)",
         "de": "Auto-Widget: Tasten für Frontklappe (öffnet) und Heckklappe (öffnet, schließt die offene wieder) auf dem Bild des Autos, offene Klappen orange; auch im Auto-Fenster. Beim tesla-motors-Adapter selbst gefunden (remote.actuate_trunk-front / -rear, vehicle_state.ft / rt)"

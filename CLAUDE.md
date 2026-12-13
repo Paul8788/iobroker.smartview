@@ -1233,6 +1233,14 @@ switches/buttons on them.
   rear shows ⌄ = close), sheet rows Frontklappe / Heckklappe + buttons, status line `carOpenText()` in orange. Owner's words
   "Frontklappe / Heckklappe" in the UI. Unit test + Playwright (scratchpad carw/flapflow.js: open front, answer, second tap
   toast; rear open -> close; rear without answer -> warning).
+- 0.105.2 installed 13.12. ~19:41 (layout saved once -> frunk / trunk filled in start/t22 + p8/t2). 0.105.3: owner wanted "Klima ein"
+  in the bottom middle and the Heck / Front pills off the tile ("es reicht wenn es beim anklicken der Kachel da ist") -> car fields
+  climOn / climOff (w, tesla-motors remote.auto_conditioning_start / stop - start is always "on" in the signed path, so it is a
+  switch built from two buttons, never the old `climate` toggle), CarLogic `isOn()`; app.js `CAR_KINDS.clim` (state climateOn),
+  `carClimAct()` (no confirm), `carClimButton(t, big)` (fan icon, `.cwclim.cur` blue while on); `.cwfoot` is a 3-column grid
+  (temperatures | `.cwmid` climate | lock buttons); `carFlapButtons(t)` only in the sheet now (`.cwflap` CSS removed). Unit test +
+  Playwright (scratchpad carw/climflow.js: on, answer, off, answer, no flaps on the tile, button centred; on without answer ->
+  warning).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

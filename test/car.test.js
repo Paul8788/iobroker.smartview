@@ -89,14 +89,14 @@ test('car: Tesla range and mileage come in miles and are shown in km', () => {
 test('car widget: temperatures, awake / asleep, driving, lock + unlock buttons are found; own picture kept', async () => {
     const t = 'tesla-motors.0.5YJY.';
     const ids = ['state', 'climate_state.inside_temp', 'climate_state.outside_temp', 'climate_state.is_climate_on', 'drive_state.shift_state',
-        'charge_state.minutes_to_full_charge', 'vehicle_state.locked', 'remote.door_lock', 'remote.door_unlock', 'remote.auto_conditioning_start']
+        'charge_state.minutes_to_full_charge', 'vehicle_state.locked', 'remote.door_lock', 'remote.door_unlock', 'remote.auto_conditioning_start', 'remote.flash_lights']
         .map(x => t + x).sort((a, b) => a.length - b.length);
     const m = C.match(ids);
     assert.deepEqual([m.inside, m.outside, m.carState, m.climateOn, m.drive, m.toFull, m.locked],
         ['climate_state.inside_temp', 'climate_state.outside_temp', 'state', 'climate_state.is_climate_on', 'drive_state.shift_state',
             'charge_state.minutes_to_full_charge', 'vehicle_state.locked'].map(x => t + x));
     assert.equal(m.lock, undefined, 'commands are no readings');
-    assert.deepEqual(C.commands(ids), { lock: `${t}remote.door_lock`, unlock: `${t}remote.door_unlock` });
+    assert.deepEqual(C.commands(ids), { lock: `${t}remote.door_lock`, unlock: `${t}remote.door_unlock`, climOn: `${t}remote.auto_conditioning_start` });
     assert.deepEqual(C.commands([`${t}remote.door_unlock`]), { unlock: `${t}remote.door_unlock` }, 'unlock is never taken for lock');
     assert.deepEqual([C.stateText('asleep'), C.stateText('online'), C.stateText('offline'), C.stateText(''), C.stateText(true)], ['schläft', 'wach', 'offline', '', 'wach']);
     assert.deepEqual([C.driving('D'), C.driving('R'), C.driving('P'), C.driving(''), C.driving(null)], [true, true, false, false, false]);
@@ -118,7 +118,7 @@ test('car widget: temperatures, awake / asleep, driving, lock + unlock buttons a
     const ws = new Set(stateIds(l).write);
     assert.ok(ws.has(`${t}remote.door_lock`) && ws.has(`${t}remote.door_unlock`), 'lock / unlock writable');
     assert.ok(!ws.has(`${t}vehicle_state.locked`) && !ws.has(`${t}climate_state.inside_temp`), 'readings stay read-only');
-    assert.ok(!ws.has(`${t}remote.auto_conditioning_start`), 'other commands of the car are not writable');
+    assert.ok(!ws.has(`${t}remote.flash_lights`), 'other commands of the car are not writable');
 });
 
 test('car widget: front and rear flap - state and buttons found, open values, writable', async () => {
@@ -140,4 +140,22 @@ test('car widget: front and rear flap - state and buttons found, open values, wr
     const ws = new Set(stateIds(cleanLayout({ pages: [{ id: 'p', name: 'P', tiles: [{ id: 'c', type: 'car', ...tile }] }] })).write);
     assert.ok(ws.has(tile.frunk) && ws.has(tile.trunk));
     assert.ok(!ws.has(tile.frunkOpen) && !ws.has(tile.trunkOpen) && !ws.has(`${t}remote.charge_port_door_open`));
+});
+
+test('car widget: climate on / off buttons found, isOn, writable; the climate reading stays read-only', async () => {
+    const t = 'tesla-motors.0.5YJY.';
+    const ids = ['climate_state.is_climate_on', 'remote.auto_conditioning_start', 'remote.auto_conditioning_stop', 'remote.set_temps-driver_temp']
+        .map(x => t + x).sort((a, b) => a.length - b.length);
+    assert.deepEqual(C.commands(ids), { climOn: `${t}remote.auto_conditioning_start`, climOff: `${t}remote.auto_conditioning_stop` });
+    assert.equal(C.match(ids).climateOn, `${t}climate_state.is_climate_on`);
+    assert.deepEqual([true, false, 0, 2, 'on', 'off', 'heating', 'invalid', '', null].map(C.isOn), [true, false, false, true, true, false, true, false, null, null]);
+    const adapter = require('../main.js')({ config: {} });
+    for (const id of ids) adapter.objects[id] = { type: 'state', common: {} };
+    const tile = { carSrc: 'tesla-motors.0.5YJY' };
+    await adapter.fillCar(tile);
+    assert.deepEqual([tile.climOn, tile.climOff, tile.climate], [`${t}remote.auto_conditioning_start`, `${t}remote.auto_conditioning_stop`, undefined], 'the old toggle field stays empty');
+    const { cleanLayout, stateIds } = require('../lib/layout');
+    const ws = new Set(stateIds(cleanLayout({ pages: [{ id: 'p', name: 'P', tiles: [{ id: 'c', type: 'car', ...tile }] }] })).write);
+    assert.ok(ws.has(tile.climOn) && ws.has(tile.climOff));
+    assert.ok(!ws.has(`${t}climate_state.is_climate_on`) && !ws.has(`${t}remote.set_temps-driver_temp`));
 });

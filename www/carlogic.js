@@ -40,6 +40,9 @@
         // tesla-motors: CLOSURE_MOVE = open, or close again where the car can (power liftgate); the frunk only opens
         frunk: [/\.remote\.actuate_trunk-front$/i, /\.(remote|commands?|control|actions?)\.(open_?)?frunk$/i],
         trunk: [/\.remote\.actuate_trunk-rear$/i, /\.(remote|commands?|control|actions?)\.(open_?)?(trunk|tailgate|liftgate)$/i],
+        // climate on / off (0.105.3; tesla-motors signs auto_conditioning_start as "on" whatever the value, stop as "off")
+        climOn: [/\.remote\.auto_conditioning_start$/i, /\.(remote|commands?|control|actions?)\.(climate|climatisation|climatization|hvac)_?(start|on)$/i],
+        climOff: [/\.remote\.auto_conditioning_stop$/i, /\.(remote|commands?|control|actions?)\.(climate|climatisation|climatization|hvac)_?(stop|off)$/i],
     };
 
     /** car folder of any data point: 'vw-connect.0.WVWZZZ…' */
@@ -129,6 +132,18 @@
         return null;
     }
 
+    /** something running? boolean, number > 0, or text (on / ein / heating / cooling … vs off / aus / invalid): true / false / null */
+    function isOn(v) {
+        if (v === null || v === undefined || v === '') return null;
+        if (typeof v === 'boolean') return v;
+        if (typeof v === 'number') return v > 0;
+        const t = String(v).trim().toLowerCase();
+        if (/^\d+(\.\d+)?$/.test(t)) return Number(t) > 0;
+        if (/^(off|aus|false|invalid|none|0)$|_off$|stopped/.test(t)) return false;
+        if (/^(on|ein|an|true)$|heat|cool|vent|running|_on$/.test(t)) return true;
+        return null;
+    }
+
     /** charging state as German text (VW CHARGE_STATE_*, Tesla Charging/Complete …), else the data point's own text */
     function chargeText(info) {
         if (!info || info.missing || info.val === null || info.val === undefined || info.val === '') {
@@ -187,7 +202,7 @@
         return miles ? v * 1.609344 : v;
     }
 
-    const api = { ADAPTERS, FIELDS, COMMANDS, prefixOf, isCommand, match, commands, stateText, driving, isLocked, isOpen, chargeText, charging, plugged, pluggedByCharge, km };
+    const api = { ADAPTERS, FIELDS, COMMANDS, prefixOf, isCommand, match, commands, stateText, driving, isLocked, isOpen, isOn, chargeText, charging, plugged, pluggedByCharge, km };
     if (typeof module === 'object' && module.exports) {
         module.exports = api;
     } else {

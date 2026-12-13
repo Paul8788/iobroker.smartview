@@ -210,13 +210,14 @@ die Daten über das EU-Data-Act-Portal (nur lesen, etwa alle 15 min, wenn das Au
 die Kachel zeigt dann das Auto groß auf dunklem Verlauf (im hellen Design hell), darüber Name, Zustand („Geparkt ·
 schläft“, „Lädt · 11 kW · voll in 1 Std. 20 Min.“, „Fährt“, „Klima an“, bei alten Werten „Stand vor 19 Std.“) und Schloss
 (Verriegelt / Offen in Orange), darunter Akku mit Balken und Ziel-Ladestand, Reichweite, Innen- und Außentemperatur und die
-Tasten **Verriegeln / Entriegeln**. Auf dem Bild sitzen die Tasten **Frontklappe** (vorne rechts, öffnet) und **Heckklappe**
-(hinten links, öffnet – ist sie offen, schließt sie die elektrische Heckklappe wieder); offene Klappen stehen orange im Zustand.
-Das Auto sollte im Bild nach rechts schauen (sonst „Bild spiegeln“). Am besten 2 × 2 Felder groß; kleiner werden Texte
-weggelassen. Entriegeln und die Klappen fragen vorher nach (abschaltbar: „Entriegeln und Klappen ohne Rückfrage“; eine PIN geht
+unten in der Mitte die **Klima**-Taste (Lüfter; blau, solange die Klimaanlage läuft – tippen schaltet ein bzw. aus) und
+rechts die Tasten **Verriegeln / Entriegeln**. Offene Klappen stehen orange im Zustand. Antippen der Kachel öffnet das Fenster
+mit allen Werten und großen Tasten, dort auch **Frontklappe öffnen** und **Heckklappe öffnen** (ist sie offen: schließen – bei
+einer elektrischen Heckklappe). Am besten 2 × 2 Felder groß; kleiner werden Texte weggelassen. Entriegeln und die Klappen fragen vorher nach (abschaltbar: „Entriegeln und Klappen ohne Rückfrage“; eine PIN geht
 wie bei jeder Kachel). Schläft das Auto, weckt es der Adapter
 zuerst – die Rückmeldung kann bis zu 30 s dauern, die Taste blinkt so lange; kommt nach 90 s nichts, meldet die Seite das.
 Beim Tesla (tesla-motors) findet SmartView beim Übernehmen remote.door_lock / door_unlock, remote.actuate_trunk-front / -rear,
+remote.auto_conditioning_start / stop,
 den Klappen-Zustand (vehicle_state.ft / rt), Temperaturen, wach / schläft,
 Fahrstufe und Minuten bis voll selbst. Die Befehle gehen nur, wenn im tesla-motors-Adapter der Schlüssel eingerichtet und
 im Auto als virtueller Schlüssel bestätigt ist (Tesla verlangt seit 2024 signierte Befehle).

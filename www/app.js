@@ -913,7 +913,8 @@ function carSheet(t) {
     row('Frontklappe', t.frunkOpen && CarLogic.isOpen(val(t.frunkOpen)) !== null ? (CarLogic.isOpen(val(t.frunkOpen)) ? 'offen' : 'zu') : '') +
     row('Heckklappe', t.trunkOpen && CarLogic.isOpen(val(t.trunkOpen)) !== null ? (CarLogic.isOpen(val(t.trunkOpen)) ? 'offen' : 'zu') : '') +
     (t.lock || t.unlock ? '<div class="row cwsheetlk">' + carLockButtons(t, CarLogic.isLocked(val(t.locked)), carPending(t)) + '</div>' : '') +
-    (t.frunk || t.trunk ? '<div class="row cwsheetlk">' + carFlapButtons(t, false) + '</div>' : '') +
+    (t.climOn || t.climOff ? '<div class="row cwsheetlk">' + carClimButton(t, true) + '</div>' : '') +
+    (t.frunk || t.trunk ? '<div class="row cwsheetlk">' + carFlapButtons(t) + '</div>' : '') +
     (lat !== null && lon !== null ? '<div class="row"><a class="btnlink" href="https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '#map=17/' + lat + '/' + lon + '" target="_blank" rel="noopener">📍 Wo steht das Auto?</a></div>' : '') +
     (buttons ? '<div class="row">' + buttons + '</div>' : '');
 }
@@ -939,6 +940,7 @@ const CAR_KINDS = {
   lock: { key: t => t.lock || t.unlock, now: t => CarLogic.isLocked(val(t.locked)), state: t => t.locked },
   frunk: { key: t => t.frunk, now: t => CarLogic.isOpen(val(t.frunkOpen)), state: t => t.frunkOpen },
   trunk: { key: t => t.trunk, now: t => CarLogic.isOpen(val(t.trunkOpen)), state: t => t.trunkOpen },
+  clim: { key: t => t.climOn || t.climOff, now: t => CarLogic.isOn(val(t.climateOn)), state: t => t.climateOn },
 };
 
 /** a car command waiting for the car's answer (shown until the state agrees, at most 90 s) */
@@ -1006,20 +1008,35 @@ function carOpenText(t) {
   return [CarLogic.isOpen(val(t.frunkOpen)) ? 'Frontklappe offen' : '', CarLogic.isOpen(val(t.trunkOpen)) ? 'Heckklappe offen' : ''].filter(Boolean).join(' · ');
 }
 
-/** frunk / trunk buttons: on the picture (front at the right - the car in the picture looks to the right) or as a row */
-function carFlapButtons(t, onPic) {
+/** frunk / trunk buttons for the car window (0.105.3: no longer on the tile's picture - owner: enough in the window) */
+function carFlapButtons(t) {
   const b = kind => {
     if (!t[kind]) return '';
     const open = CAR_KINDS[kind].now(t) === true;
     const pend = carPending(t, kind);
-    const name = kind === 'frunk' ? 'Frontklappe' : 'Heckklappe';
     const title = kind === 'frunk' ? (open ? 'Frontklappe ist offen' : 'Frontklappe öffnen') : (open ? 'Heckklappe schließen' : 'Heckklappe öffnen');
-    // on the picture: "Frontklappe" / "Heckklappe", on narrow tiles "Front" / "Heck" (CSS)
-    const text = onPic ? '<span class="l">' + name + '</span><span class="s">' + (kind === 'frunk' ? 'Front' : 'Heck') + '</span>' : '<span>' + title + '</span>';
-    return '<button type="button" data-a="car' + kind + '" class="' + (onPic ? 'cwflap ' + (kind === 'frunk' ? 'fr' : 'rr') : 'cwlk') + (open ? ' open' : '') + (pend ? ' pend' : '') + '" aria-label="' + title + '" title="' + title + '">' +
-      icon(open && kind === 'trunk' ? 'down' : 'up') + text + '</button>';
+    return '<button type="button" data-a="car' + kind + '" class="cwlk' + (open ? ' open' : '') + (pend ? ' pend' : '') + '" aria-label="' + title + '" title="' + title + '">' +
+      icon(open && kind === 'trunk' ? 'down' : 'up') + '<span>' + title + '</span></button>';
   };
   return b('trunk') + b('frunk');
+}
+
+/** climate: one switch (climOn while off, climOff while on); the adapter wakes the car first */
+function carClimAct(t) {
+  const on = CAR_KINDS.clim.now(t) === true;
+  const id = on ? t.climOff : t.climOn;
+  if (!id) return toast(on ? 'Klima ausschalten ist nicht eingerichtet' : 'Klima einschalten ist nicht eingerichtet');
+  carSend(t, 'clim', id, !on, on ? 'Klima aus' : 'Klima ein', 'die Klimaanlage läuft laut Adapter ' + (on ? 'noch' : 'noch nicht'));
+}
+
+/** climate button: tile = fan (+ "Klima" on wide tiles), highlighted while the climate runs; window = text */
+function carClimButton(t, big) {
+  if (!t.climOn && !t.climOff) return '';
+  const on = CAR_KINDS.clim.now(t) === true;
+  const pend = carPending(t, 'clim');
+  const title = on ? 'Klima ausschalten' : 'Klima einschalten';
+  return '<button type="button" data-a="carac" class="cwlk cwclim' + (on && !pend ? ' cur' : '') + (pend ? ' pend' : '') + '" aria-label="' + title + '" title="' + title + '">' +
+    icon('fan') + '<span>' + (big ? title : on ? 'Klima an' : 'Klima') + '</span></button>';
 }
 
 /** "Lädt · 7,4 kW · voll in 1 Std. 20 Min." / "Fährt" / "Geparkt · schläft" / "Geparkt · angesteckt · Klima an" */
@@ -1039,7 +1056,7 @@ function carStatus(t, c) {
   }
   const s = CarLogic.stateText(val(t.carState));
   if (s === 'schläft' || s === 'offline') parts.push(s);
-  if (t.climateOn && truthy(val(t.climateOn))) parts.push('Klima an');
+  if (t.climateOn && CarLogic.isOn(val(t.climateOn))) parts.push('Klima an');
   return parts.join(' · ');
 }
 
@@ -1074,12 +1091,13 @@ function carWidget(t) {
     '<div class="cwtop"><div class="cwname">' + esc(t.label || 'Auto') + '</div>' +
       (lockTxt ? '<div class="cwlock' + (lk === false && !pend ? ' open' : '') + (pend ? ' pend' : '') + '">' + icon(lk === false && !pend ? 'unlock' : 'lock') + '<span>' + lockTxt + '</span></div>' : '') +
       '<div class="cwstat">' + esc(carStatus(t, c)) + (openTxt ? ' · <b class="cwopen">' + esc(openTxt) + '</b>' : '') + (stale ? '<small>' + esc(stale) + '</small>' : '') + '</div></div>' +
-    '<div class="cwcar">' + (pic ? '<img class="rcov cwimg' + (t.carFlip ? ' flip' : '') + '" src="' + esc(pic) + '" alt="" draggable="false">' : '<span class="cwnoimg">' + icon('car') + '</span>') + carFlapButtons(t, true) + '</div>' +
+    '<div class="cwcar">' + (pic ? '<img class="rcov cwimg' + (t.carFlip ? ' flip' : '') + '" src="' + esc(pic) + '" alt="" draggable="false">' : '<span class="cwnoimg">' + icon('car') + '</span>') + '</div>' +
     '<div class="cwbot">' +
       '<div class="cwbat"><b>' + (c.soc !== null ? c.soc + '<small> %</small>' : '–') + '</b>' + (c.range !== null ? '<span>' + Math.round(c.range) + ' km</span>' : '') + '</div>' +
       '<div class="carbar cwbar"><span style="width:' + (c.soc || 0) + '%"></span>' + (target ? '<i style="left:' + target + '%"></i>' : '') + '</div>' +
-      '<div class="cwfoot">' + (temps ? '<div class="cwtemp">' + temps + '</div>' : '<div></div>') +
-        (t.lock || t.unlock ? '<div class="cwbtns">' + carLockButtons(t, lk, pend) + '</div>' : '') + '</div>' +
+      '<div class="cwfoot">' + '<div class="cwtemp">' + temps + '</div>' +
+        '<div class="cwmid">' + carClimButton(t, false) + '</div>' +
+        '<div class="cwbtns">' + (t.lock || t.unlock ? carLockButtons(t, lk, pend) : '') + '</div>' + '</div>' +
     '</div></div>';
 }
 
@@ -4467,6 +4485,7 @@ function bindControls(el, t) {
       }
       if (t.type === 'car' && (a === 'carlock' || a === 'carunlock')) return carLockAct(t, a === 'carlock');
       if (t.type === 'car' && (a === 'carfrunk' || a === 'cartrunk')) return carFlapAct(t, a.slice(3));
+      if (t.type === 'car' && a === 'carac') return carClimAct(t);
       if (t.type === 'car' && (a === 'carclim' || a === 'carcharge')) {
         const id = a === 'carclim' ? t.climate : t.charge;
         return send(id, !truthy(val(id)));
