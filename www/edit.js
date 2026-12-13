@@ -457,6 +457,12 @@ const TYPE_FIELDS = {
     ['carBody', 'Auto im Bild: Form', 'select:sedan=Limousine;suv=SUV / Crossover'],
     ['carColor', 'Auto im Bild: Farbe', 'colour', 'Farbe des gezeichneten Autos (Weiß = #f2f4f6).'],
     ['carRims', 'Auto im Bild: Felgen', 'select:silver=silbern;black=schwarz'],
+    ['houseKind', 'Haus im Bild', 'select:standard=Haus mit Zeltdach;bungalow=Bungalow mit flachem Walmdach, Anbau und überdachter Terrasse'],
+    ['roofColor', 'Haus im Bild: Dach', 'select:=passend zur Form;anthracite=Anthrazit;black=Schwarz;red=Ziegelrot;brown=Braun;grey=Grau'],
+    ['wallColor', 'Haus im Bild: Fassade', 'select:=passend zur Form;white=Weiß;cream=Creme;grey=Grau;sand=Sand'],
+    ['pvBlack', 'PV-Module schwarz (Full Black)', 'check'],
+    ['pvCount', 'Module je Dachfläche (nur Bungalow)', 'number', 'Leer = aus den kWp der Dachflächen in der Wetter-Kachel (gerechnet mit 410 W je Modul).'],
+    ['houseChimney', 'Kamin auf dem Dach (nur Bungalow)', 'check'],
     ['skyStill', 'Ohne Bewegung (Wolken, Regen, Schnee, Ladekabel)', 'check', 'Für langsame Geräte – das Bild ändert sich trotzdem jede Minute mit dem Sonnenstand.'],
   ],
   energy: [

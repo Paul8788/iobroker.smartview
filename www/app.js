@@ -4966,7 +4966,7 @@ function skyModel(t, wpx, hpx, uid) {
     wx = { code: n.code, cloud: d.now && Number.isFinite(d.now.cloud) ? d.now.cloud : null };
   }
   // roof planes: Open-Meteo direction (south 0, east -90) -> compass; the more eastern one is the left roof face
-  const planes = ((wt && wt.planes) || []).map(p => ({ az: 180 + (Number(p.azimuth) || 0), tilt: Number(p.tilt) || 0 })).sort((a, b) => a.az - b.az);
+  const planes = ((wt && wt.planes) || []).map(p => ({ az: 180 + (Number(p.azimuth) || 0), tilt: Number(p.tilt) || 0, kwp: Number(p.kwp) || 0 })).sort((a, b) => a.az - b.az);
   // share of the plant producing now: energie's PV power, else the weather tile's own PV power
   const e = energyData(t);
   let kw = e && e.s && Number.isFinite(e.s.pv) ? e.s.pv / 1000 : null;
@@ -4983,6 +4983,7 @@ function skyModel(t, wpx, hpx, uid) {
     planes,
     pv: kw !== null && cap ? Math.max(0, Math.min(1, kw / (cap * 0.8))) : null,
     car: c ? { soc: c.soc, charging: c.charging, plugged: c.plug, body: t.carBody, color: t.carColor, rims: t.carRims } : null,
+    house: { kind: t.houseKind, roof: t.roofColor, wall: t.wallColor, pvBlack: Boolean(t.pvBlack), chimney: Boolean(t.houseChimney), modules: t.pvCount || 0 },
     anim: !t.skyStill,
     uid,
   };

@@ -1127,7 +1127,13 @@ switches/buttons on them.
   generic car + wallbox cable, SoC chip below or (low picture) beside the car; `key(m)` = rebuild only on visible change.
   Owner asked for his white Tesla Model Y with black 20" rims -> options carBody sedan|suv, carColor (#rrggbb), carRims
   silver|black (m.car body/color/rims): own generic crossover drawing, no brand design / logo (told the owner). His own house
-  from drone photos: asked for the photos; its drawing must NOT go into this public repo (upload on his ioBroker instead).
+  from drone photos (13.12.2026: L-shaped bungalow, low anthracite hip roof, white walls, covered terrace with a column in the
+  corner, stainless chimney, ~15 full black modules per face): no picture of it in this public repo -> generic house type
+  instead: options houseKind standard|bungalow, roofColor / wallColor (named lists ROOFS / WALLS, '' = by type), pvBlack,
+  pvCount (modules per face, empty = kWp / 0.41), houseChimney (m.house). skylogic BUNGALOW = metre model (main 17 x 14 m,
+  wing + terrace on the left, hip roof with the first plane's tilt) projected like the classic house; faces in face
+  coordinates (umin/umax per run d) for tile lines and module rows (portrait 1.13 x 1.72 m, close to the middle hip);
+  black modules glow as golden frames + a light sheen. Pitfall: mix() needs 6-digit colours ('#000' gives NaN = black).
   app.js `skyTile()` (panel + scene, one ResizeObserver), `skyPanel()` (energie s/today rows, weather tile expectation, car card
   button -> car sheet), `skySheet()` (big + energie day chart), `refreshSky()` every 60 s and on weather/sky messages, `skyShort()`.
   CSS: animations with steps() (repaints few per second on the kiosk Celeron), `.still` / prefers-reduced-motion, container query

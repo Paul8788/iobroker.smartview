@@ -108,6 +108,31 @@ test('sky: car as SUV in its own colour with black rims, sedan stays the default
     assert.notEqual(SkyLogic.key({ ...m, car: { soc: 63, body: 'suv', rims: 'black' } }), k);
 });
 
+test('sky: bungalow with black modules, number of modules from the kWp, chimney', () => {
+    const t = new Date(2026, 11, 13, 12, 10).getTime();
+    const planes = [{ az: 117, tilt: 20, kwp: 5.475 }, { az: 208, tilt: 20, kwp: 5.475 }];
+    const m = { w: 1500, ts: 1, now: t, sky: skyInfo(t, ...KLAGENFURT), wx: { code: 0, cloud: 5 }, planes, pv: 0.6, uid: 'h' };
+    const svg = SkyLogic.svg({ ...m, house: { kind: 'bungalow', roof: 'anthracite', wall: 'white', pvBlack: true, chimney: true } });
+    assert.match(svg, /class="house bungalow"/);
+    assert.match(svg, /url\(#pvblk-sh\)/, 'black modules');
+    assert.doesNotMatch(svg, /NaN|undefined/);
+    // 5.475 kWp / 0.41 kW per module = 13 modules on each roof face
+    const paths = [...svg.matchAll(/<path d="([^"]+)" fill="url\(#pvblk-sh\)"/g)].map(x => x[1].split('Z').filter(z => z.includes('M')).length);
+    assert.deepEqual(paths, [13, 13]);
+    assert.match(svg, /fill="#c9cdd2"/, 'chimney in the sun');
+    // own count: 15 per face (fits on both faces of the bungalow)
+    const own = SkyLogic.svg({ ...m, house: { kind: 'bungalow', pvBlack: true, modules: 15 } });
+    assert.deepEqual([...own.matchAll(/<path d="([^"]+)" fill="url\(#pvblk-sh\)"/g)].map(x => x[1].split('Z').filter(z => z.includes('M')).length), [15, 15]);
+    const plain = SkyLogic.svg({ ...m, house: { kind: 'bungalow' } });
+    assert.doesNotMatch(plain, /#c9cdd2/, 'no chimney without the tick');
+    assert.match(plain, /url\(#panelg-sh\)/, 'blue modules without the tick');
+    // classic house stays the default; colours from the list only
+    const classic = SkyLogic.svg({ ...m, house: { roof: 'x"><script>' } });
+    assert.match(classic, /class="house"/);
+    assert.doesNotMatch(classic, /script/);
+    assert.notEqual(SkyLogic.key({ ...m, house: { kind: 'bungalow' } }), SkyLogic.key(m));
+});
+
 test('sky: the picture is only rebuilt when something visible changed', () => {
     const t0 = new Date(2026, 11, 12, 12, 10).getTime();
     const sky = skyInfo(t0, ...KLAGENFURT);
@@ -136,8 +161,8 @@ test('sky: layout keeps the tile, forces energie live data, drops a forged weath
     const l = cleanLayout({
         pages: [{
             id: 'e', name: 'Energie', tiles: [
-                { id: 's', type: 'sky', label: 'Energie jetzt', instance: 'energie.1', state: 'knx.0.Licht', wxTile: 'wx', carTile: 'car', skyStill: true, carBody: 'suv', carColor: '#F2F4F6', carRims: 'black' },
-                { id: 's2', type: 'sky', wxTile: '../x"><script>', carBody: 'truck', carColor: 'red', carRims: 'gold' },
+                { id: 's', type: 'sky', label: 'Energie jetzt', instance: 'energie.1', state: 'knx.0.Licht', wxTile: 'wx', carTile: 'car', skyStill: true, carBody: 'suv', carColor: '#F2F4F6', carRims: 'black', houseKind: 'bungalow', roofColor: 'anthracite', wallColor: 'white', pvBlack: true, houseChimney: true, pvCount: '15' },
+                { id: 's2', type: 'sky', wxTile: '../x"><script>', carBody: 'truck', carColor: 'red', carRims: 'gold', houseKind: 'castle', roofColor: '#ff0000', pvBlack: 'yes', pvCount: '' },
             ],
         }],
     });
@@ -149,6 +174,11 @@ test('sky: layout keeps the tile, forces energie live data, drops a forged weath
     assert.equal(a.skyStill, true);
     assert.deepEqual([a.carBody, a.carColor, a.carRims], ['suv', '#f2f4f6', 'black']);
     assert.deepEqual([b.carBody, b.carColor, b.carRims], ['sedan', undefined, 'silver']);
+    assert.deepEqual([a.houseKind, a.roofColor, a.wallColor, a.pvBlack, a.houseChimney], ['bungalow', 'anthracite', 'white', true, true]);
+    assert.deepEqual([b.houseKind, b.roofColor], ['standard', '']);
+    assert.notEqual(b.pvBlack, 'yes');
+    assert.equal(a.pvCount, 15);
+    assert.equal(b.pvCount, undefined);
     assert.ok(!b.wxTile);
     assert.ok(!b.state, 'no instance = no data point');
     const ids = stateIds(l);

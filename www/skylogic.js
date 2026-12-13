@@ -17,6 +17,11 @@
     const H = 520; // height of the picture in its own units; the width follows the tile (aspect ratio)
     const HORIZON = 372;
     const GROUND = 478; // front corner of the house / wheels of the car
+    // bungalow in metres: main body Lx x Ly, a wing Wy deep on the left (enclosed from xW, covered terrace from xT), walls H,
+    // eaves o (a generic house type: an L-shaped bungalow with a low hip roof, no real building)
+    const BUNGALOW = { Lx: 17, Ly: 14, Wy: 4.5, xT: 8.5, xW: 12, H: 3, o: 0.6 };
+    const ROOFS = { anthracite: '#4a4d53', black: '#2c2e33', red: '#a4523d', brown: '#6e4a3a', grey: '#7d8189' };
+    const WALLS = { white: '#f5f4f0', cream: '#efe6d3', grey: '#c9ccd0', sand: '#e3d3b6' };
 
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const r1 = v => Math.round(v * 10) / 10;
@@ -185,6 +190,7 @@
             '<linearGradient id="' + id('fogg') + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9edf1" stop-opacity="0"/><stop offset=".55" stop-color="#e9edf1" stop-opacity=".78"/><stop offset="1" stop-color="#e9edf1" stop-opacity=".9"/></linearGradient>' +
             '<linearGradient id="' + id('groundg') + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + mix(k === 'snow' ? '#4a5160' : '#1e2a1f', k === 'snow' ? '#e6ebf0' : '#6f8f52', day) + '"/><stop offset="1" stop-color="' + mix(k === 'snow' ? '#353b47' : '#141c15', k === 'snow' ? '#cdd5dd' : '#4c6a39', day) + '"/></linearGradient>' +
             '<linearGradient id="' + id('panelg') + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2d4f7c"/><stop offset="1" stop-color="#16283f"/></linearGradient>' +
+            '<linearGradient id="' + id('pvblk') + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a3240"/><stop offset=".45" stop-color="#14181f"/><stop offset="1" stop-color="#0c0e12"/></linearGradient>' +
             '</defs>');
         out.push('<rect width="' + w + '" height="' + H + '" fill="url(#' + id('skyg') + ')"/>');
 
@@ -287,73 +293,230 @@
         // fog behind the house (bank over the valley)
         if (k === 'fog') out.push('<rect class="fogband back" y="' + (HORIZON - 90) + '" width="' + w + '" height="150" fill="url(#' + id('fogg') + ')"/>');
 
-        // the house: two walls seen from the south corner, hip roof with the PV planes on the two front faces
+        // the house: seen from its south corner, the PV planes on the two front roof faces (left = the more eastern plane)
         // smaller on narrow pictures (phone), on the left so the sun's path of a winter day stays free
         const hs = clamp(w / 1250, 0.6, 0.88);
-        const xh = clamp(w * 0.17, 175 * hs + 12, w - 420 * hs);
-        const F = { x: xh, y: GROUND };
-        const L = { x: xh - 165 * hs, y: GROUND - 46 * hs };
-        const R = { x: xh + 145 * hs, y: GROUND - 42 * hs };
+        const hm = m.house || {};
+        const bung = hm.kind === 'bungalow';
         const up = (p, d) => ({ x: p.x, y: p.y - d });
-        const wallH = 96 * hs;
-        const Ft = up(F, wallH);
-        const Lt = up(L, wallH);
-        const Rt = up(R, wallH);
-        const C = { x: (Lt.x + Rt.x) / 2, y: (Lt.y + Rt.y) / 2 };
-        const A = { x: C.x, y: C.y - 118 * hs };
-        const ext = (p, k2) => ({ x: p.x + (p.x - C.x) * k2, y: p.y + (p.y - C.y) * k2 + 6 * hs });
-        const Le = ext(Lt, 0.08);
-        const Fe = ext(Ft, 0.08);
-        const Re = ext(Rt, 0.08);
-        // walls lit by the sun: left wall faces south-east, right wall south-west
-        const wallLight = face => (sun && sun.el > 0 ? 0.75 + 0.25 * Math.cos(((sun.az - face) * Math.PI) / 180) : 0.6);
-        const wallCol = face => mix('#3b4150', mix('#b9b2a6', '#f1ece3', wallLight(face)), day);
-        out.push('<g class="house">');
-        out.push('<polygon points="' + poly([L, F, Ft, Lt]) + '" fill="' + wallCol(135) + '"/>');
-        out.push('<polygon points="' + poly([F, R, Rt, Ft]) + '" fill="' + wallCol(225) + '"/>');
-        const lit = el < -2 ? '#ffd27a' : mix('#3a4a63', '#9cc6ea', day);
-        const winOn = (a, b, u0, u1, v0, v1) => {
-            // window in the wall a..b (bottom edge), u along, v up (0..1 of the wall height)
-            const p = (u, v) => up(lerp(a, b, u), v * wallH);
-            return '<polygon points="' + poly([p(u0, v0), p(u1, v0), p(u1, v1), p(u0, v1)]) + '" fill="' + lit + '" stroke="' + mix('#20242c', '#6b6458', day) + '" stroke-width="2"/>';
-        };
-        out.push(winOn(L, F, 0.12, 0.34, 0.35, 0.75) + winOn(L, F, 0.52, 0.8, 0.35, 0.75) + winOn(F, R, 0.18, 0.45, 0.35, 0.75));
-        // door on the right wall
-        const dp = (u, v) => up(lerp(F, R, u), v * wallH);
-        out.push('<polygon points="' + poly([dp(0.62, 0), dp(0.8, 0), dp(0.8, 0.68), dp(0.62, 0.68)]) + '" fill="' + mix('#2a221d', '#6d4c3d', day) + '"/>');
-        // roof faces
-        const roofCol = mix('#2a2d36', '#8b5a4a', day);
-        out.push('<polygon points="' + poly([Le, Fe, A]) + '" fill="' + roofCol + '"/>');
-        out.push('<polygon points="' + poly([Fe, Re, A]) + '" fill="' + mix('#22252d', '#76493c', day) + '"/>');
-        // PV fields: glow by the share of the plant producing now, split by the light on each plane
         const planes = (Array.isArray(m.planes) ? m.planes : []).slice(0, 2);
         const lights = planes.map(p => planeLight(sun, p));
         const lsum = lights.reduce((a, b) => a + b, 0);
         const pv = m.pv === null || m.pv === undefined ? null : clamp(Number(m.pv) || 0, 0, 1);
-        const field = (a, b, i) => {
-            const q = (u, v) => lerp(lerp(a, b, u), A, v);
-            const u0 = 0.16;
-            const u1 = 0.84;
-            const v0 = 0.12;
-            const v1 = 0.58;
-            let g = '<polygon points="' + poly([q(u0, v0), q(u1, v0), q(u1, v1), q(u0, v1)]) + '" fill="url(#' + id('panelg') + ')" stroke="#9fb6d4" stroke-opacity=".7" stroke-width="1.5"/>';
-            g += '<g stroke="#9fb6d4" stroke-opacity=".45" stroke-width="1">';
-            for (let c = 1; c < 5; c++) {
-                const u = u0 + ((u1 - u0) * c) / 5;
-                g += '<line x1="' + r1(q(u, v0).x) + '" y1="' + r1(q(u, v0).y) + '" x2="' + r1(q(u, v1).x) + '" y2="' + r1(q(u, v1).y) + '"/>';
-            }
-            for (let r = 1; r < 3; r++) {
-                const v = v0 + ((v1 - v0) * r) / 3;
-                g += '<line x1="' + r1(q(u0, v).x) + '" y1="' + r1(q(u0, v).y) + '" x2="' + r1(q(u1, v).x) + '" y2="' + r1(q(u1, v).y) + '"/>';
-            }
-            g += '</g>';
-            // share of this plane: the real production split by the light, else the light itself
+        // glow of plane i: the real production split by the light on the planes, else the light itself
+        const glowOf = i => {
             const share = planes.length ? (lsum > 0 ? lights[i] / lsum : 0.5) * planes.length : 1;
-            const glow = pv === null ? (lights[i] || 0) * (1 - grey * 0.6) : clamp(pv * share, 0, 1);
-            if (glow > 0.02) g += '<polygon class="pvglow" points="' + poly([q(u0, v0), q(u1, v0), q(u1, v1), q(u0, v1)]) + '" fill="#ffe9a3" opacity="' + r1(glow * 0.6) + '"/>';
-            return g;
+            return pv === null ? (lights[i] || 0) * (1 - grey * 0.6) : clamp(pv * share, 0, 1);
         };
-        out.push(field(Le, Fe, 0) + field(Fe, Re, 1));
+        // walls lit by the sun: left walls face the first plane's direction (south-east), right walls the second's
+        const faceAz = i => (planes[i] ? planes[i].az : i ? 225 : 135);
+        const wallLight = face => (sun && sun.el > 0 ? 0.75 + 0.25 * Math.cos(((sun.az - face) * Math.PI) / 180) : 0.6);
+        const wallBase = WALLS[hm.wall] || (bung ? WALLS.white : '#f1ece3');
+        const wallCol = (face, shade) => mix('#3b4150', mix(mix(wallBase, '#5d5a54', 0.24), wallBase, wallLight(face) * (shade || 1)), day);
+        const roofBase = ROOFS[hm.roof] || (bung ? ROOFS.anthracite : '#8b5a4a');
+        const roofCol = i => mix('#22252d', mix(mix(roofBase, '#000000', 0.3), roofBase, 0.55 + 0.45 * (lights[i] || 0)), day);
+        const lit = el < -2 ? '#ffd27a' : mix('#3a4a63', '#9cc6ea', day);
+        const pvFill = hm.pvBlack ? 'url(#' + id('pvblk') + ')' : 'url(#' + id('panelg') + ')';
+        const pvLine = hm.pvBlack ? '#3a414d' : '#9fb6d4';
+        let F, L, R, Le, Re, A, wbUp;
+        out.push('<g class="house' + (bung ? ' bungalow' : '') + '">');
+        if (bung) {
+            // bungalow: low hip roof (pitch of the first plane), a wing on the left with a covered terrace in the corner;
+            // a small 3D model in metres, projected like the classic house (x = along the left wall, y = along the right wall)
+            const { Lx, Ly, Wy, xT, xW, H, o } = BUNGALOW;
+            const tilt = clamp(Number(planes[0] && planes[0].tilt) || 22, 12, 40);
+            const tan = Math.tan((tilt * Math.PI) / 180);
+            const ze = H - o * tan;
+            const half = (Lx - xT) / 2;
+            const xr = xT + half;
+            const zM = ze + (Ly / 2 + o) * tan;
+            const zW = ze + (half + o) * tan;
+            const mm = 15 * hs;
+            const ux = { x: -0.963 * mm, y: -0.269 * mm };
+            const uy = { x: 0.961 * mm, y: -0.278 * mm };
+            const leftX = (Lx + o) * ux.x + (-Wy - o) * uy.x;
+            const rightX = -o * ux.x + (Ly + o) * uy.x;
+            const xh = clamp(w * 0.2, -leftX + 12, w - rightX - 420 * hs);
+            const P = (x, y, z) => ({ x: xh + x * ux.x + y * uy.x, y: GROUND + x * ux.y + y * uy.y - z * mm });
+            const Q = pts => poly(pts.map(q => P(q[0], q[1], q[2] || 0)));
+            const quad = (a, b, z0, z1) => [[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]];
+            const pg = (pts, fill, extra) => '<polygon points="' + Q(pts) + '" fill="' + fill + '"' + (extra || '') + '/>';
+            const ln = (a, b, stroke, wd, extra) => {
+                const pa = P(a[0], a[1], a[2] || 0);
+                const pb = P(b[0], b[1], b[2] || 0);
+                return '<line x1="' + r1(pa.x) + '" y1="' + r1(pa.y) + '" x2="' + r1(pb.x) + '" y2="' + r1(pb.y) + '" stroke="' + stroke + '" stroke-width="' + r1(wd) + '"' + (extra || '') + '/>';
+            };
+            // ground: terrace slabs in front of both walls
+            const slab = mix('#3a3f47', '#cdd0d2', day);
+            out.push(pg([[-0.3, -Wy - 1.4], [xW, -Wy - 1.4], [xW, 0], [-0.3, 0]], slab) + pg([[-3.6, 0.5], [0, 0.5], [0, Ly - 3], [-3.6, Ly - 3]], slab));
+            // window / door in a wall: wall along x (y = const) or along y (x = const), a..b along it, z0..z1 high
+            const frame = mix('#15171b', '#33363c', day);
+            const win = (alongX, c, a, b, z0, z1, split) => {
+                const pts = alongX ? quad([a, c], [b, c], z0, z1) : quad([c, a], [c, b], z0, z1);
+                let g = pg(pts, lit, ' stroke="' + frame + '" stroke-width="' + r1(2.2 * hs) + '"');
+                if (split) {
+                    const mid = (a + b) / 2;
+                    g += alongX ? ln([mid, c, z0], [mid, c, z1], frame, 1.8 * hs) : ln([c, mid, z0], [c, mid, z1], frame, 1.8 * hs);
+                }
+                return g;
+            };
+            // walls: right wall (x = 0), left wall up to the terrace, the terrace's back walls in the shade, the wing
+            out.push(pg(quad([0, 0], [0, Ly], 0, H), wallCol(faceAz(1))) +
+                win(false, 0, 1.6, 4.6, 0.05, 2.5, true) + win(false, 0, 6.2, 9.2, 0.05, 2.5, true) + win(false, 0, 10.8, 12.4, 0.9, 2.3));
+            out.push(pg(quad([0, 0], [xT, 0], 0, H), wallCol(faceAz(0))) + win(true, 0, 1.8, 5.4, 0.05, 2.5, true));
+            out.push(pg(quad([xT, 0], [xW, 0], 0, H), wallCol(faceAz(0), 0.55)) + win(true, 0, xT + 0.5, xW - 0.5, 0.05, 2.5, true));
+            out.push(pg(quad([xW, -Wy], [xW, 0], 0, H), wallCol(faceAz(1), 0.5)));
+            out.push(pg(quad([xW, -Wy], [Lx, -Wy], 0, H), wallCol(faceAz(0))) + win(true, -Wy, xW + 1.3, xW + 3.6, 0.95, 2.3));
+            // column at the corner of the covered terrace
+            const stone = c2 => mix('#2b2e33', c2, day);
+            out.push(pg(quad([xT - 0.2, -Wy - 0.2], [xT + 0.2, -Wy - 0.2], 0, ze), stone('#8f9296')) + pg(quad([xT - 0.2, -Wy - 0.2], [xT - 0.2, -Wy + 0.2], 0, ze), stone('#74777c')));
+            // roof: faces at the back first (seen almost edge-on), then the front faces
+            const backCol = mix('#1b1e24', mix(roofBase, '#000000', 0.4), day);
+            out.push(pg([[Lx + o, Ly + o, ze], [-o, Ly + o, ze], [Ly / 2, Ly / 2, zM], [Lx - Ly / 2, Ly / 2, zM]], backCol) +
+                pg([[Lx + o, -o, ze], [Lx + o, Ly + o, ze], [Lx - Ly / 2, Ly / 2, zM]], backCol));
+            // the front faces in face coordinates: corner e, eave direction eu, inward dn, u range at run d
+            const faces = [
+                { e: [-o, -o], eu: [0, 1], dn: [1, 0], top: Ly / 2 + o, umin: d => d, umax: d => Ly + 2 * o - d, col: roofCol(1),
+                    pts: [[-o, -o, ze], [-o, Ly + o, ze], [Ly / 2, Ly / 2, zM]] },
+                { e: [-o, -o], eu: [1, 0], dn: [0, 1], top: Ly / 2 + o, umin: d => d, umax: d => (d <= half + o ? Math.min(xT + d, Lx + 2 * o - d) : Lx + 2 * o - d), col: roofCol(0),
+                    pts: [[-o, -o, ze], [xT - o, -o, ze], [xr, half, zW], [Lx - Ly / 2, Ly / 2, zM], [Ly / 2, Ly / 2, zM]] },
+            ];
+            const FP = (f, u, d) => [f.e[0] + f.eu[0] * u + f.dn[0] * d, f.e[1] + f.eu[1] * u + f.dn[1] * d, ze + d * tan];
+            const tiles = f => {
+                let g = '';
+                for (let d = 0.5; d < f.top - 0.2; d += 0.5) {
+                    const a = f.umin(d);
+                    const b = f.umax(d);
+                    if (b - a > 0.2) g += ln(FP(f, a, d), FP(f, b, d), '#000', 1, ' stroke-opacity=".16"');
+                }
+                return g;
+            };
+            for (const f of faces) out.push(pg(f.pts, f.col) + tiles(f));
+            // PV modules (portrait 1.13 x 1.72 m) in rows along the eave, close to the middle hip like on the real roof
+            const kwp = i => (planes[i] && Number(planes[i].kwp) > 0 ? Number(planes[i].kwp) : 5);
+            const modules = (f, n, i) => {
+                const mw = 1.134;
+                const dh = 1.722 * Math.cos((tilt * Math.PI) / 180);
+                const gap = 0.03;
+                let left = n;
+                let path = '';
+                for (let d0 = o + 0.35; left > 0 && d0 + dh < f.top - 0.3; d0 += dh + gap) {
+                    const d1 = d0 + dh;
+                    const a = Math.max(f.umin(d0), f.umin(d1)) + 0.3;
+                    const b = Math.min(f.umax(d0), f.umax(d1)) - 0.3;
+                    const cnt = Math.min(left, Math.floor((b - a + gap) / (mw + gap)));
+                    for (let c = 0; c < cnt; c++) {
+                        const u0 = a + c * (mw + gap);
+                        path += 'M' + [FP(f, u0, d0), FP(f, u0 + mw, d0), FP(f, u0 + mw, d1), FP(f, u0, d1)].map(q => pt(P(q[0], q[1], q[2]))).join(' L') + ' Z';
+                    }
+                    left -= Math.max(0, cnt);
+                }
+                if (!path) return '';
+                const glow = glowOf(i);
+                // black modules stay black: the production shows as a warm sheen and golden frames
+                const frameCol = hm.pvBlack ? mix(pvLine, '#f0c45a', glow) : pvLine;
+                return '<path d="' + path + '" fill="' + pvFill + '" stroke="' + frameCol + '" stroke-opacity="' + r1(0.7 + 0.3 * glow) + '" stroke-width="' + r1(Math.max(0.8, hs)) + '"/>' +
+                    (glow > 0.02 ? '<path class="pvglow" d="' + path + '" fill="' + (hm.pvBlack ? '#ffd36b' : '#ffe9a3') + '" opacity="' + r1(glow * (hm.pvBlack ? 0.16 : 0.55)) + '"/>' : '');
+            };
+            // left face = first plane (more eastern), right face = second plane
+            const count = i => clamp(Math.round(Number(hm.modules) > 0 ? Number(hm.modules) : kwp(i) / 0.41), 1, 40);
+            out.push(modules(faces[1], count(0), 0) + modules(faces[0], count(1), 1));
+            // chimney (stainless steel) just below the top of the hips
+            let chimTop = null;
+            if (hm.chimney) {
+                const cx0 = Ly / 2 - 1.1;
+                const cy0 = Ly / 2 - 1.5;
+                const cs = 0.55;
+                const zf = y => ze + (y + o) * tan;
+                const zt = zM + 0.75;
+                const steel = c2 => mix('#30343a', c2, day);
+                out.push(pg([[cx0, cy0, zf(cy0)], [cx0 + cs, cy0, zf(cy0)], [cx0 + cs, cy0, zt], [cx0, cy0, zt]], steel('#c9cdd2')) +
+                    pg([[cx0, cy0, zf(cy0)], [cx0, cy0 + cs, zf(cy0 + cs)], [cx0, cy0 + cs, zt], [cx0, cy0, zt]], steel('#959ba2')) +
+                    pg([[cx0 - 0.08, cy0 - 0.08, zt + 0.12], [cx0 + cs + 0.08, cy0 - 0.08, zt + 0.12], [cx0 + cs + 0.08, cy0 + cs + 0.08, zt + 0.12], [cx0 - 0.08, cy0 + cs + 0.08, zt + 0.12]], steel('#dfe2e6')) +
+                    pg([[cx0 - 0.08, cy0 - 0.08, zt], [cx0 + cs + 0.08, cy0 - 0.08, zt], [cx0 + cs + 0.08, cy0 - 0.08, zt + 0.12], [cx0 - 0.08, cy0 - 0.08, zt + 0.12]], steel('#aeb3b9')));
+                chimTop = P(cx0, cy0, zt + 0.12);
+            }
+            // wing roof over the wing and the covered terrace: back face, side face over the terrace, hip end in front
+            const wingFaces = [
+                { e: [xT - o, -Wy - o], eu: [0, 1], dn: [1, 0], top: half + o, umin: d => d, umax: d => Wy + d, col: roofCol(1),
+                    pts: [[xT - o, -Wy - o, ze], [xT - o, -o, ze], [xr, half, zW], [xr, half - Wy, zW]] },
+                { e: [xT - o, -Wy - o], eu: [1, 0], dn: [0, 1], top: half + o, umin: d => d, umax: d => Lx - xT + 2 * o - d, col: roofCol(0),
+                    pts: [[xT - o, -Wy - o, ze], [Lx + o, -Wy - o, ze], [xr, half - Wy, zW]] },
+            ];
+            out.push(pg([[Lx + o, -Wy - o, ze], [Lx + o, -o, ze], [xr, half, zW], [xr, half - Wy, zW]], backCol));
+            for (const f of wingFaces) out.push(pg(f.pts, f.col) + tiles(f));
+            // ridge and hip caps, valley, eaves
+            const cap = mix('#2a2d33', mix(roofBase, '#ffffff', 0.18), day);
+            const cw = 2.4 * hs;
+            out.push(ln([-o, -o, ze], [Ly / 2, Ly / 2, zM], cap, cw) + ln([-o, Ly + o, ze], [Ly / 2, Ly / 2, zM], cap, cw) +
+                ln([Ly / 2, Ly / 2, zM], [Lx - Ly / 2, Ly / 2, zM], cap, cw) + ln([xr, half, zW], [Lx - Ly / 2, Ly / 2, zM], cap, cw) +
+                ln([xT - o, -o, ze], [xr, half, zW], mix('#0c0d10', mix(roofBase, '#000000', 0.45), day), 1.6 * hs) +
+                ln([xr, half - Wy, zW], [xr, half, zW], cap, cw) + ln([xT - o, -Wy - o, ze], [xr, half - Wy, zW], cap, cw) + ln([Lx + o, -Wy - o, ze], [xr, half - Wy, zW], cap, cw));
+            const eave = mix('#0f1114', '#2c2f34', day);
+            out.push(ln([-o, Ly + o, ze], [-o, -o, ze], eave, 2.4 * hs) + ln([-o, -o, ze], [xT - o, -o, ze], eave, 2.4 * hs) +
+                ln([xT - o, -o, ze], [xT - o, -Wy - o, ze], eave, 2.4 * hs) + ln([xT - o, -Wy - o, ze], [Lx + o, -Wy - o, ze], eave, 2.4 * hs));
+            F = P(0, 0, 0);
+            R = P(0, Ly, 0);
+            L = P(Lx, -Wy, 0);
+            Le = P(Lx + o, -Wy - o, ze);
+            Re = P(-o, Ly + o, ze);
+            const topY = Math.min(P(Ly / 2, Ly / 2, zM).y, P(Lx - Ly / 2, Ly / 2, zM).y, chimTop ? chimTop.y : Infinity);
+            A = { x: P(Ly / 2, Ly / 2, zM).x, y: topY };
+            wbUp = 1.3 * mm;
+        } else {
+            const xh = clamp(w * 0.17, 175 * hs + 12, w - 420 * hs);
+            F = { x: xh, y: GROUND };
+            L = { x: xh - 165 * hs, y: GROUND - 46 * hs };
+            R = { x: xh + 145 * hs, y: GROUND - 42 * hs };
+            const wallH = 96 * hs;
+            const Ft = up(F, wallH);
+            const Lt = up(L, wallH);
+            const Rt = up(R, wallH);
+            const C = { x: (Lt.x + Rt.x) / 2, y: (Lt.y + Rt.y) / 2 };
+            A = { x: C.x, y: C.y - 118 * hs };
+            const ext = (p, k2) => ({ x: p.x + (p.x - C.x) * k2, y: p.y + (p.y - C.y) * k2 + 6 * hs });
+            Le = ext(Lt, 0.08);
+            const Fe = ext(Ft, 0.08);
+            Re = ext(Rt, 0.08);
+            wbUp = 30 * hs;
+            out.push('<polygon points="' + poly([L, F, Ft, Lt]) + '" fill="' + wallCol(faceAz(0)) + '"/>');
+            out.push('<polygon points="' + poly([F, R, Rt, Ft]) + '" fill="' + wallCol(faceAz(1)) + '"/>');
+            const winOn = (a, b, u0, u1, v0, v1) => {
+                // window in the wall a..b (bottom edge), u along, v up (0..1 of the wall height)
+                const p = (uu, v) => up(lerp(a, b, uu), v * wallH);
+                return '<polygon points="' + poly([p(u0, v0), p(u1, v0), p(u1, v1), p(u0, v1)]) + '" fill="' + lit + '" stroke="' + mix('#20242c', '#6b6458', day) + '" stroke-width="2"/>';
+            };
+            out.push(winOn(L, F, 0.12, 0.34, 0.35, 0.75) + winOn(L, F, 0.52, 0.8, 0.35, 0.75) + winOn(F, R, 0.18, 0.45, 0.35, 0.75));
+            // door on the right wall
+            const dp = (uu, v) => up(lerp(F, R, uu), v * wallH);
+            out.push('<polygon points="' + poly([dp(0.62, 0), dp(0.8, 0), dp(0.8, 0.68), dp(0.62, 0.68)]) + '" fill="' + mix('#2a221d', '#6d4c3d', day) + '"/>');
+            // roof faces
+            out.push('<polygon points="' + poly([Le, Fe, A]) + '" fill="' + roofCol(0) + '"/>');
+            out.push('<polygon points="' + poly([Fe, Re, A]) + '" fill="' + roofCol(1) + '"/>');
+            // PV fields: glow by the share of the plant producing now, split by the light on each plane
+            const field = (a, b, i) => {
+                const q = (uu, v) => lerp(lerp(a, b, uu), A, v);
+                const u0 = 0.16;
+                const u1 = 0.84;
+                const v0 = 0.12;
+                const v1 = 0.58;
+                let g = '<polygon points="' + poly([q(u0, v0), q(u1, v0), q(u1, v1), q(u0, v1)]) + '" fill="' + pvFill + '" stroke="' + pvLine + '" stroke-opacity=".7" stroke-width="1.5"/>';
+                g += '<g stroke="' + pvLine + '" stroke-opacity=".45" stroke-width="1">';
+                for (let c = 1; c < 5; c++) {
+                    const uu = u0 + ((u1 - u0) * c) / 5;
+                    g += '<line x1="' + r1(q(uu, v0).x) + '" y1="' + r1(q(uu, v0).y) + '" x2="' + r1(q(uu, v1).x) + '" y2="' + r1(q(uu, v1).y) + '"/>';
+                }
+                for (let r = 1; r < 3; r++) {
+                    const v = v0 + ((v1 - v0) * r) / 3;
+                    g += '<line x1="' + r1(q(u0, v).x) + '" y1="' + r1(q(u0, v).y) + '" x2="' + r1(q(u1, v).x) + '" y2="' + r1(q(u1, v).y) + '"/>';
+                }
+                g += '</g>';
+                const glow = glowOf(i);
+                if (glow > 0.02) g += '<polygon class="pvglow" points="' + poly([q(u0, v0), q(u1, v0), q(u1, v1), q(u0, v1)]) + '" fill="#ffe9a3" opacity="' + r1(glow * 0.6) + '"/>';
+                return g;
+            };
+            out.push(field(Le, Fe, 0) + field(Fe, Re, 1));
+        }
         out.push('</g>');
 
         // the car in front of the house (own generic drawings: sedan or SUV, colour and rims from the tile), charging cable
@@ -373,7 +536,7 @@
             const plug = ch || m.car.plugged === true;
             const port = suv ? [5, 36] : [4, 22];
             if (plug) {
-                const wb = up(lerp(F, R, 0.92), 30 * hs);
+                const wb = up(lerp(F, R, 0.92), wbUp);
                 out.push('<rect x="' + r1(wb.x - 9 * hs) + '" y="' + r1(wb.y - 16 * hs) + '" width="' + r1(18 * hs) + '" height="' + r1(28 * hs) + '" rx="4" fill="' + mix('#2b2f38', '#5b6472', day) + '"/>');
                 out.push('<path class="cable' + (ch ? ' on' : '') + '" d="M' + r1(wb.x) + ' ' + r1(wb.y + 12 * hs) + ' C ' + r1(wb.x + 10) + ' ' + r1(GROUND + 14) + ', ' + P(-10, 2) + ', ' + P(port[0], port[1]) + '" fill="none" stroke="' + (ch ? '#3fcf7a' : '#8a929e') + '" stroke-width="3.5" stroke-linecap="round"' + (ch ? ' stroke-dasharray="8 7"' : '') + '/>');
             }
@@ -462,7 +625,8 @@
     function key(m) {
         const sun = m.sky ? at(m.sky.path, m.now) : null;
         return [Math.round(m.w / 10), m.sky ? m.sky.day : '', sun ? Math.round(sun.el * 2) + '/' + Math.round(sun.az) : '', m.wx ? kind(m.wx.code) + '/' + Math.round((Number(m.wx.cloud) || 0) / 10) : '',
-            m.pv === null || m.pv === undefined ? '' : Math.round(m.pv * 20), m.car ? [Math.round(m.car.soc || 0), Boolean(m.car.charging), m.car.plugged, m.car.body, m.car.color, m.car.rims].join('/') : '', m.anim === false ? 's' : '', Math.round((Number(m.ts) || 1) * 10)].join('|');
+            m.pv === null || m.pv === undefined ? '' : Math.round(m.pv * 20), m.car ? [Math.round(m.car.soc || 0), Boolean(m.car.charging), m.car.plugged, m.car.body, m.car.color, m.car.rims].join('/') : '',
+            m.house ? [m.house.kind, m.house.roof, m.house.wall, Boolean(m.house.pvBlack), Boolean(m.house.chimney), m.house.modules].join('/') : '', m.anim === false ? 's' : '', Math.round((Number(m.ts) || 1) * 10)].join('|');
     }
 
     return { H, HORIZON, kind, mix, skyColors, daylight, at, project, span, planeLight, moonPath, hhmm, svg, key };
