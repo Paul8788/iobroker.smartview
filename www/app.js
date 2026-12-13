@@ -860,7 +860,9 @@ function carInfo(t) {
   const range = carNum(t.range);
   const chg = CarLogic.chargeText(st(t.charging));
   const charging = CarLogic.charging(st(t.charging));
-  const plug = CarLogic.plugged(st(t.plugged));
+  // no plug data point (or it does not tell): from the charging state (Tesla "Disconnected" / "Stopped" …)
+  const p0 = CarLogic.plugged(st(t.plugged));
+  const plug = p0 !== null ? p0 : CarLogic.pluggedByCharge(chg);
   const parts = [];
   if (range !== null) parts.push(Math.round(range) + ' km');
   if (charging) parts.push('lädt' + (carNum(t.power) ? ' ' + String(Math.round(carNum(t.power) * 10) / 10).replace('.', ',') + ' kW' : ''));

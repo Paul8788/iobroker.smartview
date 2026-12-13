@@ -3,6 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const C = require('../www/carlogic');
+const { install } = require('./fake-iobroker');
+
+install();
 
 test('car: data points found by name (VW EU Data Act, Tesla)', () => {
     const vw = 'vw-connect.0.WVWZZZE1ZPP000001.statuseudata.';
@@ -35,4 +38,26 @@ test('car: charging texts', () => {
     assert.equal(C.chargeText({ val: 'Complete' }), 'Voll');
     assert.equal(C.plugged({ val: 'PLUG_CONNECTION_STATE_CONNECTED' }), true);
     assert.equal(C.plugged({ val: 'PLUG_CONNECTION_STATE_DISCONNECTED' }), false);
+});
+
+test('car: commands of the adapter are never readings (tesla remote.charge_port_door_open), plugged from the charge state', async () => {
+    const t = 'tesla-motors.0.5YJY.';
+    const ids = [`${t}remote.charge_port_door_open`, `${t}remote.charge_port_door_close`, `${t}charge_state.charge_port_door_open`,
+        `${t}charge_state.charging_state`, `${t}charge_state.battery_level`].sort((a, b) => a.length - b.length);
+    assert.equal(C.isCommand(`${t}remote.charge_port_door_open`), true);
+    assert.equal(C.isCommand(`${t}charge_state.charge_port_door_open`), false);
+    assert.equal(C.match(ids).plugged, `${t}charge_state.charge_port_door_open`);
+    assert.equal(C.match(ids.filter(id => !/charge_state\.charge_port/.test(id))).plugged, undefined, 'no reading -> nothing');
+    assert.equal(C.pluggedByCharge(C.chargeText({ val: 'Disconnected' })), false);
+    assert.equal(C.pluggedByCharge(C.chargeText({ val: 'Stopped' })), true);
+    assert.equal(C.pluggedByCharge(C.chargeText({ val: 'Charging' })), true);
+    assert.equal(C.pluggedByCharge(C.chargeText({ val: 'Complete' })), true);
+    assert.equal(C.pluggedByCharge(''), null);
+    // a tile saved by an older version keeps nothing that is a command; own picks of this car stay
+    const adapter = require('../main.js')({ config: {} });
+    for (const id of ids) adapter.objects[id] = { type: 'state', common: {} };
+    const tile = { carSrc: 'tesla-motors.0.5YJY', plugged: `${t}remote.charge_port_door_open`, soc: `${t}charge_state.battery_level` };
+    await adapter.fillCar(tile);
+    assert.equal(tile.plugged, `${t}charge_state.charge_port_door_open`);
+    assert.equal(tile.charging, `${t}charge_state.charging_state`);
 });

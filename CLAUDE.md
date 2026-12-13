@@ -1181,6 +1181,13 @@ switches/buttons on them.
   CSS: animations with steps() (repaints few per second on the kiosk Celeron), `.still` / prefers-reduced-motion, container query
   < 620 px = picture on top. Unit tests test/sky.test.js + adapter test, Playwright (scratchpad sky/real.js, preview.js). Not yet
   with the owner's energie / Tesla data.
+- 0.104.1 field: owner saw no car in the sky tile - it needs a tile of type `car` (`carTile`); his "Tesla Akku" was a value
+  tile. Claude added car tile p8/t2 "Model Y" (carSrc tesla-motors.0.<VIN>) on the Energie page, linked it and swapped his
+  uploaded WhatsApp JPEG (with background) for the cut-out photo (files/tesla_hafen-mxm42oez.webp, 480 px, alpha). Found on
+  the way: CarLogic.match picked tesla's `remote.charge_port_door_open` (a button, shortest id wins) as `plugged` ->
+  `isCommand()` (folders remote / command(s) / control / action(s)) are never readings, main `fillCar()` drops such picks of
+  older versions, app.js `carInfo()` takes plugged from the charging text (`pluggedByCharge()`: Disconnected -> false,
+  Stopped / Charging / Complete -> true) when the plug data point gives nothing. Unit test test/car.test.js.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

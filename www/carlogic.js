@@ -29,12 +29,21 @@
         return m && ADAPTERS.includes(m[1].split('.')[0]) ? m[1] : '';
     }
 
-    /** data point ids below the car -> {field: id} for the fields the patterns find */
+    /**
+     * a command of the adapter (button / switch under remote, command(s), control, action(s)), never a reading - e.g.
+     * tesla-motors' remote.charge_port_door_open (opens the flap) beside charge_state.charge_port_door_open (is it open)
+     */
+    function isCommand(id) {
+        return /\.(remote|commands?|control|actions?)\./i.test(String(id || ''));
+    }
+
+    /** data point ids below the car -> {field: id} for the fields the patterns find (all of them are readings) */
     function match(ids) {
         const out = {};
+        const readings = ids.filter(id => !isCommand(id));
         for (const [field, patterns] of Object.entries(FIELDS)) {
             for (const re of patterns) {
-                const hit = ids.find(id => re.test(id));
+                const hit = readings.find(id => re.test(id));
                 if (hit) {
                     out[field] = hit;
                     break;
@@ -83,7 +92,14 @@
         return null;
     }
 
-    const api = { ADAPTERS, FIELDS, prefixOf, match, chargeText, charging, plugged };
+    /** plugged in, judged from the charging state (chargeText) when no plug data point tells: true / false / null */
+    function pluggedByCharge(text) {
+        if (text === 'Nicht angesteckt') return false;
+        if (['Lädt', 'Bereit', 'Voll', 'Erhaltungsladung', 'Entlädt'].includes(text)) return true;
+        return null;
+    }
+
+    const api = { ADAPTERS, FIELDS, prefixOf, isCommand, match, chargeText, charging, plugged, pluggedByCharge };
     if (typeof module === 'object' && module.exports) {
         module.exports = api;
     } else {
