@@ -173,16 +173,33 @@ test('sky: shadows away from the sun, none at night or in fog; own car picture',
     assert.doesNotMatch(pic(at(12, 0), { code: 45, cloud: 100 }), /class="shadow"/, 'no shadow in fog');
     // own picture instead of the drawing; only names from files/; darker at night
     const t = at(12, 0);
-    // at the bungalow the car stands in front of the car port, front to the left: mirrored, the tick turns it back
+    // at the bungalow the car stands along the concrete wall, front to the left: mirrored and slanted like the wall, the
+    // tick turns it back
     const own = SkyLogic.svg({ ...base, now: t, sky: skyInfo(t, ...KLAGENFURT), car: { ...base.car, img: 'files/auto.png' } });
-    assert.match(own, /<g transform="translate\([\d.]+ 0\) scale\(-1 1\)"><g class="car suv">[^]*?<image class="carimg" href="files\/auto.png"/);
+    assert.match(own, /<g transform="matrix\(1 -0\.\d+ 0 1 0 [\d.]+\) translate\([\d.]+ 0\) scale\(-1 1\)"><g class="car suv">[^]*?<image class="carimg" href="files\/auto.png"/);
     const back = SkyLogic.svg({ ...base, now: t, sky: skyInfo(t, ...KLAGENFURT), car: { ...base.car, img: 'files/auto.png', flip: true } });
     assert.doesNotMatch(back, /scale\(-1 1\)"><g class="car/);
     // at the bungalow the car stands in front of the car port, so it is drawn after the roof (seen whole), the cable after it
     assert.ok(own.indexOf('class="car suv"') > own.indexOf('class="pvglow"'), 'car in front of the roof');
     const drawn = SkyLogic.svg({ ...base, now: t, sky: skyInfo(t, ...KLAGENFURT), car: { ...base.car, charging: true } });
     assert.ok(drawn.indexOf('class="car suv"') < drawn.indexOf('class="cable on"'), 'cable over the car');
-    assert.match(drawn, /<g transform="matrix\(1 0.279 0 1 0 -[\d.]+\) translate/, 'drawn car slanted along the house front');
+    // parallel to the concrete wall: the car's slant is the slope of the wall's foot
+    const slant = Number(drawn.match(/<g transform="matrix\(1 (-?[\d.]+) 0 1 0 [-\d.]+\) translate/)[1]);
+    const wallPts = drawn.slice(0, drawn.indexOf('stroke-opacity=".14"')).match(/<polygon points="([^"]+)" fill="[^"]+"\/><line[^>]*$/)[1].split(' ').map(Number);
+    assert.ok(Math.abs(slant - (wallPts[3] - wallPts[1]) / (wallPts[2] - wallPts[0])) < 0.005, `car ${slant} along the wall`);
+    // an own photo is first levelled on its wheels (measured by the page): both wheels end up on the car's ground line
+    const foot = { w: 640, h: 317, l: [51.5, 243], r: [426.5, 316] };
+    const lev = SkyLogic.svg({ ...base, now: t, sky: skyInfo(t, ...KLAGENFURT), car: { ...base.car, img: 'files/auto.png', foot } });
+    const lm = lev.match(/<g class="carlevel" transform="matrix\(1 (-?[\d.]+) 0 1 0 (-?[\d.]+)\)"><image class="carimg" href="files\/auto.png" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/);
+    assert.ok(lm, 'photo levelled');
+    const [b, e, ix, iy, iw, ih] = lm.slice(1).map(Number);
+    const sc = Math.min(iw / foot.w, ih / foot.h);
+    const at0 = p => {
+        const x = ix + (iw - foot.w * sc) / 2 + p[0] * sc;
+        return iy + ih - foot.h * sc + p[1] * sc + b * x + e;
+    };
+    assert.ok(Math.abs(at0(foot.l) - (iy + ih)) < 0.3 && Math.abs(at0(foot.r) - (iy + ih)) < 0.3, 'both wheels on the ground line');
+    assert.doesNotMatch(SkyLogic.svg({ ...base, house: { kind: 'standard' }, now: t, sky: skyInfo(t, ...KLAGENFURT), car: { ...base.car, img: 'files/auto.png', foot } }), /carlevel/, 'classic house: photo as it is');
     // the wallbox hangs on the concrete wall behind the car: drawn before the car, the cable starts at its bottom, the
     // charge chip above the car stays left of it
     const wbAt = drawn.indexOf('<g class="wallbox">');

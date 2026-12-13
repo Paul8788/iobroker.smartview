@@ -4982,11 +4982,65 @@ function skyModel(t, wpx, hpx, uid) {
     wx,
     planes,
     pv: kw !== null && cap ? Math.max(0, Math.min(1, kw / (cap * 0.8))) : null,
-    car: c ? { soc: c.soc, charging: c.charging, plugged: c.plug, body: t.carBody, color: t.carColor, rims: t.carRims, img: t.carImg ? 'files/' + encodeURIComponent(t.carImg) : '', flip: Boolean(t.carFlip) } : null,
+    car: c ? skyCarModel(t, c) : null,
     house: { kind: t.houseKind, roof: t.roofColor, wall: t.wallColor, pvBlack: Boolean(t.pvBlack), chimney: Boolean(t.houseChimney), modules: t.pvCount || 0 },
     anim: !t.skyStill,
     uid,
   };
+}
+
+/** the car in the picture: drawing (form, colour, rims) or the own photo with its measured wheels */
+function skyCarModel(t, c) {
+  const img = t.carImg ? 'files/' + encodeURIComponent(t.carImg) : '';
+  return { soc: c.soc, charging: c.charging, plugged: c.plug, body: t.carBody, color: t.carColor, rims: t.carRims, img, foot: img ? skyFoot(img) : null, flip: Boolean(t.carFlip) };
+}
+
+/**
+ * where the wheels of an own car photo (cut out, transparent background) stand: the lowest visible point in the left and
+ * in the right third, in the photo's own pixels, plus its size. Measured once per picture in a small canvas; the pictures
+ * are drawn again once it is known (until then, or when it cannot be read, the photo is drawn as it is).
+ */
+function skyFoot(src) {
+  SV.skyFeet = SV.skyFeet || {};
+  if (src in SV.skyFeet) return SV.skyFeet[src] || null;
+  SV.skyFeet[src] = null;
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const W = img.naturalWidth;
+      const H = img.naturalHeight;
+      const k = Math.min(1, 400 / W);
+      const w = Math.max(3, Math.round(W * k));
+      const h = Math.max(1, Math.round(H * k));
+      const cv = document.createElement('canvas');
+      cv.width = w;
+      cv.height = h;
+      const cx = cv.getContext('2d');
+      cx.drawImage(img, 0, 0, w, h);
+      const a = cx.getImageData(0, 0, w, h).data;
+      const lowest = (x0, x1) => {
+        let best = null;
+        for (let x = x0; x < x1; x++) {
+          for (let y = h - 1; y >= 0; y--) {
+            if (a[(y * w + x) * 4 + 3] > 128) {
+              if (!best || y > best[1]) best = [x, y];
+              break;
+            }
+          }
+        }
+        return best;
+      };
+      const l = lowest(0, Math.floor(w / 3));
+      const r = lowest(Math.ceil((2 * w) / 3), w);
+      if (!l || !r) return;
+      SV.skyFeet[src] = { w: W, h: H, l: [(l[0] + 0.5) / k, (l[1] + 1) / k], r: [(r[0] + 0.5) / k, (r[1] + 1) / k] };
+      refreshSky();
+    } catch (e) {
+      // no canvas or the picture cannot be read: it stays as it is
+    }
+  };
+  img.src = src;
+  return null;
 }
 
 /** the energy panel on the left: now (PV, house, grid, battery, consumers of energie), today, the car */

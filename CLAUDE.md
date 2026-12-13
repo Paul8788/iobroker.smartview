@@ -1161,9 +1161,15 @@ switches/buttons on them.
   removed (owner: "das was du oben weiter gemacht hast kannst du weg machen"). Groups clipped below the horizon
   (`lowclip`); charge chip above the car (`chipAbove`, the sunrise label moves above it).
   Owner then: Tesla fully visible + margins all round for a nice overall picture + curve fitting the whole -> the car stands
-  on the drive in front of the car port (`carAt`, drawn after the roof: `at` null), wallbox (owner) on the concrete wall
-  behind the car (`.wallbox`, box with side + top on the face x = xD near its back end, above the car's rear in the picture;
-  cable from its bottom, small sag `carPlace.sag`; the charge chip above the car keeps left of it, `chipMaxX`); garden deeper (yE = -Wy - 6), drive from yC = -Wy - 2.2; road 3.4 m with kerb lines and joints every metre of
+  on the drive (drawn after the roof: `at` null), wallbox (owner) on the concrete wall behind the car. Owner then: car
+  parallel to the wall -> car plane x = xD - 1.5 from yFront = yC - 0.6, 192 units = `carLen` 8.5 m (drawn larger than
+  real), `carAt` = its rear, slant k = uy.y / uy.x (wall direction, front to the left); the wall goes on behind the drive
+  to `yWb` so the `.wallbox` (box with side + top on the face x = xD, wbY = rear + 2.2) is seen just past the car's rear;
+  cable from its bottom, small sag `carPlace.sag`; the charge chip keeps left of it (`chipMaxX`). The paved drive reaches
+  the wall's back end and is no longer clipped at the horizon (the car stands on it there). Own photo: app.js `skyFoot()`
+  measures the lowest visible point in the left / right third once per picture (canvas, then `refreshSky()`) -> m.car.foot
+  {w, h, l, r}; skylogic levels the photo on both wheels (`carPlace.level`, `.carlevel` shear + shift in the car's own
+  coordinates) and then slants it like the drawing; without foot / at the classic house the photo stays as it is. Garden deeper (yE = -Wy - 6), drive from yC = -Wy - 2.2; road 3.4 m with kerb lines and joints every metre of
   arc length, smooth rise (smoothstep). Framing: `unit(mm, x, y, z)`; scale mm = min(15 hs, room / span) so the ground from
   the front wall's foot up to the car / road end fits between HORIZON + 8 and the bottom margin (else the car stood on
   clipped ground above the horizon); `raw()` bbox of house, walls, road, concrete wall, car + chip -> centred (`xh`),
