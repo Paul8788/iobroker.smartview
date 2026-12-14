@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.105.3",
+    "version": "0.106.0",
     "news": {
+      "0.106.0": {
+        "en": "Robot tile: own picture of the robot (with its station) on the tile, status, battery and buttons stay readable",
+        "de": "Roboter-Kachel: eigenes Bild des Roboters (mit Station) auf der Kachel, Zustand, Akku und Tasten bleiben lesbar"
+      },
       "0.105.3": {
         "en": "Car widget: climate button in the middle of the bottom row (fan, blue while the climate runs, tap = on / off; tesla-motors remote.auto_conditioning_start / stop found automatically); front and rear flap buttons only in the car window now, no longer on the picture",
         "de": "Auto-Widget: Klima-Taste unten in der Mitte (Lüfter, blau solange die Klimaanlage läuft, tippen = ein / aus; beim tesla-motors-Adapter remote.auto_conditioning_start / stop selbst gefunden); Front- und Heckklappe nur noch im Auto-Fenster, nicht mehr auf dem Bild"

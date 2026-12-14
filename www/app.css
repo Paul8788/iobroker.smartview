@@ -1144,3 +1144,32 @@ html[data-theme="light"] .cwclim.cur { color: #1665b5; border-color: #3a8ee6; }
 @container (max-height: 190px) { .cwstat, .cwfoot, .cwlock span { display: none; } .cwbat b { font-size: 22px; } .carbar.cwbar { margin: 4px 0 0; } .carw { padding: 9px 10px 9px; } .cwname { font-size: 15px; } }
 @container (max-width: 140px) { .cwbat span { display: none; } }
 @media (prefers-reduced-motion: reduce) { .cwlk.pend, .cwlock.pend, .carw.charging .cwbar span { animation: none; } }
+
+/* robot tile with its own picture (robImg): status on top, picture on the right faded towards name + battery, buttons below */
+.tile.robot.robpic { --robbg: var(--tile); padding: 0; isolation: isolate; }
+.tile.robot.robpic.on { --robbg: var(--tileOn); }
+.robw { flex: 1; min-height: 0; min-width: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; padding: 10px 12px; container-type: size; }
+.rwart { grid-area: 2 / 1 / 3 / 2; z-index: 0; min-height: 0; min-width: 0; display: flex; justify-content: flex-end; align-items: flex-end; margin-right: -6px; }
+.rwimg { max-width: 60%; max-height: 100%; width: auto; height: auto; object-fit: contain; filter: drop-shadow(0 6px 8px rgba(0,0,0,.35)); pointer-events: none; }
+.rwshade { grid-area: 2 / 1 / 3 / 2; z-index: 1; margin-left: -12px; pointer-events: none;
+  background: linear-gradient(90deg, var(--robbg) 0%, color-mix(in srgb, var(--robbg) 88%, transparent) 34%, transparent 68%); }
+.rwstat { grid-area: 1 / 1 / 2 / 2; z-index: 2; font-size: 14px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rwstat.bad { color: var(--bad); }
+.rwstat.warn { color: var(--warn); }
+.rwtxt { grid-area: 2 / 1 / 3 / 2; z-index: 2; min-height: 0; max-width: 62%; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+.rwseq { font-size: 12px; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rwname { font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rwbat { font-size: 24px; font-weight: 650; line-height: 1.05; white-space: nowrap; }
+.rwbat small { font-size: 14px; font-weight: 500; color: var(--muted); }
+.robw .ctl { grid-area: 3 / 1 / 4 / 2; z-index: 2; margin-top: 6px; }
+/* small tile (1 x 1): smaller texts */
+@container (max-width: 229px) { .rwstat { font-size: 13px; } .rwbat { font-size: 20px; } .rwname { font-size: 13px; } .rwseq { display: none; } }
+/* wide tile: the picture uses the full height on the right, status / name / buttons stay left of it */
+@container (min-width: 230px) {
+  .rwart, .rwshade { grid-row: 1 / 4; margin-top: -4px; margin-bottom: -4px; }
+  .rwshade { margin: -10px 0 -10px -12px; }
+  .rwimg { max-width: 54%; }
+  .rwstat { max-width: 46%; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .rwtxt, .robw .ctl { max-width: 46%; }
+}
+@container (min-width: 230px) and (max-height: 140px) { .rwstat { -webkit-line-clamp: 1; } }

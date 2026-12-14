@@ -161,6 +161,10 @@ Karte im Bedienfenster:
   Roborock-App nicht löschen lässt. Gereinigt werden nur Räume der Etage, auf der der Roboter gerade steht.
   **Start-Taste:** Startet sie ein Programm der Hersteller-App (z. B. über ein Skript), kann sie in den Kachel-Einstellungen
   eine eigene Beschriftung bekommen (ab 0.101.1, z. B. „Daily Clean“) – so ist klar, dass sie nicht die gewählten Räume reinigt.
+  **Eigenes Bild** (ab 0.106.0): In den Kachel-Einstellungen „Bild des Roboters“ ein Bild hochladen (am schönsten ohne
+  Hintergrund, PNG / WebP, ein JPG-Foto geht auch). Es steht rechts auf der Kachel und geht nach links in die Kachelfarbe über;
+  Zustand, Name, Akku und Tasten bleiben links lesbar. Bei 1 × 1 klein oben rechts, ab 2 Feldern Breite über die ganze Höhe.
+  SmartView holt kein Bild aus dem Internet oder der Hersteller-App – das Bild bleibt auf dem eigenen ioBroker.
   **Einstellungen** (ab 0.94.0, kommt mit der Vorlage; ab 0.102.2 unter „Wie soll gereinigt werden?“ zwischen den Räumen und
   den Start-Tasten – sie gelten für die Reinigung, die man danach startet): Im Bedienfenster Knöpfe für Saugstärke, Wassermenge, Wischroute und
   Durchgänge – ein Tipp stellt den Roboter sofort um, markiert ist, was er meldet. Die Knöpfe kommen aus der Werteliste des

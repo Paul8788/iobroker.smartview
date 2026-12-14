@@ -1241,6 +1241,17 @@ switches/buttons on them.
   (temperatures | `.cwmid` climate | lock buttons); `carFlapButtons(t)` only in the sheet now (`.cwflap` CSS removed). Unit test +
   Playwright (scratchpad carw/climflow.js: on, answer, off, answer, no flaps on the tile, button centred; on without answer ->
   warning).
+- 0.106.0: owner asked for "den Roborock mit Station" as background of the robot tile, picture from the internet or the app ->
+  not fetched (Roborock's product photos are copyrighted; same rule as the TV app logos). roborock 0.8.0 can download the app's
+  product pictures (`http_api.downloadProductImages()` -> `Products.<model>.image` base64) only with native
+  `downloadRoborockImages`, which is NOT in its admin page and loads every model of the catalogue; off at the owner's.
+  Instead robot option `robImg` (editor kind `photo` = imageField with jpeg allowed, same files/ upload as carImg; layout
+  keeps a plain file name only). app.js `robotPic()` / `robotPicTile()`: `.robw` grid (status line full width | picture
+  right with `.rwshade` gradient in the tile colour (--robbg = --tile / --tileOn) + name / battery left | buttons), size
+  container: 1 x 1 small picture right, >= 230 px wide the picture over the full height and status / text / buttons in the
+  left 46 %. img.rcov -> keepCover (no flicker), a broken picture falls back to the normal tile. A text-shadow halo in
+  the tile colour drew a darker box in Chromium - left out. Unit test + Playwright (scratchpad robimg/preview.js with a
+  self-drawn placeholder robot, check.js: ▶ writes, tap on the picture opens the sheet, broken picture, editor field).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

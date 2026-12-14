@@ -108,6 +108,10 @@ test('Roborock settings + maintenance (0.94.0): filled from the template, writab
     assert.equal(lbl('  Daily Clean '), 'Daily Clean', 'own start button text (0.101.1), trimmed');
     assert.equal(lbl(''), undefined, 'empty = default text');
     assert.equal(lbl('x'.repeat(60)).length, 40);
+    const img = (v) => cleanLayout({ pages: [{ id: 'p', tiles: [{ id: 'r', type: 'robot', robotSrc: p, robImg: v }] }] }).pages[0].tiles[0].robImg;
+    assert.equal(img('roborock-station-ab12.png'), 'roborock-station-ab12.png', 'own picture of the robot (0.106.0)');
+    assert.equal(img('../users.json'), undefined, 'only a plain file name');
+    assert.equal(img('.hidden.png'), undefined);
     const sets = [`${p}.commands.set_custom_mode`, `${p}.commands.set_water_box_custom_mode`, `${p}.commands.set_mop_mode`, `${p}.commands.set_clean_repeat_times`,
         `${p}.commands.set_clean_motor_mode`];
     const on = stateIds(cleanLayout({ pages: [{ id: 'p', tiles: [{ id: 'r', type: 'robot', robotSrc: p }] }] }));

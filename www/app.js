@@ -1176,6 +1176,26 @@ function robotStartLabel(t, mower) {
   return String(t.startLabel || '').trim() || (mower ? 'Mähen' : 'Reinigen');
 }
 
+/** own picture of the robot (option robImg, uploaded file); '' when none or it failed to load */
+function robotPic(t) {
+  const src = t.robImg ? 'files/' + encodeURIComponent(t.robImg) : '';
+  return src && !badCovers.has(src) ? src : '';
+}
+
+/** robot tile with its own picture: picture on the right, faded towards the text on the left, buttons below */
+function robotPicTile(t, r, warn) {
+  const seq = robotSeqRun(t);
+  const stat = warn.length ? '⚠ ' + warn[0] + (warn.length > 1 ? ' +' + (warn.length - 1) : '') : r.line;
+  return '<div class="robw">' +
+    '<div class="rwart"><img class="rcov rwimg" src="' + esc(robotPic(t)) + '" alt="" draggable="false"></div>' +
+    '<div class="rwshade"></div>' +
+    '<div class="rwstat' + (r.error ? ' bad' : warn.length ? ' warn' : '') + '" title="' + esc(warn.join(' · ') || r.line) + '">' + esc(stat) + '</div>' +
+    '<div class="rwtxt">' + (seq ? '<div class="rwseq">Saugen, dann Wischen · ' + (seq.phase === 'restore' ? 'Ende' : seq.step + '/2') + '</div>' : '') +
+      '<div class="rwname">' + esc(t.label || '') + '</div>' +
+      (r.battery !== null ? '<div class="rwbat">' + r.battery + '<small> %</small></div>' : '') +
+    '</div>' + robotButtons(t, r) + '</div>';
+}
+
 function robotButtons(t, r) {
   const b = (k, ic, title) => (t[k] ? '<button type="button" data-a="rob" data-v="' + k + '" aria-label="' + esc(title) + '" title="' + esc(title) + '">' + icon(ic) + '</button>' : '');
   const mower = t.robotKind === 'mower';
@@ -4265,6 +4285,10 @@ function fillTile(el, t) {
       // small tile: status at the top, name + battery below, buttons at the bottom
       // while it stands in the dock a maintenance warning is more useful than "Lädt"
       const warn = !r.error && !RobotLogic.working(t, st(t.status)) ? robotWarnings(t) : [];
+      if (robotPic(t)) {
+        html = robotPicTile(t, r, warn);
+        break;
+      }
       html = '<div class="row1">' + ic + '<span class="tval' + (r.error ? ' bad' : warn.length ? ' robtilewarn' : '') + '">' +
         (warn.length ? '⚠ ' + esc(warn[0]) + (warn.length > 1 ? ' +' + (warn.length - 1) : '') : esc(r.line)) + '</span></div>' +
         (robotSeqRun(t) ? '<div class="tsub robseqline">Saugen, dann Wischen · ' + (robotSeqRun(t).phase === 'restore' ? 'Ende' : robotSeqRun(t).step + '/2') + '</div>' : '') +
@@ -4437,6 +4461,7 @@ function fillTile(el, t) {
   if (t.type === 'switch' || t.type === 'dimmer' || t.type === 'blind') html += pendHtml(t);
   el.classList.toggle('hascover', hasCover);
   el.classList.toggle('carwtile', t.type === 'car' && !!t.carImg);
+  el.classList.toggle('robpic', t.type === 'robot' && !!robotPic(t));
   el.classList.toggle('radiobig', t.type === 'radio' && (t.size === 'l' || (t.sh || 0) >= 2));
   const oldCovers = coverImgs(el);
   el.innerHTML = html;

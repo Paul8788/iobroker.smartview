@@ -110,6 +110,7 @@ const TYPE_FIELDS = {
     ['error', 'Fehler (optional)', 'state-r', '0 / leer = kein Fehler, sonst rot'],
     ['connected', 'Verbunden (optional)', 'state-r'],
     ['start', 'Taste: Start (Mähen / Reinigen)', 'state-w', 'Bekommt true'],
+    ['robImg', 'Bild des Roboters (optional, Hintergrund der Kachel)', 'photo', 'Ein Bild deines Roboters mit Station, am schönsten ohne Hintergrund (PNG oder WebP; ein Foto als JPG geht auch). Es steht rechts auf der Kachel, links bleiben Zustand, Akku und Tasten lesbar. Am iPhone z. B. in „Fotos“ den Roboter lange antippen und über „Teilen“ als Bild ohne Hintergrund sichern. Das Bild bleibt auf deinem ioBroker.'],
     ['startLabel', 'Beschriftung der Start-Taste (optional)', 'text', 'z. B. „Daily Clean“, wenn die Taste ein Programm der Hersteller-App startet; leer = Reinigen / Mähen'],
     ['resume', 'Taste: Nach Plan (optional)', 'state-w'],
     ['pause', 'Taste: Pause (optional)', 'state-w'],
@@ -692,7 +693,7 @@ const Editor = (() => {
   }
 
   /** own picture: upload to files/ (like the floor plans), value = file name; preview + remove */
-  function imageField(box, label, value, help) {
+  function imageField(box, label, value, help, accept) {
     let cur = value || '';
     const btn = (text, fn) => {
       const b = document.createElement('button');
@@ -705,7 +706,7 @@ const Editor = (() => {
     row.className = 'chanrow';
     const file = document.createElement('input');
     file.type = 'file';
-    file.accept = 'image/png,image/webp';
+    file.accept = accept || 'image/png,image/webp';
     file.hidden = true;
     const prev = document.createElement('img');
     prev.className = 'imgprev';
@@ -2593,6 +2594,7 @@ const Editor = (() => {
         else if (kind === 'number') inputs[key] = field(body, label, textInput(t[key], 'number'), help);
         else if (kind === 'colour') inputs[key] = field(body, label, textInput(t[key] || '#f2f4f6', 'color'), help);
         else if (kind === 'image') inputs[key] = imageField(body, label, t[key] || '', help);
+        else if (kind === 'photo') inputs[key] = imageField(body, label, t[key] || '', help, 'image/png,image/webp,image/jpeg');
         else if (kind.startsWith('select:')) {
           const opts = kind.slice(7).split(';').map(x => x.split('='));
           inputs[key] = field(body, label, select(opts, t[key] || opts[0][0]), help);
