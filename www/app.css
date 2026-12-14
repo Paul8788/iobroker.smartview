@@ -1145,14 +1145,25 @@ html[data-theme="light"] .cwclim.cur { color: #1665b5; border-color: #3a8ee6; }
 @container (max-width: 140px) { .cwbat span { display: none; } }
 @media (prefers-reduced-motion: reduce) { .cwlk.pend, .cwlock.pend, .carw.charging .cwbar span { animation: none; } }
 
-/* robot tile with its own picture (robImg): status on top, picture on the right faded towards name + battery, buttons below */
-.tile.robot.robpic { --robbg: var(--tile); padding: 0; isolation: isolate; }
-.tile.robot.robpic.on { --robbg: var(--tileOn); }
-.robw { flex: 1; min-height: 0; min-width: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; padding: 10px 12px; container-type: size; }
-.rwart { grid-area: 2 / 1 / 3 / 2; z-index: 0; min-height: 0; min-width: 0; display: flex; justify-content: flex-end; align-items: flex-end; margin-right: -6px; }
-.rwimg { max-width: 60%; max-height: 100%; width: auto; height: auto; object-fit: contain; filter: drop-shadow(0 6px 8px rgba(0,0,0,.35)); pointer-events: none; }
-.rwshade { grid-area: 2 / 1 / 3 / 2; z-index: 1; margin-left: -12px; pointer-events: none;
-  background: linear-gradient(90deg, var(--robbg) 0%, color-mix(in srgb, var(--robbg) 88%, transparent) 34%, transparent 68%); }
+/* robot tile with its own picture (robImg): a cut-out stands on a light cone on the right, a photo fills the tile */
+.tile.robot.robpic { padding: 0; isolation: isolate; }
+.robw { --rc0: #3c4552; --rc1: #252c35; --rc2: #181c22;
+  flex: 1; min-height: 0; min-width: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 10px 12px; container-type: size; }
+.tile.on .robw { --rc0: #45607e; --rc1: #2b3d51; --rc2: #1b2734; }
+html[data-theme="light"] .robw { --rc0: #ffffff; --rc1: #eef1f4; --rc2: #dde2e8; }
+html[data-theme="light"] .tile.on .robw { --rc0: #fffdf6; --rc1: #fff4d6; --rc2: #f1e3bb; }
+@media (prefers-color-scheme: light) {
+  html[data-theme="auto"] .robw { --rc0: #ffffff; --rc1: #eef1f4; --rc2: #dde2e8; }
+  html[data-theme="auto"] .tile.on .robw { --rc0: #fffdf6; --rc1: #fff4d6; --rc2: #f1e3bb; }
+}
+/* light cone behind the picture (own element: a size container cannot restyle itself) */
+.rwbg { grid-area: 1 / 1 / 4 / 2; z-index: 0; margin: -10px -12px; pointer-events: none;
+  background: radial-gradient(62% 125% at 77% 68%, var(--rc0) 0%, var(--rc1) 48%, var(--rc2) 100%); }
+.rwart { grid-area: 2 / 1 / 3 / 2; z-index: 0; min-height: 0; min-width: 0; display: flex; justify-content: flex-end; align-items: flex-end; margin-right: 2px; }
+.rwimg { max-width: 60%; max-height: 100%; width: auto; height: auto; object-fit: contain; filter: drop-shadow(0 8px 8px rgba(0,0,0,.45)); pointer-events: none; }
+html[data-theme="light"] .rwimg { filter: drop-shadow(0 8px 8px rgba(0,0,0,.22)); }
+.rwshade { display: none; pointer-events: none; }
 .rwstat { grid-area: 1 / 1 / 2 / 2; z-index: 2; font-size: 14px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rwstat.bad { color: var(--bad); }
 .rwstat.warn { color: var(--warn); }
@@ -1162,12 +1173,23 @@ html[data-theme="light"] .cwclim.cur { color: #1665b5; border-color: #3a8ee6; }
 .rwbat { font-size: 24px; font-weight: 650; line-height: 1.05; white-space: nowrap; }
 .rwbat small { font-size: 14px; font-weight: 500; color: var(--muted); }
 .robw .ctl { grid-area: 3 / 1 / 4 / 2; z-index: 2; margin-top: 6px; }
-/* small tile (1 x 1): smaller texts */
-@container (max-width: 229px) { .rwstat { font-size: 13px; } .rwbat { font-size: 20px; } .rwname { font-size: 13px; } .rwseq { display: none; } }
-/* wide tile: the picture uses the full height on the right, status / name / buttons stay left of it */
+/* photo with its own background: fills the tile, darkened from the left and at the bottom, white text */
+.robw.photo { background: #11151a; color: #fff; }
+.robw.photo .rwbg { display: none; }
+.robw.photo .rwart { grid-area: 1 / 1 / 4 / 2; margin: -10px -12px; }
+.robw.photo .rwimg { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; object-position: 70% 55%; filter: none; }
+.robw.photo .rwshade { display: block; grid-area: 1 / 1 / 4 / 2; z-index: 1; margin: -10px -12px;
+  background: linear-gradient(90deg, rgba(10,13,17,.86) 0%, rgba(10,13,17,.6) 42%, rgba(10,13,17,.08) 78%), linear-gradient(0deg, rgba(10,13,17,.55), transparent 45%); }
+.robw.photo .rwname, .robw.photo .rwbat small { color: rgba(255,255,255,.78); }
+.robw.photo .ctl button { background: rgba(0,0,0,.38); border-color: rgba(255,255,255,.28); color: #fff; }
+/* small tile (1 x 1): the cut-out small at the top right */
+@container (max-width: 229px) {
+  .rwbg { background: radial-gradient(70% 75% at 78% 42%, var(--rc0) 0%, var(--rc1) 55%, var(--rc2) 100%); }
+  .rwstat { font-size: 13px; } .rwbat { font-size: 20px; } .rwname { font-size: 13px; } .rwseq { display: none; }
+}
+/* wide tile: the picture over the full height on the right, status / name / buttons in the left part */
 @container (min-width: 230px) {
-  .rwart, .rwshade { grid-row: 1 / 4; margin-top: -4px; margin-bottom: -4px; }
-  .rwshade { margin: -10px 0 -10px -12px; }
+  .robw:not(.photo) .rwart { grid-row: 1 / 4; margin: -4px 6px -6px 0; }
   .rwimg { max-width: 54%; }
   .rwstat { max-width: 46%; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .rwtxt, .robw .ctl { max-width: 46%; }

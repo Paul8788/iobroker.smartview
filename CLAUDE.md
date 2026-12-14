@@ -1252,6 +1252,17 @@ switches/buttons on them.
   left 46 %. img.rcov -> keepCover (no flicker), a broken picture falls back to the normal tile. A text-shadow halo in
   the tile colour drew a darker box in Chromium - left out. Unit test + Playwright (scratchpad robimg/preview.js with a
   self-drawn placeholder robot, check.js: ▶ writes, tap on the picture opens the sheet, broken picture, editor field).
+- 0.106.1: owner uploaded a 3240 x 3240 cut-out (57 % transparent margin) of his dock with flat pure white bands at the sides
+  (leftover background) -> on the dark tile a small framed box "neben den Anzeigen". Now: `.rwbg` light cone (radial
+  gradient, vars --rc0..2 per theme / .on; own element because a size container cannot restyle itself) behind a cut-out,
+  no `.rwshade`; a photo (edge without transparency, `robotPicCheck()` samples a 48 px copy once per src after load ->
+  `SV.robPicKind`, redraws the tile) fills the tile (`.robw.photo`: object-fit cover, position 70 % 55 %, dark gradient
+  from the left + bottom, white text, glass buttons). Editor kind `photo` = imageField(..., prep): upload goes through
+  `preparePicture()` (max 1200 px, transparent margins trimmed, webp / png with alpha, else jpeg 0.9; toast hint when > 30 %
+  of the edge is pure white) and the button "Weißen Rand entfernen" = preparePicture(current file, white): pure white
+  (>= 245) connected to the border / transparent area -> transparent, light edge pixels half, then trimmed, uploaded as a
+  new file (opt-in: a white robot body could be eaten). Checked live on the owner's page (CSS + processing injected in
+  Claude's tab only; his file not copied) + Playwright (scratchpad robimg/preview2.js with test pictures).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

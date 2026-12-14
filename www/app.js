@@ -1182,11 +1182,14 @@ function robotPic(t) {
   return src && !badCovers.has(src) ? src : '';
 }
 
-/** robot tile with its own picture: picture on the right, faded towards the text on the left, buttons below */
+/**
+ * robot tile with its own picture. A cut-out (transparent around it) stands freely on a light cone on the right; a photo
+ * with its own background (no transparent edge) fills the whole tile, darkened towards the text on the left.
+ */
 function robotPicTile(t, r, warn) {
   const seq = robotSeqRun(t);
   const stat = warn.length ? '⚠ ' + warn[0] + (warn.length > 1 ? ' +' + (warn.length - 1) : '') : r.line;
-  return '<div class="robw">' +
+  return '<div class="robw' + (robotPicKind(robotPic(t)) === 'photo' ? ' photo' : '') + '"><div class="rwbg"></div>' +
     '<div class="rwart"><img class="rcov rwimg" src="' + esc(robotPic(t)) + '" alt="" draggable="false"></div>' +
     '<div class="rwshade"></div>' +
     '<div class="rwstat' + (r.error ? ' bad' : warn.length ? ' warn' : '') + '" title="' + esc(warn.join(' · ') || r.line) + '">' + esc(stat) + '</div>' +
@@ -1194,6 +1197,42 @@ function robotPicTile(t, r, warn) {
       '<div class="rwname">' + esc(t.label || '') + '</div>' +
       (r.battery !== null ? '<div class="rwbat">' + r.battery + '<small> %</small></div>' : '') +
     '</div>' + robotButtons(t, r) + '</div>';
+}
+
+/** 'photo' (its edge has no transparency) or 'cut' (cut-out), known once the picture has loaded */
+function robotPicKind(src) {
+  return (SV.robPicKind || {})[src];
+}
+
+/** after drawing a picture tile: look at the picture's edge once, draw the tile again if it is a photo */
+function robotPicCheck(el, t) {
+  const src = robotPic(t);
+  const img = el.querySelector('img.rwimg');
+  if (!src || !img || robotPicKind(src)) return;
+  const look = () => {
+    if (robotPicKind(src) || !img.naturalWidth) return;
+    let kind = 'cut';
+    try {
+      const n = 48, c = document.createElement('canvas');
+      c.width = n;
+      c.height = n;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, n, n);
+      const d = g.getImageData(0, 0, n, n).data;
+      let edge = 0, clear = 0;
+      for (let i = 0; i < n; i++) {
+        for (const [x, y] of [[i, 0], [i, n - 1], [0, i], [n - 1, i]]) {
+          edge++;
+          if (d[(y * n + x) * 4 + 3] < 200) clear++;
+        }
+      }
+      if (clear < edge * 0.05) kind = 'photo';
+    } catch (e) { /* unreadable: treat as cut-out */ }
+    SV.robPicKind = Object.assign(SV.robPicKind || {}, { [src]: kind });
+    if (kind === 'photo') fillTile(el, t);
+  };
+  if (img.complete) look();
+  else img.addEventListener('load', look, { once: true });
 }
 
 function robotButtons(t, r) {
@@ -4467,6 +4506,7 @@ function fillTile(el, t) {
   el.innerHTML = html;
   keepCover(el, oldCovers, () => fillTile(el, t));
   if (t.type === 'appliances') fitApps(el);
+  if (t.type === 'robot') robotPicCheck(el, t);
   if (t.type === 'html') renderHtml(el.querySelector('.htmlhost'), val(t.state));
   bindControls(el, t);
   Timers.mark(el, t);

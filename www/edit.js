@@ -110,7 +110,7 @@ const TYPE_FIELDS = {
     ['error', 'Fehler (optional)', 'state-r', '0 / leer = kein Fehler, sonst rot'],
     ['connected', 'Verbunden (optional)', 'state-r'],
     ['start', 'Taste: Start (Mähen / Reinigen)', 'state-w', 'Bekommt true'],
-    ['robImg', 'Bild des Roboters (optional, Hintergrund der Kachel)', 'photo', 'Ein Bild deines Roboters mit Station, am schönsten ohne Hintergrund (PNG oder WebP; ein Foto als JPG geht auch). Es steht rechts auf der Kachel, links bleiben Zustand, Akku und Tasten lesbar. Am iPhone z. B. in „Fotos“ den Roboter lange antippen und über „Teilen“ als Bild ohne Hintergrund sichern. Das Bild bleibt auf deinem ioBroker.'],
+    ['robImg', 'Bild des Roboters (optional, Hintergrund der Kachel)', 'photo', 'Ein Bild deines Roboters mit Station. Ohne Hintergrund (PNG oder WebP) steht er frei auf einem Lichtkegel rechts auf der Kachel; ein Foto mit Hintergrund (JPG) füllt die ganze Kachel, links abgedunkelt. Leere Ränder schneidet SmartView beim Hochladen ab. Hat das Bild noch einen weißen Rand, „Weißen Rand entfernen“ drücken. Am iPhone z. B. in „Fotos“ den Roboter lange antippen und über „Teilen“ als Bild ohne Hintergrund sichern. Das Bild bleibt auf deinem ioBroker.'],
     ['startLabel', 'Beschriftung der Start-Taste (optional)', 'text', 'z. B. „Daily Clean“, wenn die Taste ein Programm der Hersteller-App startet; leer = Reinigen / Mähen'],
     ['resume', 'Taste: Nach Plan (optional)', 'state-w'],
     ['pause', 'Taste: Pause (optional)', 'state-w'],
@@ -693,7 +693,7 @@ const Editor = (() => {
   }
 
   /** own picture: upload to files/ (like the floor plans), value = file name; preview + remove */
-  function imageField(box, label, value, help, accept) {
+  function imageField(box, label, value, help, accept, prep) {
     let cur = value || '';
     const btn = (text, fn) => {
       const b = document.createElement('button');
@@ -713,7 +713,7 @@ const Editor = (() => {
     prev.alt = '';
     const info = document.createElement('span');
     info.className = 'muted';
-    const show = () => {
+    let show = () => {
       info.textContent = cur || 'kein Bild';
       prev.hidden = !cur;
       if (cur) prev.src = 'files/' + encodeURIComponent(cur);
@@ -723,22 +723,46 @@ const Editor = (() => {
       cur = '';
       show();
     });
+    const send = async (body, name) => {
+      const res = await fetch('api/upload?name=' + encodeURIComponent(name), { method: 'POST', body, credentials: 'same-origin' });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || res.status);
+      cur = j.file;
+      show();
+    };
     file.onchange = async () => {
       const f = file.files[0];
       file.value = '';
       if (!f) return;
       try {
         toast('Bild wird hochgeladen …');
-        const res = await fetch('api/upload?name=' + encodeURIComponent(f.name), { method: 'POST', body: f, credentials: 'same-origin' });
-        const j = await res.json();
-        if (!res.ok) throw new Error(j.error || res.status);
-        cur = j.file;
-        show();
+        // photo fields: smaller (max 1200 px) and without empty transparent margins, so it fills its place on the tile
+        const p = prep ? await preparePicture(URL.createObjectURL(f), false).catch(() => null) : null;
+        await send(p ? p.blob : f, p ? baseName(f.name) + p.ext : f.name);
+        if (p && p.whiteEdge) toast('Tipp: Das Bild hat einen weißen Rand – „Weißen Rand entfernen“ stellt den Roboter frei.');
       } catch (e) {
         toast('Hochladen fehlgeschlagen: ' + e.message, true);
       }
     };
-    row.append(btn('Bild wählen …', () => file.click()), del, prev, info, file);
+    // a white rim / white background left around a cut-out (looks like a frame on the dark tile)
+    const white = btn('Weißen Rand entfernen', async () => {
+      if (!cur) return;
+      try {
+        const p = await preparePicture('files/' + encodeURIComponent(cur), true);
+        if (!p.removed) return toast('Kein weißer Rand gefunden – das Bild bleibt, wie es ist.');
+        await send(p.blob, baseName(cur) + p.ext);
+        toast('Weißer Rand entfernt – zum Übernehmen speichern');
+      } catch (e) {
+        toast('Bearbeiten fehlgeschlagen: ' + e.message, true);
+      }
+    });
+    white.hidden = true;
+    const show0 = show;
+    show = () => {
+      show0();
+      white.hidden = !prep || !cur;
+    };
+    row.append(btn('Bild wählen …', () => file.click()), del, white, prev, info, file);
     field(box, label, row, help);
     show();
     return { type: 'custom', get: () => cur };
@@ -2594,7 +2618,7 @@ const Editor = (() => {
         else if (kind === 'number') inputs[key] = field(body, label, textInput(t[key], 'number'), help);
         else if (kind === 'colour') inputs[key] = field(body, label, textInput(t[key] || '#f2f4f6', 'color'), help);
         else if (kind === 'image') inputs[key] = imageField(body, label, t[key] || '', help);
-        else if (kind === 'photo') inputs[key] = imageField(body, label, t[key] || '', help, 'image/png,image/webp,image/jpeg');
+        else if (kind === 'photo') inputs[key] = imageField(body, label, t[key] || '', help, 'image/png,image/webp,image/jpeg', true);
         else if (kind.startsWith('select:')) {
           const opts = kind.slice(7).split(';').map(x => x.split('='));
           inputs[key] = field(body, label, select(opts, t[key] || opts[0][0]), help);
@@ -3040,6 +3064,111 @@ const Editor = (() => {
    * PDF (e.g. the architect's plan) -> PNG in the browser with pdf.js: choose the page, render it
    * sharp (about 3000 px, below the canvas limit of iPhones) and cut away white margins.
    */
+  function baseName(name) {
+    return String(name).replace(/\.[a-z0-9]+$/i, '').replace(/-[a-z0-9]{6,10}$/i, '').slice(0, 60) || 'bild';
+  }
+
+  /**
+   * Picture for a tile (robot): at most 1200 px; a cut-out loses its empty transparent margins; with `white` the pure white
+   * connected to the outside (border or transparent area) becomes transparent too, light pixels at the new edge half.
+   * Resolves {blob, ext, removed (pixels made transparent), w, h}.
+   */
+  async function preparePicture(src, white) {
+    const img = new Image();
+    await new Promise((res, rej) => {
+      img.onload = res;
+      img.onerror = () => rej(new Error('Bild kann nicht gelesen werden'));
+      img.src = src;
+    });
+    const s = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+    const W = Math.max(1, Math.round(img.naturalWidth * s)), H = Math.max(1, Math.round(img.naturalHeight * s));
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0, W, H);
+    const data = g.getImageData(0, 0, W, H);
+    const d = data.data;
+    let removed = 0;
+    if (white) {
+      const bg = new Uint8Array(W * H), q = new Int32Array(W * H);
+      let qh = 0, qt = 0;
+      const push = i => {
+        if (bg[i]) return;
+        const k = i * 4;
+        if (d[k + 3] < 16 || (d[k] >= 245 && d[k + 1] >= 245 && d[k + 2] >= 245)) {
+          bg[i] = 1;
+          q[qt++] = i;
+        }
+      };
+      for (let x = 0; x < W; x++) { push(x); push((H - 1) * W + x); }
+      for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
+      while (qh < qt) {
+        const i = q[qh++], x = i % W;
+        if (x > 0) push(i - 1);
+        if (x < W - 1) push(i + 1);
+        if (i >= W) push(i - W);
+        if (i < W * (H - 1)) push(i + W);
+      }
+      for (let i = 0; i < W * H; i++) {
+        if (!bg[i]) continue;
+        if (d[i * 4 + 3] >= 16) removed++;
+        d[i * 4 + 3] = 0;
+      }
+      for (let y = 1; y < H - 1; y++) {
+        for (let x = 1; x < W - 1; x++) {
+          const i = y * W + x, k = i * 4;
+          if (bg[i] || d[k + 3] < 16 || !(bg[i - 1] || bg[i + 1] || bg[i - W] || bg[i + W])) continue;
+          if ((d[k] + d[k + 1] + d[k + 2]) / 3 > 200) d[k + 3] = Math.min(d[k + 3], 110);
+        }
+      }
+      g.putImageData(data, 0, 0);
+    }
+    let x0 = W, y0 = H, x1 = -1, y1 = -1, alpha = false;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const a = d[(y * W + x) * 4 + 3];
+        if (a < 250) alpha = true;
+        if (a > 12) {
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+      }
+    }
+    if (x1 < 0) throw new Error('Das Bild ist leer');
+    let out = c;
+    if (alpha) {
+      out = document.createElement('canvas');
+      out.width = x1 - x0 + 1;
+      out.height = y1 - y0 + 1;
+      out.getContext('2d').drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+    }
+    // mostly pure white along the edge = a white background / rim the button can take away
+    const od = out.getContext('2d').getImageData(0, 0, out.width, out.height).data;
+    let ring = 0, whiteRing = 0;
+    for (let x = 0; x < out.width; x++) {
+      for (const y of [0, out.height - 1]) {
+        const k = (y * out.width + x) * 4;
+        ring++;
+        if (od[k + 3] > 200 && od[k] >= 245 && od[k + 1] >= 245 && od[k + 2] >= 245) whiteRing++;
+      }
+    }
+    for (let y = 0; y < out.height; y++) {
+      for (const x of [0, out.width - 1]) {
+        const k = (y * out.width + x) * 4;
+        ring++;
+        if (od[k + 3] > 200 && od[k] >= 245 && od[k + 1] >= 245 && od[k + 2] >= 245) whiteRing++;
+      }
+    }
+    const blob = await new Promise(res => out.toBlob(res, alpha ? 'image/webp' : 'image/jpeg', 0.9));
+    const png = alpha && (!blob || blob.type !== 'image/webp') ? await new Promise(res => out.toBlob(res, 'image/png')) : null;
+    const b = png || blob;
+    if (!b) throw new Error('Bild kann nicht gespeichert werden');
+    return { blob: b, ext: b.type === 'image/webp' ? '.webp' : b.type === 'image/png' ? '.png' : '.jpg', removed, w: out.width, h: out.height, whiteEdge: whiteRing > ring * 0.3 };
+  }
+
   async function pdfToPng(file) {
     let pdfjs;
     try {

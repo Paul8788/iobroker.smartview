@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.106.0",
+    "version": "0.106.1",
     "news": {
+      "0.106.1": {
+        "en": "Robot picture: stands on a light cone (cut-out) or fills the tile (photo), empty margins cut on upload, button to remove a white rim",
+        "de": "Roboter-Bild: steht frei auf einem Lichtkegel (freigestellt) oder füllt die Kachel (Foto), leere Ränder werden beim Hochladen abgeschnitten, Taste „Weißen Rand entfernen“"
+      },
       "0.106.0": {
         "en": "Robot tile: own picture of the robot (with its station) on the tile, status, battery and buttons stay readable",
         "de": "Roboter-Kachel: eigenes Bild des Roboters (mit Station) auf der Kachel, Zustand, Akku und Tasten bleiben lesbar"
