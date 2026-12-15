@@ -164,11 +164,12 @@ test('sky: shadows away from the sun, none at night or in fog; own car picture',
         const xs = m[1].split(' ').filter((v, i) => i % 2 === 0).map(Number);
         return { min: Math.min(...xs), max: Math.max(...xs) };
     };
-    // morning sun in the east (left in the picture): the shadow reaches further to the right than in the evening
+    // the house is seen from its PV side (south, east on the right): the morning shadow falls to the left (west), the
+    // evening shadow to the right (east)
     const morning = shadowXs(pic(at(8, 0)));
     const evening = shadowXs(pic(at(18, 0)));
-    assert.ok(morning.max > evening.max, `morning ${morning.max} > evening ${evening.max}`);
-    assert.ok(evening.min < morning.min, `evening ${evening.min} < morning ${morning.min}`);
+    assert.ok(morning.min < evening.min, `morning ${morning.min} < evening ${evening.min}`);
+    assert.ok(evening.max > morning.max, `evening ${evening.max} > morning ${morning.max}`);
     assert.doesNotMatch(pic(at(23, 30)), /class="shadow"/, 'no shadow at night');
     assert.doesNotMatch(pic(at(12, 0), { code: 45, cloud: 100 }), /class="shadow"/, 'no shadow in fog');
     // own picture instead of the drawing; only names from files/; darker at night
@@ -287,4 +288,36 @@ test('sky: layout keeps the tile, forces energie live data, drops a forged weath
     const ids = stateIds(l);
     assert.ok(ids.read.includes('energie.1.live'));
     assert.ok(!ids.write.includes('energie.1.live'), 'read only');
+});
+
+test('sky: house seen from its PV side - left face = the western plane, shadow behind the house at noon', () => {
+    // owner's planes (compass 117° / 208°): the 208° face is the left one (above the terrace of the bungalow), any input order
+    for (const planes of [[{ az: 117, tilt: 20 }, { az: 208, tilt: 20 }], [{ az: 208, tilt: 20 }, { az: 117, tilt: 20 }]]) {
+        assert.deepEqual(SkyLogic.facePlanes(planes).map(p => p.az), [208, 117]);
+    }
+    // a north roof (faces 300° / 30°, seen from the north): the clockwise one (30°) is on the left
+    assert.deepEqual(SkyLogic.facePlanes([{ az: 300 }, { az: 30 }]).map(p => p.az), [30, 300]);
+    assert.deepEqual(SkyLogic.faceDirs([]), [225, 135]);
+    const dirs = SkyLogic.faceDirs(SkyLogic.facePlanes([{ az: 117 }, { az: 208 }]));
+    const sunAt = (h, mi) => {
+        const t = new Date(2026, 11, 15, h, mi).getTime();
+        return SkyLogic.at(skyInfo(t, ...KLAGENFURT).path, t);
+    };
+    // +x = left back, +y = right back: both positive = behind the house
+    const noon = SkyLogic.shadowVec(sunAt(12, 0), dirs);
+    assert.ok(noon.dx > 0 && noon.dy > 0, 'noon behind: ' + JSON.stringify(noon));
+    const after = SkyLogic.shadowVec(sunAt(13, 28), dirs);
+    assert.ok(after.dy > 2 && Math.abs(after.dx) < 0.6, '13:28 behind, to the right: ' + JSON.stringify(after));
+    const morning = SkyLogic.shadowVec(sunAt(8, 30), dirs);
+    assert.ok(morning.dx > morning.dy && morning.dx > 0, 'morning to the left back: ' + JSON.stringify(morning));
+    // default house (no planes): south corner, shadow behind at noon too
+    const plain = SkyLogic.shadowVec({ az: 180, el: 30 }, SkyLogic.faceDirs([]));
+    assert.ok(plain.dx > 0 && plain.dy > 0);
+    // 13:28: the face above the terrace (left, 208°) glows more than the right one (117°)
+    const t = new Date(2026, 11, 15, 13, 28).getTime();
+    const svg = SkyLogic.svg({ w: 1500, ts: 1, now: t, sky: skyInfo(t, ...KLAGENFURT), wx: { code: 0, cloud: 5 }, pv: 0.6, uid: 'f',
+        planes: [{ az: 117, tilt: 20, kwp: 5.475 }, { az: 208, tilt: 20, kwp: 5.475 }], house: { kind: 'bungalow' } });
+    const glow = [...svg.matchAll(/<path class="pvglow" d="[^"]+" fill="#ffe9a3" opacity="([\d.]+)"/g)].map(x => Number(x[1]));
+    assert.equal(glow.length, 2);
+    assert.ok(glow[0] > glow[1], 'left face brighter: ' + glow);
 });

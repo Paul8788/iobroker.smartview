@@ -575,7 +575,11 @@ Platz mit Höhe in Grad, Wolken, Nebel, Regen oder Schnee nach dem Wetter, Mond 
 Die PV-Felder auf dem Dach leuchten nach der aktuellen Leistung (aufgeteilt nach dem Licht auf die Dachseiten der
 Wetter-Kachel), das Auto steht vor dem Haus und hängt beim Laden am Kabel der Wallbox; die Akku-Anzeige steht über dem Auto und
 weicht der Sonnenbahn nach links aus. Haus und Auto werfen bei Sonne einen
-Schatten, der mit der Sonne mitwandert (bei Wolken schwächer, bei Nebel und in der Nacht keiner).
+Schatten, der mit der Sonne mitwandert (bei Wolken schwächer, bei Nebel und in der Nacht keiner). Das Haus wird von der Seite
+gezeigt, in die seine PV-Flächen schauen (bei einem Süddach von Süden, Osten also rechts): links liegt die westlichere
+Dachfläche, rechts die östlichere, und der Schatten fällt so wie am echten Haus – zu Mittag nach hinten, am Vormittag nach
+links hinten, am Nachmittag nach rechts hinten. Die Sonnenbahn darüber ist weiter so gezeichnet, wie man sie nach Süden
+blickend sieht.
 
 Einstellungen: **Energie-Instanz** (energie.N), **Wetter-Kachel** (Wetter und Dachflächen; leer = die erste), **Auto-Kachel**
 (eine Kachel „Auto“, z. B. mit dem Tesla-Adapter; wer sie nicht zusätzlich auf der Seite sehen will, stellt bei ihr

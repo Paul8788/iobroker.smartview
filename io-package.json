@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.106.1",
+    "version": "0.106.2",
     "news": {
+      "0.106.2": {
+        "en": "Sun path tile: the house is seen from its PV side, so the left roof face is the more western one and the shadow falls behind the house at noon (like at the real house); shadows end at the horizon",
+        "de": "Sonnenbahn-Kachel: das Haus wird von der Seite seiner PV-Flächen gezeigt – links die westlichere Dachfläche, der Schatten fällt zu Mittag hinter das Haus (wie am echten Haus); Schatten enden am Horizont"
+      },
       "0.106.1": {
         "en": "Robot picture: stands on a light cone (cut-out) or fills the tile (photo), empty margins cut on upload, button to remove a white rim",
         "de": "Roboter-Bild: steht frei auf einem Lichtkegel (freigestellt) oder füllt die Kachel (Foto), leere Ränder werden beim Hochladen abgeschnitten, Taste „Weißen Rand entfernen“"

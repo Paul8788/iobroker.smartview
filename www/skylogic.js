@@ -147,6 +147,43 @@
         };
     }
 
+    /**
+     * The house is looked at from the side its PV faces look to (a south roof from its south corner, east on the right):
+     * [left front face, right front face] = [the more western plane, the more eastern one], whatever order m.planes has.
+     */
+    function facePlanes(list) {
+        const ps = (Array.isArray(list) ? list : []).filter(p => p && Number.isFinite(Number(p.az))).slice(0, 2);
+        if (ps.length < 2) return ps;
+        const d = (((Number(ps[1].az) - Number(ps[0].az)) % 360) + 360) % 360;
+        return d <= 180 ? [ps[1], ps[0]] : [ps[0], ps[1]];
+    }
+
+    /** compass directions the two front faces look to: [left, right]; a missing face = the other one turned by 90° */
+    function faceDirs(planes) {
+        const n = a => ((Number(a) % 360) + 360) % 360;
+        if (planes[0] && planes[1]) return [n(planes[0].az), n(planes[1].az)];
+        if (planes[0]) return [n(planes[0].az), n(planes[0].az - 90)];
+        return [225, 135];
+    }
+
+    /**
+     * Ground shadow per metre of height in house metres (+x = left back, +y = right back) for the house looked at from
+     * the side its front faces look to: away from the sun, behind the house at noon. Capped at 2.5 so long winter shadows
+     * stay in the picture. dirs = faceDirs(...)
+     */
+    function shadowVec(sun, dirs) {
+        const R = Math.PI / 180;
+        const a = dirs[0] * R;
+        const b = dirs[1] * R;
+        // the viewer stands where the two faces look to (their mean direction) and looks the opposite way
+        const look = Math.atan2(Math.sin(a) + Math.sin(b), Math.cos(a) + Math.cos(b)) / R + 180;
+        const len = Math.min(1 / Math.tan((Math.max(sun.el, 3) * Math.PI) / 180), 2.5);
+        return {
+            dx: -len * Math.cos((sun.az - (look - 45)) * R),
+            dy: -len * Math.cos((sun.az - (look + 45)) * R),
+        };
+    }
+
     const lerp = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
     const pt = p => r1(p.x) + ' ' + r1(p.y);
     const poly = ps => ps.map(pt).join(' ');
@@ -179,7 +216,7 @@
     /**
      * The picture as SVG.
      * m: {w (width in units; height is 520), now, sky: {path, rise, set, top, moon}, wx: {code, cloud} | null,
-     *     planes: [{az (compass), tilt}] (up to 2: left = more to the east), pv: 0..1 share of the plant producing now | null,
+     *     planes: [{az (compass), tilt}] (up to 2, any order: left face = the more western one), pv: 0..1 share of the plant producing now | null,
      *     car: {soc, charging, plugged} | null, anim: true}
      */
     function svg(m) {
@@ -210,6 +247,8 @@
             '<linearGradient id="' + id('groundg') + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + mix(k === 'snow' ? '#4a5160' : '#1e2a1f', k === 'snow' ? '#e6ebf0' : '#6f8f52', day) + '"/><stop offset="1" stop-color="' + mix(k === 'snow' ? '#353b47' : '#141c15', k === 'snow' ? '#cdd5dd' : '#4c6a39', day) + '"/></linearGradient>' +
             '<linearGradient id="' + id('panelg') + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2d4f7c"/><stop offset="1" stop-color="#16283f"/></linearGradient>' +
             '<linearGradient id="' + id('pvblk') + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a3240"/><stop offset=".45" stop-color="#14181f"/><stop offset="1" stop-color="#0c0e12"/></linearGradient>' +
+            // shadows lie on the ground: nothing above the horizon (behind the house they would reach into the mountains)
+            '<clipPath id="' + id('shclip') + '"><rect y="' + HORIZON + '" width="' + w + '" height="' + (H - HORIZON) + '"/></clipPath>' +
             '</defs>');
         out.push('<rect width="' + w + '" height="' + H + '" fill="url(#' + id('skyg') + ')"/>');
 
@@ -317,13 +356,15 @@
         // fog behind the house (bank over the valley)
         if (k === 'fog') out.push('<rect class="fogband back" y="' + (HORIZON - 90) + '" width="' + w + '" height="150" fill="url(#' + id('fogg') + ')"/>');
 
-        // the house: seen from its south corner, the PV planes on the two front roof faces (left = the more eastern plane)
+        // the house: seen from the side its PV faces look to (south corner, east on the right), the PV planes on the two front
+        // roof faces (left = the more western plane)
         // smaller on narrow pictures (phone), on the left so the sun's path of a winter day stays free
         const hs = clamp(w / 1250, 0.6, 0.88);
         const hm = m.house || {};
         const bung = hm.kind === 'bungalow';
         const up = (p, d) => ({ x: p.x, y: p.y - d });
-        const planes = (Array.isArray(m.planes) ? m.planes : []).slice(0, 2);
+        const planes = facePlanes(m.planes);
+        const dirs = faceDirs(planes);
         const lights = planes.map(p => planeLight(sun, p));
         const lsum = lights.reduce((a, b) => a + b, 0);
         const pv = m.pv === null || m.pv === undefined ? null : clamp(Number(m.pv) || 0, 0, 1);
@@ -332,19 +373,14 @@
             const share = planes.length ? (lsum > 0 ? lights[i] / lsum : 0.5) * planes.length : 1;
             return pv === null ? (lights[i] || 0) * (1 - grey * 0.6) : clamp(pv * share, 0, 1);
         };
-        // walls lit by the sun: left walls face the first plane's direction (south-east), right walls the second's
-        const faceAz = i => (planes[i] ? planes[i].az : i ? 225 : 135);
-        // shadows on the ground, away from the sun as it stands in the picture (the view looks south, the sun is in the sky
-        // in front): to the right in the morning, to the left in the evening, towards the viewer at noon. In house metres per
-        // metre of height (+x = left back, +y = right back), shorter than real so long winter shadows stay in the picture;
-        // weaker with clouds, none in fog / at night
+        // walls lit by the sun: left walls look the way of the left (more western) plane, right walls the right one's
+        const faceAz = i => dirs[i];
+        // shadows on the ground, away from the sun as it really stands at the house (looked at from its PV side, so behind
+        // the house at noon, to the left back in the morning, to the right back in the evening; the sky above still shows the
+        // sun's path as seen looking south). Weaker with clouds, none in fog / at night
         const shA = sun && grey < 0.85 ? clamp((sun.el - 1) / 8, 0, 1) * (1 - grey * 0.9) : 0;
         let shadow = null;
-        if (shA > 0.04) {
-            const a = (sun.az * Math.PI) / 180;
-            const len = Math.min(1 / Math.tan((Math.max(sun.el, 3) * Math.PI) / 180), 2.5);
-            shadow = { dx: 0.707 * len * (Math.cos(a) - Math.sin(a)), dy: 0.707 * len * (Math.sin(a) + Math.cos(a)), a: shA };
-        }
+        if (shA > 0.04) shadow = Object.assign(shadowVec(sun, dirs), { a: shA });
         // ground shadow of a body given as 3D points [x, y, z] (metres), drawn under it
         const castShadow = (pts, P3) => {
             if (!shadow) return '';
@@ -353,7 +389,7 @@
                 g.push(P3(q[0], q[1], 0));
                 if (q[2] > 0) g.push(P3(q[0] + shadow.dx * q[2], q[1] + shadow.dy * q[2], 0));
             }
-            return '<polygon class="shadow" points="' + poly(hull(g)) + '" fill="#000000" opacity="' + Math.round(26 * shadow.a) / 100 + '"/>';
+            return '<polygon class="shadow" points="' + poly(hull(g)) + '" clip-path="url(#' + id('shclip') + ')" fill="#000000" opacity="' + Math.round(26 * shadow.a) / 100 + '"/>';
         };
         let axis = null;
         const wallLight = face => (sun && sun.el > 0 ? 0.75 + 0.25 * Math.cos(((sun.az - face) * Math.PI) / 180) : 0.6);
@@ -667,7 +703,7 @@
                 return '<path d="' + path + '" fill="' + pvFill + '" stroke="' + frameCol + '" stroke-opacity="' + r1(0.7 + 0.3 * glow) + '" stroke-width="' + r1(Math.max(0.8, hs)) + '"/>' +
                     (glow > 0.02 ? '<path class="pvglow" d="' + path + '" fill="' + (hm.pvBlack ? '#ffd36b' : '#ffe9a3') + '" opacity="' + r1(glow * (hm.pvBlack ? 0.16 : 0.55)) + '"/>' : '');
             };
-            // left face = first plane (more eastern), right face = second plane
+            // left face = first plane (more western), right face = second plane
             const count = i => clamp(Math.round(Number(hm.modules) > 0 ? Number(hm.modules) : kwp(i) / 0.41), 1, 40);
             out.push(modules(faces[1], count(0), 0) + modules(faces[0], count(1), 1));
             // chimney (stainless steel) just below the top of the hips
@@ -996,5 +1032,5 @@
             m.house ? [m.house.kind, m.house.roof, m.house.wall, Boolean(m.house.pvBlack), Boolean(m.house.chimney), m.house.modules].join('/') : '', m.anim === false ? 's' : '', Math.round((Number(m.ts) || 1) * 10)].join('|');
     }
 
-    return { H, HORIZON, kind, mix, skyColors, daylight, at, project, span, planeLight, moonPath, hhmm, svg, key };
+    return { H, HORIZON, kind, mix, skyColors, daylight, at, project, span, planeLight, facePlanes, faceDirs, shadowVec, moonPath, hhmm, svg, key };
 });

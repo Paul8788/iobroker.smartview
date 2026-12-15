@@ -1263,6 +1263,15 @@ switches/buttons on them.
   (>= 245) connected to the border / transparent area -> transparent, light edge pixels half, then trimmed, uploaded as a
   new file (opt-in: a white robot body could be eaten). Checked live on the owner's page (CSS + processing injected in
   Claude's tab only; his file not copied) + Playwright (scratchpad robimg/preview2.js with test pictures).
+- 0.106.2: owner (15.12. 13:28): the house shadow fell to the front and the wrong roof face glowed - at his house the modules
+  above the terrace (left face, 208°) get the afternoon sun and the shadow lies behind the house. The drawing shows the house
+  from its PV side (south corner, east on the RIGHT), but the code had left = the more eastern plane and the shadow as if
+  looking south. skylogic `facePlanes()` (left = the more clockwise / western plane, any input order), `faceDirs()` (walls,
+  missing face = other one - 90°), `shadowVec(sun, dirs)` (viewer stands at the faces' mean direction and looks the other way;
+  +x = left back = look - 45°, +y = right back = look + 45°): behind at noon, left back in the morning, right back in the
+  afternoon. The sky above still shows the path as seen looking south (sun left in the morning) - accepted. Shadows clipped
+  at the horizon (`shclip`, behind the house they reached into the mountains). Unit test (owner's planes, 15.12. at 8:30 /
+  12:00 / 13:28, glow of the terrace face) + rendered before / after (scratchpad sky/shade).
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.
