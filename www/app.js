@@ -155,6 +155,7 @@ function tileIds(t) {
     .concat(t.type === 'robot' ? ['fanStatus', 'water', 'waterStatus', 'mop', 'mopStatus', 'passes', 'passesStatus', 'wearMain', 'wearSide', 'wearFilter', 'dockDust', 'dockClean', 'dockDirty'].map(k => t[k]) : [])
     .concat(t.type === 'blind' ? [t.slat, t.slatStatus] : [])
     .concat(t.type === 'weather' ? [t.wind, t.pvToday, t.pvPower] : [])
+    .concat(t.type === 'energy' ? Object.keys(ENERGY_DAY).map(k => t[k]) : [])
     .concat(t.type === 'sky' ? skyIds(t) : [])
     .concat(['ready', 'openText', 'alarmText', 'station', 'playing', 'volume', 'title', 'group', 'online', 'cover', 'source', 'tilt', 'target', 'temp', 'fan', 'preAlarm', 'faultText', 'disabledText', 'lastMsg', 'connection', 'fault', 'disabled'].map(k => t[k]))
     .concat(t.type === 'fire' ? (t.detectors || []).flatMap(d => [d.state, d.alarm, d.fault, d.off, d.mode]) : [])
@@ -5102,10 +5103,26 @@ function fillMarker(el, t) {
 function energyData(t) {
   try {
     const v = val(t.state);
-    return typeof v === 'string' && v ? JSON.parse(v) : null;
+    const d = typeof v === 'string' && v ? JSON.parse(v) : null;
+    return d ? energyDay(t, d) : null;
   } catch (e) {
     return null;
   }
+}
+
+const ENERGY_DAY = { dayPv: 'pv', dayHouse: 'house', dayImport: 'import', dayExport: 'export', dayCharge: 'charge', dayDischarge: 'discharge' };
+
+/** own "Heute" data points (e.g. FoxESS day report) replace the energie adapter's values; autarky / self use follow them */
+function energyDay(t, d) {
+  const own = Object.keys(ENERGY_DAY).filter(k => t[k] && wxOwn(t[k], 'energy') !== null);
+  if (!own.length) return d;
+  const td = Object.assign({}, d.today || {});
+  for (const k of own) td[ENERGY_DAY[k]] = wxOwn(t[k], 'energy');
+  const num = x => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+  const pv = num(td.pv), house = num(td.house), imp = num(td.import), exp = num(td.export);
+  if (house !== null && imp !== null && house > 0) td.autarky = Math.round(Math.max(0, Math.min(1, 1 - imp / house)) * 100);
+  if (pv !== null && exp !== null && pv > 0) td.selfUse = Math.round(Math.max(0, Math.min(1, 1 - exp / pv)) * 100);
+  return Object.assign({}, d, { today: td });
 }
 
 function energyCss() {

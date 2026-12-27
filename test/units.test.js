@@ -824,3 +824,22 @@ test('layout + TvLogic: TV tile keeps only the TV\'s data points; status, active
     assert.deepEqual(TvLogic.command(tile.tvApps[1]), { target: 'input', value: 'HDMI4' });
     assert.equal(TvLogic.entries(tile)[1].label, 'Sky');
 });
+
+test('layout: energy tile takes the "Heute" values from the FoxESS day report', () => {
+    const l = cleanLayout({ pages: [{ id: 'a', name: 'A', tiles: [
+        { id: 'e1', type: 'energy', instance: 'energie.0', daySrc: 'foxesscloud.0', dayHouse: '0_userdata.0.own' },
+        { id: 'e2', type: 'energy', instance: 'energie.0', daySrc: 'evil.0' },
+    ] }] });
+    const [e1, e2] = l.pages[0].tiles;
+    assert.equal(e1.state, 'energie.0.live');
+    assert.equal(e1.daySrc, 'foxesscloud.0');
+    assert.equal(e1.dayPv, 'foxesscloud.0.report.day.pvEnergy');
+    assert.equal(e1.dayImport, 'foxesscloud.0.report.day.gridConsumption');
+    assert.equal(e1.dayExport, 'foxesscloud.0.report.day.feedin');
+    assert.equal(e1.dayCharge, 'foxesscloud.0.report.day.batCharge');
+    assert.equal(e1.dayDischarge, 'foxesscloud.0.report.day.batDischarge');
+    assert.equal(e1.dayHouse, '0_userdata.0.own', 'own pick kept');
+    assert.ok(stateIds(l).read.includes('foxesscloud.0.report.day.pvEnergy'));
+    assert.equal(e2.daySrc, undefined);
+    assert.equal(e2.dayPv, undefined);
+});

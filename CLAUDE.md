@@ -1272,6 +1272,12 @@ switches/buttons on them.
   afternoon. The sky above still shows the path as seen looking south (sun left in the morning) - accepted. Shadows clipped
   at the horizon (`shclip`, behind the house they reached into the mountains). Unit test (owner's planes, 15.12. at 8:30 /
   12:00 / 13:28, glow of the terrace face) + rendered before / after (scratchpad sky/shade).
+- 0.107.0: owner (27.12.2026): the energy tile's "Heute" values (energie's own sums of the 5-min cloud power) differed from the
+  FoxESS app -> energy fields dayPv / dayHouse / dayImport / dayExport / dayCharge / dayDischarge (r, kWh or Wh) + option `daySrc`
+  'foxesscloud.N' -> layout `fillEnergyDay()` fills empty / foxesscloud fields with report.day.pvEnergy / load / gridConsumption /
+  feedin / batCharge / batDischarge (foxesscloud 0.7.0+; pvEnergy = PV incl. DC battery charging like the app, load includes the
+  wallbox). app.js `energyDay()` inside `energyData()`: set values replace d.today's, autarky / self use recomputed; past days in the
+  sheet stay energie's history. Unit test.
 - Ideas not done yet: none open in SmartView. Time switch "dunkel, frühestens ab" not needed (owner: already covered).
 - 0.43.1: wallbox tile with the ocpp adapter (owner's FoxESS-made wallbox): `OCPP_TEXT` / `wbStatusText()` translate the connector
   status for status/plugged.

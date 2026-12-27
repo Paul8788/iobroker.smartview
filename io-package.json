@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "smartview",
-    "version": "0.106.2",
+    "version": "0.107.0",
     "news": {
+      "0.107.0": {
+        "en": "Energy flow tile: the \"Today\" values can come from the FoxESS Cloud day report (foxesscloud.N.report.day.*) or own data points instead of the energie adapter's estimate",
+        "de": "Energiefluss-Kachel: die Tageswerte „Heute“ können aus dem FoxESS-Tagesbericht (foxesscloud.N.report.day.*) oder eigenen Datenpunkten kommen statt aus der Schätzung des Adapters energie"
+      },
       "0.106.2": {
         "en": "Sun path tile: the house is seen from its PV side, so the left roof face is the more western one and the shadow falls behind the house at noon (like at the real house); shadows end at the horizon",
         "de": "Sonnenbahn-Kachel: das Haus wird von der Seite seiner PV-Flächen gezeigt – links die westlichere Dachfläche, der Schatten fällt zu Mittag hinter das Haus (wie am echten Haus); Schatten enden am Horizont"
